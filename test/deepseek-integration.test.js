@@ -1,13 +1,52 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import * as zlib from 'node:zlib';
 import { installDeepSeekRole } from '../desktop/deepseek-profile.js';
 import { deepSeekNavigation, navigateDeepSeek } from '../desktop/deepseek-navigation.js';
 import { continueDesktopTurn, requestDeepSeekDesktopTurn, startDeepSeekDesktopBridge } from '../desktop/deepseek-desktop-bridge.mjs';
 import { createLocalAgent } from '../desktop/local-agent.js';
+import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
+
+test('DeepSeek quick start matches the pasted prompt in one active, unarchived conversation',
+  { skip: typeof zlib.zstdCompressSync !== 'function' }, async t => {
+    const root = await mkdtemp(join(tmpdir(), 'va-deepseek-quick-start-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const env = { DSH_HOME: root };
+    const active = 'session-' + randomUUID();
+    const archived = 'session-' + randomUUID();
+    const finished = 'session-' + randomUUID();
+    const other = 'session-' + randomUUID();
+    const now = Date.now();
+    const cwd = await realpath(root);
+    const message = text => ({ type: 'user/message', time: now, data: {
+      role: 'user', content: [{ type: 'text', text }],
+    } });
+    const quickStart = message('VA 快速使用\n\n请绑定这条会话。');
+    const frame = (...events) => zlib.zstdCompressSync(Buffer.from(events.map(event => JSON.stringify(event) + '\n').join('')));
+    async function fixture(id, request, end = false) {
+      const folder = join(root, 'sessions', 'workspace', id);
+      await mkdir(folder, { recursive: true });
+      await writeFile(join(folder, 'session.v4.jsonl.zstd'), Buffer.concat([
+        frame({ type: 'session', id, cwd, delegationDepth: 0 }),
+        frame({ type: 'turn/start', data: { turn: 1 } }, request, ...(end ? [{ type: 'turn/end', data: { turn: 1 } }] : [])),
+      ]));
+    }
+    await mkdir(join(root, 'storages'));
+    await writeFile(join(root, 'storages', 'workspace.json'), JSON.stringify({ global: { archivedSessionIds: [archived] } }));
+    await Promise.all([fixture(active, quickStart), fixture(archived, quickStart),
+      fixture(finished, quickStart, true), fixture(other, message('普通对话'))]);
+    assert.deepEqual(await readCurrentDeepSeekSession({}, env), { id: active, cwd, turnId: 1 });
+    await assert.rejects(readCurrentDeepSeekSession({ id: archived }, env), { code: 'AGENT_SESSION_ARCHIVED' });
+    await fixture(other, quickStart);
+    await assert.rejects(readCurrentDeepSeekSession({}, env), { code: 'DEEPSEEK_THREAD_AMBIGUOUS' });
+    assert.deepEqual(await readCurrentDeepSeekSession({ id: other }, env), { id: other, cwd, turnId: 1 });
+    await Promise.all([fixture(active, quickStart, true), fixture(other, { ...quickStart, time: now - 2 * 60 * 60 * 1000 })]);
+    await assert.rejects(readCurrentDeepSeekSession({}, env), { code: 'DEEPSEEK_THREAD_UNAVAILABLE' });
+  });
 
 test('DeepSeek profile installation migrates the old registration and is idempotent', async t => {
   const home = await mkdtemp(join(tmpdir(), 'va-deepseek-install-'));

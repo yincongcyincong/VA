@@ -201,7 +201,7 @@ export default {
           if (verb === 'say' || verb === 'act') {
             const result = await bridge(verb === 'say' ? { op: 'say', speech: argument }
               : { op: 'perform', action: argument });
-            return { text: verb === 'say' ? result.speech : '已执行动作。' };
+            return { text: verb === 'say' ? result.speech : '动作已开始播放。' };
           }
           if (verb === 'chat') return { text: '请直接和 OpenClaw 对话，VA 会显示已选频道的回复。' };
           return { text: '用法：/va say 台词，/va act 动作，/va selfie，/va route。' };

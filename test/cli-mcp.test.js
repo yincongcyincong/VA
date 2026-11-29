@@ -46,7 +46,8 @@ test('the VA CLI exposes the configuration catalog and validates requests withou
     ['mcp'], ['actions', 'extra'], ['model-check'], ['start', 'extra'], ['chat', '--speak'], ['chat-bind'],
     ['chat-use'], ['integration', 'off', 'local'], ['photo', '--out', 'photo.jpg'], ['scale', 'unknown'],
     ['model', 'one', 'two'], ['sense', 'screen', 'unknown'], ['click-through', 'unknown'], ['status', 'extra'],
-    ['perform'], ['say', '   '],
+    ['perform'], ['say', '   '], ['act', 'wave', '--wait', '--no-wait'],
+    ['chat-bind-current', '--provider', 'another-agent'],
     ['camera', '--ask', ' '], ['camera', '--agent', 'codex'], ['camera', '--model', 'fast'],
     ['camera', '--ask', '看看', '--agent', 'deepseekharness'], ['camera', '--out', 'photo.png'],
   ]) {

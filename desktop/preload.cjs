@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('va', {
-  speech: text => ipcRenderer.invoke('va:speech', text),
+  speech: (id, text) => ipcRenderer.invoke('va:speech', id, text),
   initialView: () => ipcRenderer.invoke('va:initial-view'),
   initialModel: () => ipcRenderer.invoke('va:initial-model'),
   report: state => ipcRenderer.send('va:ready', state),

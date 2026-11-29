@@ -85,7 +85,7 @@ test('OpenClaw handles gestures and sends a selfie as the only reply', async t =
   assert.match(await readFile(join(dir, 'SOUL.md'), 'utf8'), /角色就绪。/);
   assert.equal(command.requireAuth, true);
   assert.deepEqual(JSON.parse((await command.handler({ ...context, args: 'route', from: route.target })).text), route);
-  assert.deepEqual(await command.handler({ args: 'act wave' }), { text: '已执行动作。' });
+  assert.deepEqual(await command.handler({ args: 'act wave' }), { text: '动作已开始播放。' });
   const photo = await tools.get('va_desktop_selfie').execute('photo', {});
   assert.deepEqual(photo.content, [{ type: 'image', mimeType: 'image/png', data: png.toString('base64') }]);
   const failure = await tools.get('va_desktop_status').execute('status', {});

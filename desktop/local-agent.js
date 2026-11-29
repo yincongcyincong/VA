@@ -625,6 +625,21 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
     return sessions;
   }
 
+  function bindCurrent(provider, { id, cwd, turnId }) {
+    return exclusive(async signal => {
+      let binding;
+      await updateConfig(async previous => {
+        const next = { ...previous, provider, cwd };
+        const agent = await runtime(next, launchDirectory);
+        const sessions = await saveBinding(agent, id, signal);
+        binding = { provider: agent.provider, sessionId: id, cwd: agent.cwd, listeningCount: countListening(sessions) };
+        return next;
+      }, 'local');
+      await replies.muteBindingTurn(provider, id, turnId);
+      return binding;
+    });
+  }
+
   function removeBinding(sessions, record) {
     const key = boundKey(record, sessions.bindings);
     if (key) {
@@ -700,7 +715,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
         return { ...result, busy: false };
       });
     },
-    bind(value) {
+    bind(value, { quiet = false } = {}) {
       return exclusive(async signal => {
         const agent = await runtime(await getConfig(), launchDirectory);
         if (!agent.provider) throw new ControlError('AGENT_UNSELECTED', '请先选择 Agent。');
@@ -708,24 +723,13 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
         if (id !== null && !validSession(agent.provider, id)) throw new ControlError('AGENT_SESSION', '会话 ID 格式无效。');
         const normalized = id && nativeResume.has(agent.provider) ? id.toLowerCase() : id;
         const sessions = await saveBinding(agent, normalized, signal);
+        if (quiet && normalized) await replies.muteBindingTurn(agent.provider, normalized);
         const result = await snapshot(agent, sessions);
         return { ...result, busy: false };
       });
     },
-    bindCodex({ id, cwd, turnId }) {
-      return exclusive(async signal => {
-        let binding;
-        await updateConfig(async previous => {
-          const next = { ...previous, provider: 'codex', cwd };
-          const agent = await runtime(next, launchDirectory);
-          const sessions = await saveBinding(agent, id, signal);
-          binding = { provider: agent.provider, sessionId: id, cwd: agent.cwd, listeningCount: countListening(sessions) };
-          return next;
-        }, 'local');
-        if (turnId) replies.muteCodexTurn(id, turnId);
-        return binding;
-      });
-    },
+    bindCodex: session => bindCurrent('codex', session),
+    bindDeepSeek: session => bindCurrent('deepseekharness', session),
     restoreSession,
     async matchesDeepSeekSession(id) {
       if (!deepSeekSessionId(id)) return false;

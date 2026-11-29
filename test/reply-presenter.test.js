@@ -86,3 +86,10 @@ test('the reply presenter removes Markdown before long link destinations can be 
   assert.equal(show(reply, 'local-agent', true), true);
   assert.deepEqual(calls.speeches, [['标题\n点这里', 'local-agent', true, { speech: reply }]]);
 });
+
+test('the reply presenter retains emoji for captions with automatic reading enabled', () => {
+  const { show, calls } = presenter();
+  const original = '**✨** :wave: 👋🏽';
+  assert.equal(show(original, 'local-agent', true), true);
+  assert.deepEqual(calls.speeches, [['✨ :wave: 👋🏽', 'local-agent', true, { speech: original }]]);
+});

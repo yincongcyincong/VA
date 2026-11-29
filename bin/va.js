@@ -8,17 +8,18 @@ import { startDesktop, takeSelfie } from '../lib/start.js';
 import { cameraQuestion } from '../lib/camera.js';
 import { configCatalog, maxConfigBytes, parseConfigCommand } from '../lib/configuration.js';
 import { bindCurrentCodex } from '../lib/current-codex.js';
+import { bindCurrentDeepSeek } from '../lib/current-deepseek.js';
 
 const usage = `VA · 桌面角色
 
   va start                              启动或显示角色
   va status [--json]                    查看桌面状态
   va actions [--category <类别>] [--supported] [--reload] [--config-path] [--json]
-  va act <动作编号或名称> [--expression <表情>] [--no-wait]
+  va act <动作编号或名称> [--expression <表情>] [--wait]
   va <动作编号>                         直接播放动作，内置命令名优先
-  va express <表情编号或名称> [--no-wait]
-  va say <台词>                          朗读中文台词
-  va perform [--action <动作>] [--expression <表情>] [--no-wait]
+  va express <表情编号或名称> [--wait]
+  va say <台词> [--wait]                  朗读中文台词
+  va perform [--action <动作>] [--expression <表情>] [--wait]
   va photo [--out <文件.png>] [--clipboard]
   va selfie [--out <文件.png>] [--clipboard]
   va camera [--out <文件.jpg>] [--ask <问题>] [--agent <codex|claude|omp|custom>] [--model <名称>]
@@ -30,7 +31,7 @@ const usage = `VA · 桌面角色
   va chat-status | chat-new | chat-cancel
   va chat-context                        向已绑定的豆包对话同步 VA 角色能力
   va chat-bind <会话ID|current>           绑定 Agent 会话，或绑定豆包当前对话
-  va chat-bind-current                   绑定当前 Codex 会话并设为发送目标
+  va chat-bind-current [--provider <codex|deepseekharness>] [--id <会话ID>]
   va chat-use <codex|claude|deepseekharness|omp|custom|none>
   va integration [off|local|doubao-client|astrbot|openclaw]
   va model [文件|default]                查看、选择模型或恢复默认模型
@@ -45,7 +46,7 @@ const usage = `VA · 桌面角色
   va mcp                                启动 MCP stdio 适配器
   va bridge                             从 stdin 接收机器人 JSON
 
-动作、语音默认在完成后返回。--no-wait 会立即返回任务 ID。
+动作、表情和朗读默认立即返回任务 ID。用 --wait 可等待完成。
 所有普通命令都支持 --json。`;
 
 const argv = process.argv.slice(2);
@@ -98,7 +99,9 @@ async function configuration() {
   }
   if (value && typeof value.path === 'string') value.path = resolve(value.path);
   const parsed = parseConfigCommand({ operation, target, value });
-  if (operation === 'run' && target === 'chat-bind-current') return bindCurrentCodex(parsed.value);
+  if (operation === 'run' && target === 'chat-bind-current') {
+    return parsed.value?.provider === 'deepseekharness' ? bindCurrentDeepSeek(parsed.value) : bindCurrentCodex(parsed.value);
+  }
   return request({ type: 'configuration', ...parsed });
 }
 
@@ -116,8 +119,10 @@ async function performFromCli() {
   const { positionals, values } = options({
     ...(command === 'perform' && { action: { type: 'string' } }),
     ...(command !== 'express' && { expression: { type: 'string' } }),
+    wait: { type: 'boolean' },
     'no-wait': { type: 'boolean' },
   });
+  if (values.wait && values['no-wait']) invalid('--wait 和 --no-wait 只能选一个。');
   count(positionals, direct || command === 'perform' ? 0 : 1);
   const actionName = direct ? command : command === 'act' ? positionals[0] : values.action;
   const expressionName = command === 'express' ? positionals[0] : values.expression;
@@ -140,14 +145,17 @@ async function performFromCli() {
       }
     }
   }
-  return await request({ type: 'perform', action, expression, speech, wait: !values['no-wait'] });
+  return request({ type: 'perform', action, expression, speech, wait: values.wait === true });
 }
 
 async function execute() {
   if (command === 'config') return configuration();
   if (command === 'chat-bind-current') {
-    count(options().positionals, 0);
-    return bindCurrentCodex();
+    const { positionals, values: { provider = 'codex', id } } = options({ provider: { type: 'string' }, id: { type: 'string' } });
+    count(positionals, 0);
+    if (provider === 'deepseekharness') return bindCurrentDeepSeek({ id });
+    if (provider === 'codex') return bindCurrentCodex({ id });
+    invalid('会话提供方可选 codex 或 deepseekharness。');
   }
   if (command === 'bridge') {
     count(options().positionals, 0);

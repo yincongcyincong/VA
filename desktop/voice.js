@@ -4,7 +4,7 @@ export function createVoice() {
   let source;
   const samples = new Float32Array(512);
 
-  async function prepare(text, signal) {
+  async function prepare(id, text, signal) {
     signal.throwIfAborted();
     let cancel;
     const canceled = new Promise((_, reject) => {
@@ -13,7 +13,7 @@ export function createVoice() {
     });
     let response;
     try {
-      response = await Promise.race([window.va.speech(text), canceled]);
+      response = await Promise.race([window.va.speech(id, text), canceled]);
     } finally {
       signal.removeEventListener('abort', cancel);
     }
