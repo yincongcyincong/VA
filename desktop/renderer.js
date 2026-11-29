@@ -2,7 +2,6 @@ import { loadAvatar } from './avatar.js';
 import { createVoice } from './voice.js';
 import { textSpeechDuration } from './speech-motion.js';
 import { createDoubaoPlayback } from './doubao-playback.js';
-import { speechActionStyles } from './actions.js';
 import { dialoguePages } from './dialogue-text.js';
 
 const stage = document.getElementById('stage');
@@ -11,11 +10,12 @@ const nameplate = document.getElementById('character-name');
 const voice = createVoice();
 let avatar;
 let portrait = false;
-let performance;
+let motionPlayback;
+let speechPlayback;
 let staged;
 const doubao = createDoubaoPlayback({ getAvatar: () => avatar });
 window.va.onDoubaoOutput(event => {
-  if (performance && event.type.startsWith('client-speech')) return;
+  if (speechPlayback && event.type.startsWith('client-speech')) return;
   doubao.output(event);
 });
 
@@ -85,75 +85,84 @@ function delay(ms, signal) {
   });
 }
 
-function startBubble(text) {
-  const pages = dialoguePages(text);
+function startBubble(text, segment, minimumPageTime) {
+  const pages = dialoguePages(segment);
   let page = 0;
   window.va.bubble(text, pages[0]);
   let timer;
   return {
     paginate(duration) {
-      const pageTime = Math.max(1800, duration / pages.length);
+      const pageTime = Math.max(minimumPageTime, duration / pages.length);
       if (pages.length > 1) timer = setInterval(() => {
         window.va.bubble(text, pages[++page]);
         if (page === pages.length - 1) clearInterval(timer);
       }, pageTime);
       return pageTime * pages.length;
     },
-    close() {
-      clearInterval(timer);
-      window.va.bubble('', '');
-    },
+    stopPagination() { clearInterval(timer); },
   };
 }
 
-async function perform({ plan, speech, selfie, speakingStyle, spokenText }) {
+async function perform({ plan, selfie }) {
   doubao.stopDance();
+  const controller = new AbortController();
+  const { signal } = controller;
+  motionPlayback = controller;
+  try {
+    const motionMs = plan.seconds * 1000;
+    avatar.play(plan);
+    const shot = selfie ? delay(850, signal).then(() => avatar.capture(true)) : undefined;
+    const [image] = await Promise.all([shot, delay(motionMs, signal)]);
+    return { image };
+  } finally {
+    controller.abort();
+    if (motionPlayback === controller) {
+      motionPlayback = undefined;
+      avatar?.play();
+    }
+  }
+}
+
+async function speak({ id, face, speech, segments, speakingStyle }) {
   doubao.stopClientSpeech();
   const controller = new AbortController();
   const { signal } = controller;
-  performance = controller;
+  speechPlayback = controller;
   let dialogue;
+  async function prepare(segment) {
+    if (!segment?.spokenText) return {};
+    try {
+      return await voice.prepare(id, segment.spokenText, signal);
+    } catch (error) {
+      if (signal.aborted) return {};
+      return { warning: error.message.replace(/^Error invoking remote method 'va:speech': Error: /, '') };
+    }
+  }
   try {
-    let audio;
     let voiceWarning;
-    const textDuration = speech ? textSpeechDuration(speech, speakingStyle) : 0;
-    if (speech) dialogue = startBubble(speech);
-    if (spokenText) {
-      try {
-        const prepared = await voice.prepare(spokenText, signal);
-        audio = prepared.audio;
-        voiceWarning = prepared.warning;
-      } catch (error) {
-        signal.throwIfAborted();
-        voiceWarning = error.message.replace(/^Error invoking remote method 'va:speech': Error: /, '');
-      }
+    let prepared = prepare(segments[0]);
+    for (const [index, segment] of segments.entries()) {
+      dialogue?.stopPagination();
+      dialogue = startBubble(speech, segment.text, segments.length === 1 ? 1800 : 0);
+      const { audio, warning } = await prepared;
+      signal.throwIfAborted();
+      voiceWarning ??= warning;
+      const duration = audio ? audio.duration * 1000 : textSpeechDuration(segment.text, speakingStyle);
+      const subtitleDuration = dialogue.paginate(duration);
+      avatar.speak(segment.text, speakingStyle, duration, audio ? voice.level : undefined, face);
+      const playback = audio && voice.play(audio, signal);
+      prepared = prepare(segments[index + 1]);
+      await Promise.all([delay(subtitleDuration, signal), playback]);
+      avatar.stopSpeaking();
     }
-    signal.throwIfAborted();
-    message();
-    const duration = audio ? audio.duration * 1000 : textDuration;
-    const motionMs = Math.max(plan.seconds * 1000,
-      speech && (plan.motion === 'idle' || speechActionStyles[plan.motion]) && !plan.bones && !plan.clip ? duration : 0);
-    avatar.play({ ...plan, seconds: motionMs / 1000 });
-    const subtitleDuration = dialogue?.paginate(duration) ?? 0;
-    if (speech) {
-      avatar.speak(speech, speakingStyle, duration, audio ? voice.level : undefined);
-    }
-    const shutterMs = Math.max(850, Math.min(duration + 60, motionMs - 500));
-    const shot = selfie ? delay(shutterMs, signal).then(() => avatar.capture(true)) : undefined;
-    const [image] = await Promise.all([
-      shot,
-      delay(Math.max(motionMs, subtitleDuration), signal),
-      audio && voice.play(audio, signal),
-    ]);
-    return { image, voiceWarning };
+    return { voiceWarning };
   } finally {
     controller.abort();
-    if (performance === controller) {
-      performance = undefined;
+    dialogue?.stopPagination();
+    if (speechPlayback === controller) {
+      speechPlayback = undefined;
       avatar?.stopSpeaking();
-      avatar?.play();
-      dialogue?.close();
-      message();
+      window.va.bubble('', '');
     }
   }
 }
@@ -174,15 +183,20 @@ stage.addEventListener('pointerup', event => {
 window.va.onCommand(async command => {
   switch (command.type) {
     case 'doubao-dance':
-      if (performance) return false;
+      if (motionPlayback) return false;
       if (command.replaceDance) doubao.stopDance();
       return doubao.dance(command.plan);
     case 'perform': return await perform(command);
+    case 'speak': return await speak(command);
     case 'stop':
-      performance?.abort();
-      doubao.stopDance();
-      doubao.stopClientSpeech();
-      avatar?.play();
+      if (command.motion) {
+        motionPlayback?.abort();
+        doubao.stopDance();
+      }
+      if (command.speech) {
+        speechPlayback?.abort();
+        doubao.stopClientSpeech();
+      }
       return;
     case 'photo': return avatar.capture();
     case 'view':

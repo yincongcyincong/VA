@@ -3,7 +3,29 @@
 
 VA 在 macOS 和 Windows 桌面上显示透明悬浮的 3D 角色。鼠标靠近时会显示顶部角色名和底部控制条，拖动名字或底部把手可移动角色。拖动模型可以旋转视角，用滚轮可以缩放。菜单栏或系统托盘可以切换半身视角、隐藏角色、打开鼠标穿透、播放动作和复制角色照片。
 
-[默认形象](#默认形象) · [角色展示](#3d-角色展示) · [启动](#启动) · [命令行](#命令行) · [桌面互动](#配置与互动) · [智能体接入](#智能体接入) · [OpenClaw 和 AstrBot](#openclaw-和-astrbot) · [屏幕与音乐](#视觉-agent-与系统音乐) · [语音和口型](#语音和口型) · [Agent 使用指南](AGENTS.md) · [代码结构](docs/architecture.md) · [许可证](#许可证)
+[快速使用](#快速使用) · [默认形象](#默认形象) · [角色展示](#3d-角色展示) · [启动](#启动) · [命令行](#命令行) · [桌面互动](#配置与互动) · [智能体接入](#智能体接入) · [OpenClaw 和 AstrBot](#openclaw-和-astrbot) · [屏幕与音乐](#视觉-agent-与系统音乐) · [语音和口型](#语音和口型) · [Agent 使用指南](AGENTS.md) · [代码结构](docs/architecture.md) · [许可证](#许可证)
+
+## 快速使用
+
+把下面的 Prompt 完整粘贴到你想绑定的本机 Codex 或 DeepSeek Harness 会话。DeepSeek Harness 用第一行来识别这条会话。
+
+<details>
+<summary>复制快速使用 Prompt</summary>
+
+```text
+VA 快速使用
+
+请在本机启动 VA，把它绑定到你正在回复我的这条会话，并开启麦克风识别和回复朗读。请实际执行并检查结果。
+
+1. 如未安装，从 https://github.com/yincongcyincong/VA/releases/latest 下载对应平台的安装包并校验 SHA256SUMS.txt。Apple 芯片 Mac 将 DMG 中的 VA.app 放到「应用程序」后打开。Windows x64 完整解压 ZIP 后运行其中的 VA.exe。确认 VA 已就绪。
+2. 使用 VA 主分支的 CLI。已有对应版本的 va 命令就直接用，否则在单独目录克隆 https://github.com/yincongcyincong/VA.git，用 Node.js 24 或更新版本运行 npm ci。以下命令里的 va 可替换成 node <VA 仓库目录>/bin/va.js。执行 va status --json 检查已启动的 VA。
+3. 在当前 Codex 会话运行 va chat-bind-current --json。在当前 DeepSeek Harness 会话运行 va chat-bind-current --provider deepseekharness --json。DeepSeek Harness 如无法唯一识别会话，请向我确认当前会话 ID，再用相同命令加 --id <会话ID>。若返回 VA_UPDATE_REQUIRED，用主分支源码构建新版。Mac 用 bash scripts/package.sh app，Windows 用 npm run build:win。退出旧版 VA，启动构建得到的应用后重试。核对返回的 provider 和 sessionId。
+4. 开启回复朗读。执行 va config set agent '{"localAgent":{"speakReplies":true}}' --json，沿用已配置的可用音色。Mac 上如果 DeepSeek Harness 桌面会话还需要 VA 桥接，运行 va config run deepseek-install-role --json。若返回 restart: true，提示我重开 DeepSeek Harness 后继续这条会话。
+5. 开启语音识别。Mac 需要 macOS 26 和 VA 的麦克风权限。Windows 先执行 va config run voice-recognition-status --json，确认识别已就绪。必要时告诉我需要授权的权限或缺少的语音组件。就绪后执行 va config run agent-voice-start --json，再用 va config run agent-voice-status --json 确认正在监听当前绑定的会话。
+6. 完成后在当前聊天回复「绑定成功，语音识别和回复朗读已开启。」绑定确认只用文字回复。
+```
+
+</details>
 
 ## 默认形象
 
@@ -127,7 +149,7 @@ va say '快听我说！'
 va express '微笑'
 va perform --action '挥手' --expression '微笑'
 va view portrait
-va act pose --expression smile --no-wait
+va act pose --expression smile
 va photo --out /tmp/va-photo.png --clipboard --json
 va stop
 ```
@@ -148,9 +170,9 @@ va stop
 | 摆拍 `pose` | 摆拍 `pose`、双手比心 `pose-heart`、侧身亮相 `pose-hero` |
 | 待机 `idle` | 待机 `idle`、左右观察 `idle-look`、伸懒腰 `idle-stretch` |
 
-可以直接输入「跳个舞吧」「跳三个舞」或「跳一段弹跳挥手」，也可以在菜单栏选择舞步。未指定舞步时，VA 轮换当前支持的舞蹈组动作。经典律动仍可用 `va act dance` 播放。动作静默执行。开启自动朗读时，VA 在动作完成后朗读 Agent 的最终回复。可用动作取决于当前模型的骨骼和动画。
+可以直接输入「跳个舞吧」「跳三个舞」或「跳一段弹跳挥手」，也可以在菜单栏选择舞步。未指定舞步时，VA 轮换当前支持的舞蹈组动作。经典律动仍可用 `va act dance` 播放。动作命令本身静默执行。动作可以和 Agent 回复的字幕、朗读同时播放。点击「停止朗读」只停止语音和它的字幕。可用动作取决于当前模型的骨骼和动画。
 
-`va act`、`va say`、`va perform` 默认等演出完成后返回。用 `--no-wait` 可立即获取任务 ID，再用 `va status --json` 查询，或在动作进行时另行调用 `va photo`。已有表演时，新表演返回 `BUSY`。用 `va stop` 可打断，等待该任务的调用会收到 `CANCELED`。
+`va act`、`va express`、`va say` 和 `va perform` 默认在后台播放并立即返回任务 ID。用 `va status --json` 查看当前任务，或在动作进行时调用 `va photo` 拍照。需要等当前任务结束时，CLI 可加 `--wait`，MCP 可传 `wait: true`。动作和朗读可以同时播放，各自已有任务时同类命令返回 `BUSY`。用 `va stop` 可打断。
 
 照片是角色当前取景的透明 PNG。命令返回绝对路径，已有文件会保留。指定 `--clipboard` 时也会把图片放到系统剪贴板。更多命令见 `va --help`。
 
@@ -254,7 +276,7 @@ MCP 的 `va_actions` 和 `va_prompt` 会读取运行中的动作、表情和角�
 
 ### 绑定并打开本地会话
 
-在加载了 [va-desktop Skill](skills/va-desktop/SKILL.md) 的任一本机 Codex 会话里说「绑定VA」，Codex 会调用 `va chat-bind-current --json`。VA 自动找到当前会话的 ID 和工作目录，必要时启动应用。「绑定成功」只在 Codex 聊天里显示，后续回复按原设置展示或朗读。MCP 客户端可用 `va_config_run` 的 `chat-bind-current` 并传入 `parameters.id`。
+在加载了 [va-desktop Skill](skills/va-desktop/SKILL.md) 的任一本机 Codex 会话里说「绑定VA」，Codex 会调用 `va chat-bind-current --json`。VA 自动找到当前会话的 ID 和工作目录，必要时启动应用。各本地 Agent 通过 CLI 或 MCP 发起绑定时，当前轮的绑定确认只在聊天里显示，下一轮起按原设置展示或朗读。MCP 客户端可用 `va_config_run` 的 `chat-bind-current` 并传入 `parameters.id`。
 
 默认每次绑定都会替换上一个会话。在「设置 → 智能体接入 → 本地 Agent」勾选「允许多会话绑定」并保存后，绑定新会话会保留其他监听。关闭开关时只保留当前发送目标，其他会话留在历史里，之后可以重新绑定。CLI 也可以切换此设置，MCP 对应 `va_config_set` 的 `agent` 配置组。
 
@@ -431,7 +453,7 @@ MCP 的 `va_camera` 可以把 JPEG 交给当前调用的 Agent。传入 `questio
 
 同一页的「说话风格」可选自然聊天、活泼雀跃、轻声思考或舞台演说。风格会调整说话动作以及 VA 朗读的语速和音量。「活泼雀跃」说得更快、抬手更频繁，「轻声思考」会放慢、降低音量并歪头，「舞台演说」手势更开阔。豆包客户端通话的口型跟随客户端播放的原声。
 
-音频就绪时，台词气泡与动作一起出现，口型随朗读声音动。同一句台词使用相同的服务、音色和风格时会重用已经合成的音频。缓存只保留在本次 VA 运行的内存中。
+收到台词时先显示气泡，音频就绪后开始朗读，口型跟随音频。语音合成会跳过 Emoji、颜文字和表情代码，字幕保留这些内容。长回复按句号等句末标点分段，第一段合成后即可播放。播放当前段时会提前合成下一段，字幕跟着切换。角色可以边做动作边说话。同一句台词使用相同的服务、音色和风格时会重用已经合成的音频。缓存只保留在本次 VA 运行的内存中。
 
 ### 本地音色复刻
 

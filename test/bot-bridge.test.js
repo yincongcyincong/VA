@@ -57,14 +57,14 @@ test('explicit bot commands preserve arguments, retry once after launch, and ret
     },
     listActions: async () => ({ actions: ['wave'] }),
   };
-  const perform = { type: 'bot-perform', platform, action: 'wave', expression: 'smile', wait: true };
+  const perform = { type: 'bot-perform', platform, action: 'wave', expression: 'smile', wait: false };
   assert.deepEqual(await run({ op: 'perform', ...perform, speech: '旧客户端附带的台词' }, dependencies), { speech: '你好' });
   assert.deepEqual(calls, [perform, 'start', perform]);
   await run({ op: 'say', platform, speech: '台词' }, dependencies);
   await run({ op: 'view', platform, mode: 'portrait' }, dependencies);
   await run({ op: 'chat', platform, conversation: '频道', text: '你好' }, dependencies);
   assert.deepEqual(calls.slice(3), [
-    { type: 'bot-perform', platform, speech: '台词', expression: undefined, wait: true },
+    { type: 'bot-perform', platform, speech: '台词', expression: undefined, wait: false },
     { type: 'view', platform, mode: 'portrait' },
     { type: 'bot-chat', platform, conversation: '频道', text: '你好' },
   ]);

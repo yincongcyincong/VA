@@ -161,6 +161,62 @@ test('binding the current Codex turn skips only its confirmation, including when
   ].sort());
 });
 
+test('explicit bindings suppress only the in-flight confirmation for any monitored Agent', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'va-quiet-native-bind-'));
+  const delivered = [];
+  const monitor = createSessionReplies({
+    interval: 15,
+    env: { CODEX_HOME: root, CLAUDE_CONFIG_DIR: root, OMP_CODING_AGENT_DIR: root, DSH_HOME: root },
+    present: (text, scope) => delivered.push([scope.provider, text]) > 0,
+  });
+  t.after(async () => { await monitor.select(); await rm(root, { force: true, recursive: true }); });
+  const plainUser = (type, content, extra) => ({ type, message: { role: 'user', content }, ...extra });
+  const fixtures = [
+    { provider: 'codex', path: join(root, 'sessions', sessionId + '.jsonl'), final: codex,
+      user: text => ({ type: 'event_msg', payload: { type: 'user_message', message: text } }) },
+    { provider: 'claude', path: join(root, 'projects', '-fixture', sessionId + '.jsonl'), final: claude,
+      user: text => plainUser('user', text),
+      metadata: [plainUser('user', [{ type: 'tool_result' }]), plainUser('user', '工具执行完成', { isMeta: true })] },
+    { provider: 'omp', id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+      path: join(root, 'sessions', '-fixture', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.jsonl'), final: omp,
+      user: text => plainUser('message', block(text)) },
+  ];
+  if (typeof zlib.zstdCompressSync === 'function') {
+    const id = 'session-' + sessionId;
+    fixtures.push({
+      provider: 'deepseekharness', id, path: join(root, 'sessions', '-fixture', id, 'session.v4.jsonl.zstd'),
+      user: text => ({ type: 'user/message', data: { role: 'user', content: block(text) } }),
+      final: (id, text) => [
+        { type: 'assistant/message', data: { turn: id, message: { role: 'assistant', content: block(text) } } },
+        { type: 'turn/end', data: { turn: id, reason: { kind: 'completed' } } },
+      ],
+      encode: text => zlib.zstdCompressSync(Buffer.from(text)),
+    });
+  }
+  const waitForCount = async count => {
+    const deadline = Date.now() + 2000;
+    while (delivered.length < count && Date.now() < deadline) await setTimeout(15);
+  };
+  for (const { provider, id = sessionId, path, final, user, metadata = [], encode = text => text } of fixtures) {
+    const append = (...events) => appendFile(path, encode(events.flat().map(line).join('')));
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, '');
+    await monitor.select([{ provider, id, speakReplies: true }]);
+    const before = delivered.length;
+    await append(final(1, '绑定前的普通回复'), user('请绑定 VA'));
+    await monitor.muteBindingTurn(provider, id);
+    await append(...metadata, final(1, '绑定前的普通回复'), final(2, '我已经帮你设置好了。'),
+      user('下一条普通提问'), final(3, '正常朗读'));
+    await waitForCount(before + 2);
+    await monitor.muteBindingTurn(provider, id);
+    await append(user('绑定没有产生回复后的新提问'), final(4, '继续朗读'));
+    await waitForCount(before + 3);
+    assert.deepEqual(delivered.slice(before), [
+      [provider, '绑定前的普通回复'], [provider, '正常朗读'], [provider, '继续朗读'],
+    ]);
+  }
+});
+
 test('DeepSeek Harness delivers the action and speech from the completed turn of the bound session',
   { skip: typeof zlib.zstdCompressSync !== 'function' }, async t => {
     const root = await mkdtemp(join(tmpdir(), 'va-deepseek-replies-'));

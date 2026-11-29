@@ -244,6 +244,11 @@ export async function loadAvatar(stage, model) {
       rotations: [...vrmRest.keys()].map(bone => [bone, bone.quaternion.clone()]),
     };
   }
+  function trackFace(face) {
+    setPmxTargets(Object.keys(face?.pmx ?? {}));
+    for (const name of Object.keys(face?.morphs ?? {})) affectedMorphs.add(name);
+    for (const name of Object.keys(face?.vrm ?? {})) affectedVrm.add(name);
+  }
   function play(next = idle) {
     if (next === idle && plan === idle) return;
     // Use the last rendered pose when a gesture is interrupted or the move changes.
@@ -260,9 +265,7 @@ export async function loadAvatar(stage, model) {
     startedAt = performance.now() / 1000;
     const style = speechActionStyles[next.motion];
     speechGesture = style && createSpeechMotion('', style, next.seconds, undefined, reducedMotion);
-    setPmxTargets(Object.keys(next.face?.pmx ?? {}));
-    for (const name of Object.keys(next.face?.morphs ?? {})) affectedMorphs.add(name);
-    for (const name of Object.keys(next.face?.vrm ?? {})) affectedVrm.add(name);
+    trackFace(next === idle && speech?.face ? speech.face : next.face);
     const clip = next.clip && clips.find(item => item.name === next.clip);
     if (clip) playClip(clip, next.seconds);
     else if (vrm && next.motion !== 'idle') playClip(undefined);
@@ -277,7 +280,8 @@ export async function loadAvatar(stage, model) {
       play();
       elapsed = 0;
     }
-    const { motion: action, seconds: length, face = {}, clip, bones: offsets } = plan;
+    const { motion: action, seconds: length, clip, bones: offsets } = plan;
+    const face = plan === idle && speech?.face ? speech.face : plan.face ?? {};
     const motionTime = length ? elapsed * actions[action].seconds / length : 0;
     procedural = Boolean(vrm && !clip && (action !== 'idle' || proceduralIdle));
     for (const [bone, rotation] of lastCustomPose) bone.rotation.copy(rotation);
@@ -468,12 +472,14 @@ export async function loadAvatar(stage, model) {
       renderer.setAnimationLoop(time => draw(time));
     },
     play,
-    speak(text, style, durationMs, audioLevel) {
-      speech = { start: performance.now() / 1000, text, style, duration: durationMs / 1000, level: audioLevel };
+    speak(text, style, durationMs, audioLevel, face) {
+      speech = { start: performance.now() / 1000, text, style, duration: durationMs / 1000, level: audioLevel, face };
+      if (plan === idle && face) trackFace(face);
     },
     stopSpeaking() {
       if (speech && (pmx || proceduralIdle) && !plan.clip && !plan.bones &&
           (plan.motion === 'idle' || speechActionStyles[plan.motion])) blendFromCurrentPose();
+      if (plan === idle && speech?.face) trackFace(idle.face);
       speech = undefined;
     },
     showPortrait(closeup) {
