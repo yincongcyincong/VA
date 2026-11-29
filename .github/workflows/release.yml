@@ -1,0 +1,120 @@
+name: Publish VA release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: va-release-${{ github.ref }}
+
+jobs:
+  build:
+    if: github.ref_type == 'tag'
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: mac-arm64
+            runner: macos-26
+          - platform: win-x64
+            runner: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check release version
+        id: version
+        shell: bash
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          test "v$version" = "$GITHUB_REF_NAME"
+          test -s "docs/releases/$GITHUB_REF_NAME.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm test
+      - name: Build and verify the Apple Silicon DMG
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          bash scripts/package.sh dmg
+      - name: Build and verify the Windows x64 portable ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm run build:win -- --arch=x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $archive = "dist/VA-$env:VERSION-win-x64.zip"
+          tar.exe -a -cf $archive -C dist VA-win32-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $entries = tar.exe -tf $archive
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($entry in @(
+            'VA-win32-x64/VA.exe',
+            'VA-win32-x64/resources/app.asar',
+            'VA-win32-x64/resources/va-doubao-client.exe',
+            'VA-win32-x64/resources/va-doubao-captions.exe'
+          )) {
+            if ($entry -notin $entries) { throw "Missing archive entry: $entry" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist/VA-${{ steps.version.outputs.version }}-${{ matrix.platform }}.dmg
+            dist/VA-${{ steps.version.outputs.version }}-${{ matrix.platform }}.zip
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: '*-*'
+          path: dist
+          merge-multiple: true
+      - name: Publish both verified packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          mac="VA-$version-mac-arm64.dmg"
+          windows="VA-$version-win-x64.zip"
+          (cd dist && sha256sum "$mac" "$windows" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          cp "docs/releases/$GITHUB_REF_NAME.md" "$notes"
+          printf '\n[安装包对应的源码](%s/%s/tree/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$notes"
+          assets=("dist/$mac" "dist/$windows" dist/SHA256SUMS.txt)
+
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft > "$RUNNER_TEMP/is-draft"; then
+            if [[ $(cat "$RUNNER_TEMP/is-draft") != true ]]; then
+              gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets"
+              for asset in "${assets[@]}"; do grep -Fx -- "${asset##*/}" "$RUNNER_TEMP/assets"; done
+              exit 0
+            fi
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest --notes-file "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+              --title "VA $GITHUB_REF_NAME" --notes-file "$notes" "${assets[@]}"
+          fi

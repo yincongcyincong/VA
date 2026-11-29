@@ -3,7 +3,7 @@ import childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
@@ -63,9 +63,40 @@ async function prepare() {
   systemPreferences.getMediaAccessStatus = kind => kind === 'camera'
     ? (cameraGranted ? 'granted' : 'denied') : mediaStatus(kind);
   const spawn = childProcess.spawn;
+  const execFile = childProcess.execFile;
+  const doubaoRequests = [];
+  let doubaoSendFails = false;
+  let doubaoCaptionHelper;
   childProcess.spawn = (command, args, options) => {
+    if (basename(command) === 'va-doubao-captions' && args?.includes('--actions')) {
+      const captions = Object.assign(new EventEmitter(), {
+        stdin: new PassThrough(), stdout: new PassThrough(), exitCode: null, signalCode: null,
+      });
+      captions.kill = () => {
+        captions.signalCode = 'SIGTERM';
+        captions.stdout.end();
+        queueMicrotask(() => captions.emit('exit'));
+      };
+      doubaoCaptionHelper = captions;
+      return captions;
+    }
     if (args?.[0] !== '--agent-microphone') return spawn(command, args, options);
     return microphone;
+  };
+  childProcess.execFile = (binary, ...args) => {
+    if (basename(binary) !== 'va-doubao-client') return execFile(binary, ...args);
+    const stdin = new PassThrough();
+    const chunks = [];
+    stdin.on('data', chunk => chunks.push(chunk));
+    stdin.once('end', () => {
+      const request = JSON.parse(Buffer.concat(chunks).toString());
+      doubaoRequests.push(request);
+      const response = request.op === 'inspect'
+        ? { ok: true, data: { route: 'fixture-doubao-chat', title: '豆包测试对话' } }
+        : doubaoSendFails ? { ok: false, code: 'CLIENT_DRAFT', message: '豆包聊天框已有草稿。' } : { ok: true, data: {} };
+      args.at(-1)(null, JSON.stringify(response));
+    });
+    return { stdin };
   };
   syncBuiltinESMExports();
   await import(entry);
@@ -202,7 +233,47 @@ async function prepare() {
     assert.equal(answer.reply, '收到：照片是什么？');
     assert.equal(answer.data, undefined);
     assert.equal((await command({ type: 'configuration', operation: 'get', target: 'agent' })).localAgent.provider, 'claude');
+
+    await chat('integration', { mode: 'doubao-client' });
+    await waitFor(() => evaluate(`(() => {
+      const copy = document.getElementById('doubao-voice-copy');
+      return copy && !copy.closest('section').hidden && !copy.disabled;
+    })()`), 'the Doubao call prompt controls');
+    assert.equal(await evaluate("document.getElementById('doubao-voice-context').disabled"), true);
+    const { prompt } = await command({ type: 'configuration', operation: 'run', target: 'doubao-voice-prompt' });
+    assert.match(prompt, /根据你在通话中的回复调整/);
+    assert.doesNotMatch(prompt, /va act|va_perform|\[\[va/);
+    const startCaption = () => chat('doubao-caption-start', { autoActions: true, listen: false });
+    assert.equal((await startCaption()).phase, 'starting');
+    await waitFor(() => evaluate("document.getElementById('doubao-caption-prompt-status').textContent.includes('已自动发送')"),
+      'automatic Doubao prompt delivery');
+    assert.equal((await startCaption()).phase, 'starting');
+    assert.deepEqual(doubaoRequests.filter(request => request.op === 'send'),
+      [{ op: 'send', route: 'fixture-doubao-chat', text: prompt }]);
+    await command({ type: 'show' });
+    const caption = text => doubaoCaptionHelper.stdout.write(JSON.stringify({ type: 'caption', text, final: true }) + '\n');
+    const performed = async (field, id) => (await readFile(join(profile, 'logs', 'va.log'), 'utf8'))
+      .trim().split('\n').some(line => {
+        const entry = JSON.parse(line);
+        return entry.event === 'doubao.performance_started' && entry.source === 'caption' && entry[field] === id;
+      });
+    caption('好呀，那我现在就用这个身体跳起来。');
+    await waitFor(() => performed('action', 'dance-side'), 'rendering a dance from a natural Doubao caption');
+    await command({ type: 'stop' });
+    caption('那我让这个身体露出一个弯弯的笑眼。');
+    await waitFor(() => performed('expression', 'smile'), 'rendering an expression from a natural Doubao caption');
+    await command({ type: 'stop' });
+    await command({ type: 'hide' });
+    await chat('doubao-caption-stop');
+    doubaoSendFails = true;
+    await startCaption();
+    await waitFor(() => evaluate("document.getElementById('doubao-caption-prompt-status').textContent.includes('已有草稿')"),
+      'a Doubao prompt error while captioning remains on');
+    assert.equal((await chat('status')).captions.phase, 'starting');
+    await chat('doubao-caption-stop');
+
     childProcess.spawn = spawn;
+    childProcess.execFile = execFile;
     syncBuiltinESMExports();
     hook.deregister();
     microphone.stdout.end();

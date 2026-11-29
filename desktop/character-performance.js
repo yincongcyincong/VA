@@ -84,6 +84,26 @@ export function chatPerformancePrompt(character, catalog, extra = '', style = 't
   return [fillName(extra, character.name), characterPerformancePrompt(character, catalog, { style })].filter(Boolean).join('\n\n');
 }
 
+export function doubaoVoicePrompt(character, catalog) {
+  const supported = Object.values(catalog.actions).filter(action => action.supported);
+  const dances = supported.filter(action => action.category === 'dance').map(action => action.label);
+  const gestures = supported.filter(action => !action.alternate && !['dance', 'idle', 'speech'].includes(action.category))
+    .map(action => action.label);
+  const faces = catalog.supportedExpressions.map(id => catalog.expressions[id]).filter(Boolean);
+  const examples = [
+    dances.length > 0 && `「我现在跳一段${dances.find(label => label !== catalog.actions.dance?.label) ?? dances[0]}」`,
+    catalog.supportedExpressions.includes('smile') && '「我露出一个微笑」',
+  ].filter(Boolean);
+  return [
+    `你在我的桌面上有一个叫「${character.name}」的身体。VA 会根据你在通话中的回复调整桌面角色的动作和表情。`,
+    dances.length > 0 && `可以跳的舞步有${dances.join('、')}。`,
+    gestures.length > 0 && `可以做的动作有${gestures.join('、')}。`,
+    faces.length > 0 && `可以做的表情有${faces.join('、')}。`,
+    examples.length > 0 && `如果你想现在表演，可以像${examples.join('或')}这样自然地说。`,
+    '你照常聊天就好。',
+  ].filter(Boolean).join('');
+}
+
 function findPerformance(text, catalog, expressionOnly = false) {
   if (!expressionOnly) {
     const action = Object.entries(catalog.actions).find(([id, entry]) => entry.supported &&
@@ -93,6 +113,52 @@ function findPerformance(text, catalog, expressionOnly = false) {
   const expression = catalog.supportedExpressions.find(id =>
     [id, catalog.expressions[id], ...(expressionWords[id] ?? [])].some(word => normalize(word) === text));
   if (expression) return { expression };
+}
+
+export function doubaoReplyPerformance(reply, characterName, catalog) {
+  const name = normalize(characterName);
+  let spoken = normalize(reply);
+  if (name) {
+    for (const [open, close] of [['“', '”'], ['‘', '’'], ['「', '」'], ['『', '』'], ['"', '"'], ["'", "'"]]) {
+      spoken = spoken.replaceAll(open + name + close, () => name);
+    }
+  }
+  spoken = spoken.replace(/```[\s\S]*?```|「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"|'[^']*'|`[^`]*`/gu, ' ');
+  const compactName = name.replace(/\s+/gu, '');
+  const bodies = [
+    ...(compactName ? [compactName + '的身体', compactName + '身体', compactName] : []),
+    '桌面上的身体', '桌面身体', '桌面角色', '我的身体', '这个身体', '身体',
+  ];
+  const dances = Object.entries(catalog.actions).filter(([, action]) => action.category === 'dance' && action.supported);
+  for (const clause of spoken.split(/[，,。.!！?？；;~～\n：:]+/u)) {
+    const statement = /^(?:(?:好呀|好啊|好的|好|嗯|那(?:么)?|这次)\s*)*(?:让我|我)\s*(?:(?:现在就|这就|现在|马上|立刻|开始|给你|为你|就|来|要)\s*)*(.+)$/u.exec(clause.trim());
+    if (!statement) continue;
+    let intent = statement[1].replace(/\s+/gu, '').replace(/(?:给你看|一下|啦|咯|喽|哦|吧)+$/u, '');
+    if (/^[用让]/u.test(intent)) {
+      const body = bodies.find(candidate => intent.startsWith(candidate, 1));
+      if (body) intent = intent.slice(1 + body.length);
+    }
+    const namedDance = intent.replace(/^(?:(?:跳|表演)(?:一[段支个])?|一[段支个])/u, '');
+    const specific = dances.find(([, action]) => {
+      const label = normalize(action.label).replace(/\s+/gu, '');
+      return label === intent || label === namedDance;
+    });
+    if (specific) return { action: specific[0] };
+    if (/^(?:跳起来了?|跳起舞来|跳(?:一(?:小)?[段支个]|个)?舞(?:蹈)?|来一段舞)(?:(?:先|接着|然后).+)?$/u.test(intent)) {
+      const dance = dances.find(([, action]) => !action.alternate) ?? dances[0];
+      if (dance) return { action: dance[0] };
+    }
+    const face = /^(?:露出|换上|做出|摆出|给你)?(?:一个|一副)?(.+?)(?:的?表情)?$/u.exec(intent)?.[1];
+    const smile = /^(?:微微一笑|(?:弯弯的)?笑眼)$/u.test(face ?? '');
+    if (face && (face !== intent || smile)) {
+      const label = smile ? '微笑' : face;
+      const effect = findPerformance(label, catalog, true);
+      if (effect) return effect;
+    }
+    const gesture = findPerformance(intent, catalog);
+    if (gesture) return gesture;
+  }
+  return replyPerformance(reply, catalog);
 }
 
 export function danceRequestProblem(intent, catalog, queued = 0, limit = 4) {

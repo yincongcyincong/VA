@@ -19,6 +19,8 @@ const captionStop = byId('doubao-caption-stop');
 const captionActions = byId('doubao-caption-actions');
 const listenActions = byId('doubao-listen-actions');
 const captionStatus = byId('doubao-caption-status');
+const voicePromptSync = byId('doubao-voice-context');
+const voicePromptCopy = byId('doubao-voice-copy');
 const voiceStart = byId('agent-voice-start');
 const voiceStop = byId('agent-voice-stop');
 
@@ -97,6 +99,8 @@ function controls() {
   for (const id of ['doubao-client-context', 'doubao-client-read']) {
     byId(id).disabled = Boolean(busy || !bound || current.client.problem);
   }
+  voicePromptSync.disabled = Boolean(busy || !bound || current.client.problem);
+  voicePromptCopy.disabled = working || !current;
 }
 
 function renderAgentVoice(state) {
@@ -219,6 +223,7 @@ function render(state, syncFields = false) {
     }
   }
   if (client) {
+    byId('doubao-caption-prompt-status').textContent = state.captionPromptStatus ?? '';
     if (syncFields) {
       captionActions.checked = state.autoActions;
       listenActions.checked = state.listenForActions;
@@ -248,7 +253,8 @@ async function refresh() {
 async function edit(operation, value, success = '', pending = '') {
   if (working) return false;
   revision++;
-  const feedback = operation.startsWith('doubao-client-') ? clientStatus : status;
+  const feedback = operation.startsWith('doubao-voice-') ? byId('doubao-voice-prompt-status')
+    : operation.startsWith('doubao-client-') ? clientStatus : status;
   working = true;
   feedback.textContent = pending;
   controls();
@@ -317,6 +323,10 @@ for (const [action, success, pending] of [
   const operation = 'doubao-client-' + action;
   byId(operation).addEventListener('click', () => void edit(operation, undefined, success, pending));
 }
+voicePromptSync.addEventListener('click', () =>
+  void edit('doubao-voice-context', undefined, '已同步。请从同一条豆包对话拨打。', '正在同步通话提示词…'));
+voicePromptCopy.addEventListener('click', () =>
+  void edit('doubao-voice-copy', undefined, '已复制通话提示词。'));
 captionStart.addEventListener('click', async () => {
   captionStart.disabled = captionActions.disabled = listenActions.disabled = true;
   try {

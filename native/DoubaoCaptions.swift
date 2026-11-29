@@ -28,6 +28,7 @@ struct ActionRequest: Decodable {
     struct Candidate: Decodable {
         let id: String
         let label: String
+        let category: String?
     }
     let id: Int
     let text: String
@@ -72,9 +73,14 @@ struct ActionClassifier {
         func distance(_ phrases: [String]) -> Double {
             phrases.map { embedding.distance(between: request.text, and: $0) }.min() ?? 2
         }
+        // Compare the generic dance intent once, then map it to an available
+        // routine. Adding it to every routine would tie the top candidates.
+        let defaultDance = request.actions.first { $0.category == "dance" }
         let actions = request.actions.map {
-            (decision: ActionDecision(action: $0.id, expression: "none"),
-             score: distance(examples[$0.id, default: []] + ["我来表演\($0.label)，给你看看。"]))
+            let examplesForAction = examples[$0.id, default: []]
+            let genericDance = $0.id == defaultDance?.id && $0.id != "dance" ? examples["dance", default: []] : []
+            return (decision: ActionDecision(action: $0.id, expression: "none"),
+                    score: distance(examplesForAction + genericDance + ["我来表演\($0.label)，给你看看。"]))
         }
         let expressions = request.expressions.map {
             (decision: ActionDecision(action: "none", expression: $0.id),

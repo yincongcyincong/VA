@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 
 private let bundleID = "com.bot.pc.doubao"
+private let newChatRoute = "chrome://doubao-chat/chat"
 
 struct Command: Decodable {
     let op: String
@@ -206,11 +207,13 @@ func currentChat(in root: AXUIElement) -> (window: AXUIElement, page: AXUIElemen
     let main = element(value(root, kAXFocusedWindowAttribute)) ?? element(value(root, kAXMainWindowAttribute))
         ?? (value(root, kAXWindowsAttribute) as? [AXUIElement])?.first
     guard let main, let page = find(main, { role($0) == "AXWebArea" }),
-          let url = (value(page, kAXURLAttribute) as? URL)?.absoluteString ?? value(page, kAXURLAttribute) as? String,
-          url.range(of: #"^chrome://doubao-chat/chat/[0-9]+/?$"#, options: .regularExpression) != nil else {
+          let url = (value(page, kAXURLAttribute) as? URL)?.absoluteString ?? value(page, kAXURLAttribute) as? String else {
         return nil
     }
-    return (main, page, url.hasSuffix("/") ? String(url.dropLast()) : url)
+    let route = url.hasSuffix("/") ? String(url.dropLast()) : url
+    guard route == newChatRoute ||
+          route.range(of: #"^chrome://doubao-chat/chat/[0-9]+$"#, options: .regularExpression) != nil else { return nil }
+    return (main, page, route)
 }
 
 func run(_ cmd: Command) throws -> [String: Any] {
@@ -232,16 +235,21 @@ func run(_ cmd: Command) throws -> [String: Any] {
         chat = waitFor({ currentChat(in: root) }, seconds: 2.4)
     }
     guard let (main, page, route) = chat else {
-        throw ClientError(code: "CLIENT_ROUTE", message: "没识别到当前会话。请在豆包左侧打开一条已有聊天，等内容加载后再绑定。")
+        throw ClientError(code: "CLIENT_ROUTE", message: "没识别到当前会话。请打开豆包的文字对话，等输入框加载后再试。")
     }
-    if let expected = cmd.route, route != expected {
+    let firstMessage: [Substring]? = cmd.op == "inspect" && cmd.route == newChatRoute && route != newChatRoute
+        ? cmd.text?.split(whereSeparator: \.isWhitespace) : nil
+    if let expected = cmd.route, route != expected, firstMessage?.isEmpty != false {
         throw ClientError(code: "CLIENT_ROUTE", message: "请切回绑定的豆包对话。")
     }
     var speakers: [AXUIElement] = []
     var composer: AXUIElement?
+    var foundFirstMessage = false
     visit(page) {
         let kind = role($0)
         if kind == kAXButtonRole && readLabels.contains(label($0)) { speakers.append($0) }
+        if let firstMessage, kind == kAXStaticTextRole, let text = value($0, kAXValueAttribute) as? String,
+           text.split(whereSeparator: \.isWhitespace) == firstMessage { foundFirstMessage = true }
         if kind == kAXTextAreaRole {
             var settable: DarwinBoolean = false
             AXUIElementIsAttributeSettable($0, kAXValueAttribute as CFString, &settable)
@@ -249,11 +257,18 @@ func run(_ cmd: Command) throws -> [String: Any] {
         }
         return true
     }
+    if firstMessage != nil && (!foundFirstMessage || speakers.count > 1) {
+        throw ClientError(code: "CLIENT_ROUTE", message: "请切回刚发送第一条消息的豆包对话。")
+    }
+    if route == newChatRoute && composer == nil {
+        throw ClientError(code: "CLIENT_INPUT", message: "豆包新对话的输入框还未就绪，请等输入框显示后再试。")
+    }
     switch cmd.op {
     case "inspect":
         let text = speakers.last.map(replyText) ?? ""
-        let title = value(main, kAXTitleAttribute) as? String ?? "豆包"
-        var result: [String: Any] = ["route": route, "title": title, "reply": text, "replyCount": speakers.count]
+        let title = route == newChatRoute ? "豆包 · 新对话" : value(main, kAXTitleAttribute) as? String ?? "豆包"
+        var result: [String: Any] = ["route": route, "provisional": route == newChatRoute,
+                                     "title": title, "reply": text, "replyCount": speakers.count]
         if let turn = latestUserTurn(after: speakers.last) { result["userTurn"] = turn }
         return result
     case "read":

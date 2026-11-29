@@ -51,7 +51,7 @@
       </form>
       <form id="role-prompt-form" class="card settings-grid">
         <h2 id="role-prompt-title">角色 Prompt</h2>
-        <p>在同一处编辑角色背景、说话方式和动作命令，供本地 Agent、豆包和机器人接入使用。</p>
+        <p>在同一处编辑角色背景、说话方式和动作命令，供本地 Agent、豆包文字对话和机器人接入使用。</p>
         <textarea id="role-prompt" rows="11" maxlength="32000" required spellcheck="false"
           aria-labelledby="role-prompt-title" aria-describedby="role-prompt-help"></textarea>
         <p id="role-prompt-help"><code>{{name}}</code> 会替换为角色名，<code>{{actionCommands}}</code> 会展开为当前模型的动作和表情命令。</p>
@@ -333,6 +333,12 @@
       <section id="doubao-captions-panel" class="card settings-grid" hidden>
         <h2>通话字幕</h2>
         <p>在豆包客户端通话。VA 用 macOS 在本机转写豆包播放的声音。</p>
+        <p>开始字幕时，VA 会把桌面角色的身体和动作能力发到当前豆包对话。通话中也可以复制提示词，直接说给豆包听。</p>
+        <div class="row">
+          <button id="doubao-voice-context" type="button" disabled>同步通话提示词</button>
+          <button id="doubao-voice-copy" type="button" disabled>复制通话提示词</button>
+          <p id="doubao-voice-prompt-status" class="feedback" role="status"></p>
+        </div>
         <label class="toggle"><input type="checkbox" id="doubao-caption-actions" checked> 让本机模型根据通话内容决定是否做动作</label>
         <label class="toggle"><input type="checkbox" id="doubao-listen-actions"> 识别麦克风里的动作请求</label>
         <div class="row">
@@ -341,6 +347,7 @@
           <button id="doubao-caption-privacy" type="button">系统录制权限…</button>
         </div>
         <p id="doubao-caption-status" class="feedback" role="status"></p>
+        <p id="doubao-caption-prompt-status" class="feedback" role="status"></p>
         <p id="doubao-mic-status" class="feedback" role="status" hidden></p>
         <p id="doubao-caption-text"></p>
       </section>
