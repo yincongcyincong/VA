@@ -42,11 +42,15 @@ VA 快速使用
 
 ## 3D 角色展示
 
-| 星神 · PMX | DeepSeek 娘 · VRM | Claude 娘 · VRM | GPT 娘 · VRM |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/gallery/star-god.png" width="176" alt="VA 中的星神 3D 模型"> | <img src="docs/gallery/deepseek.png" width="176" alt="VA 中的 DeepSeek 娘 3D 模型"> | <img src="docs/gallery/claude.png" width="176" alt="VA 中的 Claude 娘 3D 模型"> | <img src="docs/gallery/gpt.png" width="176" alt="VA 中的 GPT 娘 3D 模型"> |
+| DeepSeek | Claude | GPT | Gemini | GLM |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/gallery/deepseek.png" width="150" alt="VA 中的 DeepSeek 角色"> | <img src="docs/gallery/claude.png" width="150" alt="VA 中的 Claude 角色"> | <img src="docs/gallery/gpt.png" width="150" alt="VA 中的 GPT 角色"> | <img src="docs/gallery/gemini.png" width="150" alt="VA 中的 Gemini 角色"> | <img src="docs/gallery/glm.png" width="150" alt="VA 中的 GLM 角色"> |
 
-图片均由 VA 渲染。星神模型版权归 miHoYo，模型编辑为流云景。AI 娘模型由 ApprenTice 制作，角色设计基于 ZipZipPipe 的《大 AI 与小 AI 们》。AI 娘展示图沿用 CC BY-NC-SA 4.0。 [星神模型原帖](https://www.aplaybox.com/details/model/vODgdw8vDdb3) · [AI 娘全家桶](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [AI 娘原包署名及许可](assets/models/ATTRIBUTION.md)
+| Grok | Qwen | Kimi | MiniMax | 豆包 |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/gallery/grok.png" width="150" alt="VA 中的 Grok 角色"> | <img src="docs/gallery/qwen.png" width="150" alt="VA 中的 Qwen 角色"> | <img src="docs/gallery/kimi.png" width="150" alt="VA 中的 Kimi 角色"> | <img src="docs/gallery/minimax.png" width="150" alt="VA 中的 MiniMax 角色"> | <img src="docs/gallery/doubao.png" width="150" alt="VA 中的豆包角色"> |
+
+以上十款 AI 娘的图片均由 VA 渲染。模型由 ApprenTice 制作，角色设计基于 ZipZipPipe 的《大 AI 与小 AI 们》，展示图沿用 CC BY-NC-SA 4.0。[AI 娘全家桶原帖](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [模型署名及许可](assets/models/ai-girls/LICENSE.md)
 
 ## 启动
 
@@ -73,8 +77,6 @@ Windows 版可用 `npm run build:win -- --arch=x64` 或 `--arch=arm64` 指定目
 在设置页右上角点击「退出 VA」，或运行 `make stop`，即可结束当前 VA 进程。
 
 直接运行 `bash scripts/package.sh` 会生成 DMG，缺少项目依赖时会先运行 `npm ci`。如果已缓存对应的 Electron ZIP，可运行 `ELECTRON_ZIP_DIR=/路径/到/ZIP目录 bash scripts/package.sh dmg`。
-
-如需使用星神，把阿哈模型包解压到系统的「文稿」或「下载」目录，保留原文件夹名和贴图。VA 启动时会将找到的 `星穹铁道-阿哈2.pmx` 加入模型库，也可以用 `AVATAR_DIR` 指定模型目录。原包使用规则禁止二次配布，阿哈文件从本机读取。[阿哈下载页](https://www.aplaybox.com/details/model/vODgdw8vDdb3)
 
 封面角色是从封面设计重建的带贴图 VRM，支持骨骼动作、口型和表情。已有模型选择会随设置保存。可用 `va model default` 或在模型库选择「VA 封面角色」恢复默认。项目里的 AI 娘动作版放在 `assets/models/ai-girls/<角色目录>/model.vrm`，模型库会自动发现它们。[模型制作与署名](assets/models/ATTRIBUTION.md)
 
