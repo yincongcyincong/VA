@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { actions } from '../desktop/actions.js';
-import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
+import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
 import { danceMotion } from '../desktop/dance-motion.js';
 import { compilePerformance, describePerformance } from '../desktop/performance-config.js';
 import { createSpeechMotion, smoothMouthWeight, textSpeechDuration } from '../desktop/speech-motion.js';
@@ -90,6 +90,37 @@ test('the role editor includes CLI examples and expands custom commands for the 
   assert.match(prompt, /va express smile/);
   assert.doesNotMatch(prompt, /va act full-spin|\{\{actionCommands\}\}/);
   assert.equal(prompt.split('当前模型可用动作').length, 2);
+});
+
+test('Doubao call prompts list the current model’s dances and expressions in natural language', () => {
+  const catalog = describePerformance(compilePerformance({}), model);
+  const character = { name: '雪雪', prompt: createRolePrompt('你是 {{name}}。', '执行 `some-shell-script`。') };
+  const prompt = doubaoVoicePrompt(character, catalog);
+  assert.match(prompt, /有一个叫「雪雪」的身体/);
+  assert.match(prompt, /舞步有经典律动、侧步摇摆、转身亮相、弹跳挥手/);
+  assert.match(prompt, /表情有平静、微笑/);
+  assert.match(prompt, /我现在跳一段侧步摇摆/);
+  assert.doesNotMatch(prompt, /va act|dance-side|some-shell-script|\n/);
+  const gesturesOnly = describePerformance(compilePerformance({}), { ...model, motions: ['wave'] });
+  assert.doesNotMatch(doubaoVoicePrompt(character, gesturesOnly), /舞步|跳一段/);
+  const staticPrompt = doubaoVoicePrompt(character, { actions: {}, supportedExpressions: [], expressions: {} });
+  assert.doesNotMatch(staticPrompt, /舞步有|动作有|表情有/);
+});
+
+test('Doubao’s spoken commitments select a supported dance or facial expression', () => {
+  const catalog = describePerformance(compilePerformance({}), model);
+  const parse = caption => doubaoReplyPerformance(caption, '月光', catalog);
+  assert.equal(parse('好呀，那我现在就用 “月光” 身体跳起来～先抬抬左手，再迈小碎步。').action, 'dance-side');
+  assert.equal(parse('那我现在就用月光身体跳起来先抬抬左手').action, 'dance-side');
+  assert.equal(parse('我现在跳一段转身亮相吧。').action, 'dance-spin');
+  assert.equal(parse('那我让 “月光” 身体露出一个弯弯的笑眼，嘴角微微上扬。').expression, 'smile');
+  assert.equal(parse('我现在挥手。').action, 'wave');
+  assert.equal(parse('那我不跳舞了。').action, undefined);
+  assert.equal(parse('她说「我现在就跳舞」。').action, undefined);
+  assert.equal(parse('你来跳一段舞吧。').action, undefined);
+  assert.equal(parse('我教你跳舞。').action, undefined);
+  const noSideStep = describePerformance(compilePerformance({}), { ...model, motions: ['dance-spin'] });
+  assert.equal(doubaoReplyPerformance('我这就跳起来。', '月光', noSideStep).action, 'dance-spin');
 });
 
 test('mouth follows audio when available and text timing otherwise', () => {
