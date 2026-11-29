@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createSpeechCache } from '../desktop/speech-cache.js';
-import { createSystemVoiceCatalog, parseMacVoices, spokenDialogue, splitReplySpeech } from '../desktop/speech.js';
+import { createSystemVoiceCatalog, parseMacVoices, displayDialogue, speechSegments, splitReplySpeech } from '../desktop/speech.js';
 import { createSpeechMotion, speakingPreset, textSpeechDuration } from '../desktop/speech-motion.js';
 import { dialoguePages } from '../desktop/dialogue-text.js';
 
 test('spoken dialogue excludes VA instructions and image payloads while retaining the surrounding prose', () => {
   const command = '[[va action=idle-look expression=neutral]]';
-  assert.equal(spokenDialogue([
+  assert.equal(displayDialogue([
     '给你看看今天的造型。',
     '![自拍](sandbox:/tmp/VA%20pose(1).png)',
     '[打开照片](attachment:/selfie.webp?download=1)',
@@ -20,12 +20,12 @@ test('spoken dialogue excludes VA instructions and image payloads while retainin
     '`' + command + '`',
     '这张是刚拍的。' + command,
   ].join('\n')).split('\n').filter(Boolean).join('\n'), '给你看看今天的造型。\n这张是刚拍的。');
-  assert.equal(spokenDialogue('![自拍](data:image/png;base64,' + 'a'.repeat(400)), '');
-  assert.equal(spokenDialogue('照片拍好了。[操作指南](https://example.com/help)'), '照片拍好了。操作指南');
+  assert.equal(displayDialogue('![自拍](data:image/png;base64,' + 'a'.repeat(400)), '');
+  assert.equal(displayDialogue('照片拍好了。[操作指南](https://example.com/help)'), '照片拍好了。操作指南');
 });
 
 test('spoken dialogue retains Markdown text without heading, emphasis, list, table or code delimiters', () => {
-  assert.equal(spokenDialogue([
+  assert.equal(displayDialogue([
     '# 设置指南',
     '',
     '> **先试 _本机音色_**，~~原方案~~可以先放一放。',
@@ -73,6 +73,31 @@ test('splitting a long spoken reply does not separate emoji across performances'
   const emoji = '🧑🏽‍🚀';
   const text = '星'.repeat(298);
   assert.deepEqual(splitReplySpeech(text + emoji + '你好'), [text, emoji + '你好']);
+});
+
+test('long dialogue segments follow sentence punctuation and keep numbers and emoji together', () => {
+  const first = '好呀。我们先确认一下，读数现在是 3.14。';
+  const second = '然后继续处理第二个步骤，完成后给你看结果！';
+  const third = '最后用一个表情收尾，看看显示是否正常 🧑🏽‍🚀。';
+  const text = first + second + third;
+  assert.deepEqual(speechSegments(text, text), [
+    { text: first, spokenText: first },
+    { text: second, spokenText: second },
+    { text: third, spokenText: '最后用一个表情收尾，看看显示是否正常。' },
+  ]);
+  assert.deepEqual(speechSegments(text, ''), [{ text, spokenText: '' }]);
+  assert.deepEqual(speechSegments('✨', '✨'), [{ text: '✨', spokenText: '' }]);
+  assert.deepEqual(speechSegments('第一句。第二句。', '第一句。第二句。'),
+    [{ text: '第一句。第二句。', spokenText: '第一句。第二句。' }]);
+});
+
+test('synthesis omits emoji glyphs, emoji codes and emoticons while preserving the displayed text', () => {
+  const caption = '收到 👩🏽‍💻🇨🇳1️⃣ &#x1F602; :party_parrot: <a:clap:42> (๑•̀ᴗ•́)و ;-)。VA 2.1，时间 12:30。';
+  assert.deepEqual(speechSegments(caption, displayDialogue(caption)), [{ text: caption, spokenText: '收到。VA 2.1，时间 12:30。' }]);
+  const emojiOnly = ':thumbsup: 👋🏽 (￣▽￣) ✨';
+  assert.deepEqual(speechSegments(emojiOnly, displayDialogue(emojiOnly)), [{ text: emojiOnly, spokenText: '' }]);
+  const technical = '(x^2) (ω sin x) 8) 播放 VA。';
+  assert.deepEqual(speechSegments(technical, displayDialogue(technical)), [{ text: technical, spokenText: technical }]);
 });
 
 test('macOS voice listing keeps the exact names accepted by say', () => {

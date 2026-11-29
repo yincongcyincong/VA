@@ -1,4 +1,4 @@
-import { spokenDialogue, splitReplySpeech } from './speech.js';
+import { displayDialogue, splitReplySpeech } from './speech.js';
 
 const danceFailures = ['MODEL_ACTION', 'BUSY'];
 
@@ -8,8 +8,8 @@ export function createReplyPresenter({ parseReply, queueDance, queueSpeech, queu
   return function showReply(text, source, readAloud, effect) {
     const selection = effect ?? parseReply(text);
     const original = selection.speech ?? text;
-    const speech = readAloud ? spokenDialogue(original) : original;
-    if (readAloud && speech !== original && !/[\p{L}\p{N}]/u.test(speech)) {
+    const speech = readAloud ? displayDialogue(original) : original;
+    if (readAloud && !speech) {
       if (!selection.action && !selection.expression && !selection.dance) return true;
       readAloud = false;
     }

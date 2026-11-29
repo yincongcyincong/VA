@@ -1,4 +1,4 @@
-import { open, readdir } from 'node:fs/promises';
+import { open, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
@@ -145,9 +145,20 @@ function finishedReply(state, event) {
   if (id && text) return { id, text };
 }
 
+function startsUserQuery(provider, event) {
+  if (provider === 'codex') return event.type === 'event_msg' && event.payload?.type === 'user_message';
+  if (provider === 'deepseekharness') return event.type === 'user/message' && event.data?.role === 'user';
+  const type = provider === 'claude' ? 'user' : 'message';
+  if (event.type !== type || event.message?.role !== 'user' || event.isMeta || event.isSidechain || event.isCompactSummary) return false;
+  const { content } = event.message;
+  return typeof content === 'string' ? Boolean(content.trim()) : Array.isArray(content) && content.some(part =>
+    ['text', 'image', 'document', 'audio'].includes(part?.type));
+}
+
 export function createSessionReplies({ present, paused = () => false, onError = () => {}, env = process.env, interval = 750 }) {
   const sessions = new Map();
-  const mutedCodexTurns = new Map();
+  const mutedTurns = new Map();
+  const bindingFences = new Map();
   const tracking = state => sessions.get(state.scope) === state;
 
   function next(state, delay = interval) {
@@ -160,6 +171,12 @@ export function createSessionReplies({ present, paused = () => false, onError = 
     while (tracking(state) && state.deliveries.length && !paused(state) && present(state.deliveries[0], state)) {
       state.deliveries.shift();
     }
+  }
+
+  function removeFences(scope, matches) {
+    const remaining = (bindingFences.get(scope) ?? []).filter(fence => !matches(fence));
+    if (remaining.length) bindingFences.set(scope, remaining);
+    else bindingFences.delete(scope);
   }
 
   async function poll(state, baseline = false) {
@@ -179,6 +196,7 @@ export function createSessionReplies({ present, paused = () => false, onError = 
       const { size, dev, ino } = await file.stat();
       if (!tracking(state) || (!baseline && paused(state))) return;
       const identity = `${dev}:${ino}`;
+      if (bindingFences.has(state.scope)) removeFences(state.scope, fence => fence.identity !== identity || fence.offset > size);
       if (baseline || (state.fileId && (state.fileId !== identity || size < state.offset))) {
         state.offset = size;
         state.pending = '';
@@ -191,8 +209,11 @@ export function createSessionReplies({ present, paused = () => false, onError = 
       let batches = 4;
       const replies = new Map();
       while (state.offset < size && batches-- > 0) {
-        const buffer = Buffer.allocUnsafe(Math.min(readSize, size - state.offset));
-        const { bytesRead } = await file.read(buffer, 0, buffer.length, state.offset);
+        const start = state.offset;
+        const fences = bindingFences.get(state.scope) ?? [];
+        const boundary = fences.find(fence => fence.offset > start)?.offset ?? size;
+        const buffer = Buffer.allocUnsafe(Math.min(readSize, boundary - start, size - start));
+        const { bytesRead } = await file.read(buffer, 0, buffer.length, start);
         if (!bytesRead || !tracking(state)) break;
         state.offset += bytesRead;
         const bytes = buffer.subarray(0, bytesRead);
@@ -210,9 +231,20 @@ export function createSessionReplies({ present, paused = () => false, onError = 
         for (const line of lines) {
           let event;
           try { event = JSON.parse(line); } catch { continue; }
-          const reply = event && finishedReply(state, event);
+          if (!event) continue;
+          const fenced = bindingFences.get(state.scope)?.some(fence => fence.offset <= start);
+          if (fenced && startsUserQuery(state.provider, event)) {
+            removeFences(state.scope, fence => fence.offset <= start);
+          }
+          const reply = finishedReply(state, event);
           if (typeof reply?.text !== 'string' || !reply.text.trim() || state.seen.has(reply.id)) continue;
+          if (fenced && !replies.has(reply.id)) {
+            removeFences(state.scope, fence => fence.offset <= start);
+            replies.set(reply.id, null);
+            continue;
+          }
           const prior = replies.get(reply.id);
+          if (prior === null) continue;
           if (!prior) replies.set(reply.id, reply.text.trim());
           else if (prior !== reply.text.trim()) replies.set(reply.id, prior + '\n' + reply.text.trim());
         }
@@ -221,12 +253,12 @@ export function createSessionReplies({ present, paused = () => false, onError = 
         if (!tracking(state)) break;
         state.seen.add(id);
         if (state.seen.size > 100) state.seen.delete(state.seen.values().next().value);
-        const muted = mutedCodexTurns.get(state.scope);
+        const muted = mutedTurns.get(state.scope);
         if (muted?.delete(id)) {
-          if (!muted.size) mutedCodexTurns.delete(state.scope);
+          if (!muted.size) mutedTurns.delete(state.scope);
           continue;
         }
-        state.deliveries.push(text);
+        if (text !== null) state.deliveries.push(text);
       }
       deliver(state);
     } catch (error) {
@@ -240,12 +272,26 @@ export function createSessionReplies({ present, paused = () => false, onError = 
   }
 
   return {
-    muteCodexTurn(id, turnId) {
-      const scope = replySessionKey('codex', id);
-      const muted = mutedCodexTurns.get(scope) ?? new Set();
-      muted.add(turnId);
-      if (muted.size > 100) muted.delete(muted.values().next().value);
-      mutedCodexTurns.set(scope, muted);
+    async muteBindingTurn(provider, id, turnId) {
+      const scope = replySessionKey(provider, id);
+      if (turnId !== undefined) {
+        const muted = mutedTurns.get(scope) ?? new Set();
+        muted.add(turnId);
+        if (muted.size > 100) muted.delete(muted.values().next().value);
+        mutedTurns.set(scope, muted);
+        return;
+      }
+      try {
+        const path = await findSessionFile(provider, id, env);
+        if (!path) return;
+        const { size, dev, ino } = await stat(path);
+        const identity = `${dev}:${ino}`;
+        const prior = (bindingFences.get(scope) ?? []).filter(fence => fence.identity === identity && fence.offset <= size);
+        if (prior.at(-1)?.offset === size) return;
+        bindingFences.set(scope, [...prior.slice(-99), { identity, offset: size }]);
+      } catch (error) {
+        if (error.code !== 'ENOENT') onError(error);
+      }
     },
     async select(targets = []) {
       const selected = new Map(targets.filter(({ provider, id }) => supportsSessionReplies(provider, id))
@@ -254,7 +300,8 @@ export function createSessionReplies({ present, paused = () => false, onError = 
         if (!selected.has(scope)) {
           clearTimeout(state.timer);
           sessions.delete(scope);
-          mutedCodexTurns.delete(scope);
+          mutedTurns.delete(scope);
+          bindingFences.delete(scope);
         }
       }
       const baselines = [];

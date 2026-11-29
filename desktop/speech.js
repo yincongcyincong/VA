@@ -14,6 +14,10 @@ const windows = process.platform === 'win32';
 export const defaultSystemVoice = windows ? '' : 'Tingting';
 
 const imageExtension = /\.(?:png|jpe?g|gif|webp|avif|heic|bmp|svg)(?=$|[?#\s>])/iu;
+const sentenceBoundaries = new Intl.Segmenter('zh', { granularity: 'sentence' });
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const hasSpokenWords = /[\p{L}\p{N}]/u;
+const emoji = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Regional_Indicator}\p{Emoji_Modifier}\u20e3]/u;
 
 function markdownText(tokens, separator = '') {
   return tokens.map(token => {
@@ -41,7 +45,7 @@ function markdownText(tokens, separator = '') {
   }).filter(Boolean).join(separator);
 }
 
-export function spokenDialogue(text) {
+export function displayDialogue(text) {
   const dialogue = text
     .replace(/`?\[\[va[ \t]+[^\]\r\n]*\]\]`?/giu, '')
     .replace(/<img\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/giu, '')
@@ -53,6 +57,27 @@ export function spokenDialogue(text) {
       imageExtension.test(url) ? '' : url)
     .replace(/^[\t ]*(?:\/|[a-z]:[\\/])[^\r\n]*\.(?:png|jpe?g|gif|webp|avif|heic|bmp|svg)[\t ]*$/gimu, '')
     .trim();
+}
+
+function voiceText(text) {
+  const plain = text
+    .replace(/&#(x[\da-f]{1,6}|\d{1,7});/giu, (entity, value) => {
+      const code = /^x/iu.test(value) ? Number.parseInt(value.slice(1), 16) : Number(value);
+      return code >= 0x20 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : entity;
+    })
+    .replace(/<a?:[\w-]+:\d+>|:(?:[a-z][a-z\d_+-]{0,63}|[+-]1|100):/giu, ' ')
+    .replace(/[ヾヽ٩୧¯\\]?[（(]([^()（）\r\n]{1,28})[)）][ﾉノوง۶୨¯/\\]?/gu, (face, inside) => {
+      const marks = inside.match(/[•ᴗᵕᗜω▽▿‿◕๑＾^￣]/gu);
+      const hasPlainText = /[a-z0-9\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/iu.test(inside);
+      const isFace = /^(?:T_T|>_<|[oO]_[oO])$/u.test(inside) || (marks?.length >= 2 && !hasPlainText);
+      return isFace ? ' ' : face;
+    })
+    .replace(/(?<![\w])(?:(?:[:;=][-^']?|8-)[)(DPpOo|*]|[xX][dD]|\^[_-]\^|T_T|>_<|[oO]_[oO]|<3)(?![\w])/gu, ' ');
+  const filtered = Array.from(graphemes.segment(plain), ({ segment }) => emoji.test(segment) ? ' ' : segment).join('')
+    .replace(/[^\S\r\n]+/gu, ' ')
+    .replace(/ +(?=[，。！？；：、,.!?;:])/gu, '')
+    .trim();
+  return hasSpokenWords.test(filtered) ? filtered : '';
 }
 
 export function splitReplySpeech(text) {
@@ -68,6 +93,32 @@ export function splitReplySpeech(text) {
   }
   lines.push(rest);
   return lines;
+}
+
+export function speechSegments(text, dialogue) {
+  const spokenText = voiceText(dialogue);
+  const whole = [{ text, spokenText }];
+  if (!spokenText || dialogue.length <= 52) return whole;
+
+  const segments = [];
+  let pending = '';
+  for (const { segment } of sentenceBoundaries.segment(dialogue)) {
+    pending += segment;
+    const sentence = pending.trim();
+    // Group very short interjections with the next sentence for continuous prosody.
+    const words = voiceText(sentence);
+    if (words.length >= 8) {
+      segments.push({ text: sentence, spokenText: words });
+      pending = '';
+    }
+  }
+  const tail = pending.trim();
+  if (tail) {
+    const words = voiceText(tail);
+    if (words) segments.push({ text: tail, spokenText: words });
+    else if (segments.length) segments.at(-1).text += pending.trimEnd();
+  }
+  return segments.length > 1 ? segments : whole;
 }
 
 export function parseMacVoices(list) {

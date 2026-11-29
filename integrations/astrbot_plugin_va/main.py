@@ -142,7 +142,7 @@ class VAPlugin(Star):
             return
         try:
             await self.call("perform", action=action)
-            yield event.plain_result("已执行动作。").stop_event()
+            yield event.plain_result("动作已开始播放。").stop_event()
         except VAError as error:
             yield event.plain_result(str(error)).stop_event()
 

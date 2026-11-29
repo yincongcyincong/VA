@@ -7,7 +7,8 @@ import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, systemPreferences } from 'electron';
+import { zstdCompressSync } from 'node:zlib';
+import { app, BrowserWindow, ipcMain, systemPreferences } from 'electron';
 
 const [, , root, profile] = process.argv;
 const data = join(profile, 'VA Desktop');
@@ -66,6 +67,9 @@ async function prepare() {
   const spawn = childProcess.spawn;
   const execFile = childProcess.execFile;
   const doubaoRequests = [];
+  const synthesisRequests = [];
+  const subtitlePages = [];
+  ipcMain.on('va:bubble', (_event, _text, page) => subtitlePages.push(page));
   let doubaoSendFails = false;
   let doubaoCaptionHelper;
   childProcess.spawn = (command, args, options) => {
@@ -85,6 +89,7 @@ async function prepare() {
     return microphone;
   };
   childProcess.execFile = (binary, ...args) => {
+    if (binary === '/usr/bin/say' && args[0]?.includes('--file-format=WAVE')) synthesisRequests.push(args[0].at(-1));
     if (basename(binary) !== 'va-doubao-client') return execFile(binary, ...args);
     const stdin = new PassThrough();
     const chunks = [];
@@ -136,9 +141,32 @@ async function prepare() {
     } finally {
       debuggerClient.detach();
     }
+    const avatarWindow = BrowserWindow.getAllWindows().find(window =>
+      window.webContents.getURL() === 'va-app://desktop/index.html');
+    assert.ok(avatarWindow);
+    const evaluateAvatar = code => avatarWindow.webContents.executeJavaScript(code);
+    await evaluateAvatar(`(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.audioStarts = 0;
+      window.audioEnds = 0;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        start.apply(this, args);
+        window.audioStarts++;
+        this.addEventListener('ended', () => window.audioEnds++, { once: true });
+      };
+    })()`);
     const speech = '测试停止朗读。'.repeat(20);
     const started = await command({ type: 'perform', speech, wait: false });
     await waitFor(async () => (await command({ type: 'status' })).speech === speech, 'the speaking avatar');
+    await waitFor(() => evaluateAvatar('window.audioStarts === 1'), 'audio playing through the renderer');
+    const action = await command({ type: 'perform', action: 'dance-side', speech: '旧客户端附带的台词' });
+    assert.equal(action.speech, '');
+    assert.equal(action.completed, false);
+    const acting = await command({ type: 'status' });
+    assert.equal(acting.performance?.id, action.id);
+    assert.equal(acting.performance.hasSpeech, false);
+    assert.equal(acting.speechPerformance?.id, started.id);
+    assert.equal(acting.speech, speech);
     assert.equal(await controls.webContents.executeJavaScript(`(() => {
       const button = document.querySelector('#stop-speaking');
       if (button?.nextElementSibling?.id !== 'settings') return false;
@@ -147,15 +175,11 @@ async function prepare() {
     })()`), true);
     await waitFor(async () => {
       const current = await command({ type: 'status' });
-      return current.performance?.id !== started.id && !current.speech;
+      assert.equal(current.performance?.id, action.id);
+      return !current.speechPerformance && !current.speech;
     }, 'the interrupted speech');
-    const action = await command({ type: 'perform', action: 'wave', speech: '旧客户端附带的台词', wait: false });
-    assert.equal(action.speech, '');
-    const acting = await command({ type: 'status' });
-    assert.equal(acting.performance?.id, action.id);
-    assert.equal(acting.performance.hasSpeech, false);
-    assert.equal(acting.speech, null);
     await command({ type: 'stop' });
+    assert.equal((await command({ type: 'perform', expression: 'neutral', wait: true })).completed, true);
 
     await command({ type: 'chat' });
     const settings = await waitFor(() => BrowserWindow.getAllWindows().find(window =>
@@ -195,7 +219,7 @@ async function prepare() {
     await command({ type: 'configuration', operation: 'set', target: 'agent', value: {
       mode: 'astrbot', channels: { astrbot: { target: 'fixture-room', speakReplies: false } },
     } });
-    const reply = '这是动作完成后的回复。';
+    const reply = '这段回复会在挥手动作开始后立即出现，动作结束后字幕依然会保留一小会儿。';
     const presented = await command({ type: 'bot-present', platform: 'astrbot', origin: { target: 'fixture-room' },
       text: reply + '\n[[va action=wave]]' });
     assert.equal(presented.queued, true);
@@ -204,8 +228,12 @@ async function prepare() {
     assert.equal(animation.performance.hasSpeech, false);
     await waitFor(async () => {
       const current = await command({ type: 'status' });
+      return current.performance?.id === animation.performance.id && current.speech === reply;
+    }, 'the bot subtitle during the silent action');
+    await waitFor(async () => {
+      const current = await command({ type: 'status' });
       return current.performance?.id !== animation.performance.id && current.speech === reply;
-    }, 'the final reply after the silent action');
+    }, 'the same subtitle after the action ends');
     await command({ type: 'stop' });
 
     cameraGranted = false;
@@ -290,17 +318,81 @@ async function prepare() {
     assert.equal(binding.provider, 'codex');
     const log = join(profile, 'logs', 'va.log');
     const beforeReplies = (await readFile(log, 'utf8')).split('\n').filter(Boolean).length;
-    const normalReply = '这是绑定后应正常朗读的回复。';
+    const firstSentence = '这是绑定后应正常朗读的回复 :party_parrot: 🎉，第一段要马上开始播放。';
+    const secondSentence = '接下来是 VA 的第二段 (๑•̀ᴗ•́)و，它会在第一段播放时提前准备好。';
+    const firstAudio = '这是绑定后应正常朗读的回复，第一段要马上开始播放。';
+    const secondAudio = '接下来是 VA 的第二段，它会在第一段播放时提前准备好。';
+    const finalSentence = '最后这句话用于检查后续的字幕也能正确显示。';
+    const normalReply = firstSentence + secondSentence + finalSentence;
     await appendFile(transcript, turn('task_complete', 'bind-turn', '绑定成功。\n[[va action=wave]]')
-      + turn('task_started', 'regular-turn') + turn('task_complete', 'regular-turn', normalReply));
-    await waitFor(async () => (await command({ type: 'status' })).speech === normalReply,
-      'the normal Codex reply after a silent binding');
+      + turn('task_started', 'regular-turn') + turn('task_complete', 'regular-turn', normalReply + '\n[[va action=dance-side]]'));
+    await waitFor(async () => {
+      const current = await command({ type: 'status' });
+      return current.performance?.action === 'dance-side' && current.speech === normalReply;
+    }, 'the regular Codex reply with a dance after a silent binding');
     const replyLogs = async () => (await readFile(log, 'utf8')).split('\n').filter(Boolean)
       .slice(beforeReplies).map(line => JSON.parse(line));
     await waitFor(async () => (await replyLogs()).some(entry => entry.event === 'speech.ready'),
       'speech synthesis for the normal Codex reply');
+    await waitFor(() => synthesisRequests.includes(secondAudio), 'the next sentence requested for synthesis');
+    assert.equal(await evaluateAvatar('window.audioStarts === 2 && window.audioEnds === 1'), true);
+    assert.ok(synthesisRequests.includes(firstAudio));
+    assert.ok(!synthesisRequests.some(text => /party_parrot|🎉|๑•/u.test(text)));
+    assert.ok(subtitlePages.includes(firstSentence));
+    assert.equal((await command({ type: 'status' })).performance?.action, 'dance-side');
+    await waitFor(() => subtitlePages.includes(secondSentence), 'subtitles moving to the second sentence');
+    await waitFor(() => evaluateAvatar('window.audioStarts >= 3'), 'the second sentence playing');
     assert.deepEqual((await replyLogs()).filter(entry => entry.event === 'performance.started' && entry.source === 'local-agent')
-      .map(entry => entry.action), ['idle']);
+      .map(entry => entry.action), ['dance-side', 'idle']);
+    await command({ type: 'stop' });
+
+    const deepseekId = 'session-' + codexId;
+    const deepseekSession = join(process.env.DSH_HOME, 'sessions', 'workspace', deepseekId);
+    await mkdir(deepseekSession, { recursive: true });
+    await writeFile(join(deepseekSession, 'session.v4.jsonl.zstd'), zstdCompressSync(Buffer.from(
+      record({ type: 'session', id: deepseekId, cwd: profile })
+      + record({ type: 'turn/start', data: { turn: 1 } })
+      + record({ type: 'user/message', time: Date.now(), data: {
+        role: 'user', content: [{ type: 'text', text: 'VA 快速使用\n\n请绑定这条会话。' }],
+      } }))));
+    const { bindCurrentDeepSeek } = await import(pathToFileURL(join(root, 'lib', 'current-deepseek.js')).href);
+    const deepseekBinding = await bindCurrentDeepSeek();
+    assert.equal(deepseekBinding.sessionId, deepseekId);
+    assert.equal(deepseekBinding.provider, 'deepseekharness');
+    const deepseekStatus = await chat('status');
+    assert.equal(deepseekStatus.sessionId, deepseekId);
+    assert.equal(deepseekStatus.cwd, profile);
+    assert.equal(deepseekStatus.speakReplies, true);
+
+    const localPerf = async () => (await replyLogs()).filter(entry => entry.event === 'performance.started' && entry.source === 'local-agent');
+    const deepseekReply = (turn, text) => record({ type: 'assistant/message', data: {
+      turn, message: { role: 'assistant', content: [{ type: 'text', text }] },
+    } }) + record({ type: 'turn/end', data: { turn, reason: { kind: 'completed' } } });
+    const deepseekNormal = '这是 DeepSeek 绑定后的正常回复。';
+    await appendFile(join(deepseekSession, 'session.v4.jsonl.zstd'), zstdCompressSync(Buffer.from(
+      deepseekReply(1, 'DeepSeek 已经绑定。') + deepseekReply(2, deepseekNormal))));
+    await waitFor(async () => (await command({ type: 'status' })).speech === deepseekNormal,
+      'the normal DeepSeek reply after a silent quick binding');
+    assert.equal((await localPerf()).length, 3);
+    await command({ type: 'stop' });
+
+    const claudeSessions = join(process.env.CLAUDE_CONFIG_DIR, 'projects', '-fixture');
+    const claudeFile = join(claudeSessions, bound + '.jsonl');
+    const claudeUser = content => record({ type: 'user', message: { role: 'user', content } });
+    const claudeReply = (id, text) => record({ type: 'assistant', message: {
+      id, stop_reason: 'end_turn', content: [{ type: 'text', text }],
+    } });
+    await mkdir(claudeSessions, { recursive: true });
+    await writeFile(claudeFile, claudeUser('请绑定 VA。'));
+    await command({ type: 'configuration', operation: 'set', target: 'agent', value: { localAgent: { provider: 'claude' } } });
+    const claudeBinding = await command({ type: 'configuration', operation: 'run', target: 'chat-bind', value: { id: bound } });
+    assert.equal(claudeBinding.sessionId, bound);
+    const claudeNormal = '这是 Claude 绑定后的正常回复。';
+    await appendFile(claudeFile, claudeUser([{ type: 'tool_result' }]) + claudeReply('bound', 'Claude 已绑定。')
+      + claudeUser('继续聊天。') + claudeReply('normal', claudeNormal));
+    await waitFor(async () => (await command({ type: 'status' })).speech === claudeNormal,
+      'the normal Claude reply after a silent binding');
+    assert.equal((await localPerf()).length, 4);
     await command({ type: 'stop' });
 
     childProcess.spawn = spawn;

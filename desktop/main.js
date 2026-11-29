@@ -12,6 +12,7 @@ import { ControlError, startControl } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
 import { mergeConfigEntries, parseConfigCommand } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
+import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
 import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
 import { clampAvatarPosition, defaultScale, isScale, minScale, maxScale, rolePromptLimit,
   parseCharacter, readCharacter, readConfig, readSettings, restoreAvatarPosition, settingsWriter } from './config.js';
@@ -27,7 +28,7 @@ import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
 import { deepSeekNavigation } from './deepseek-navigation.js';
-import { createSystemVoiceCatalog, defaultSystemVoice, spokenDialogue, splitReplySpeech, systemSpeech } from './speech.js';
+import { createSystemVoiceCatalog, defaultSystemVoice, displayDialogue, speechSegments, splitReplySpeech, systemSpeech } from './speech.js';
 import { createSpeechCache } from './speech-cache.js';
 import { createZipVoice, zipVoiceReference } from './zipvoice-tts.js';
 import { volcDefaults, volcKey, volcSpeech } from './volc-tts.js';
@@ -143,10 +144,10 @@ let agentVoiceRevision = 0;
 let captionAutoActions = false;
 let getAgentConfig;
 let editAgentConfig;
-let codexBindQueue = Promise.resolve();
+let currentBindQueue = Promise.resolve();
 let currentMode = 'off';
 let externalHistory = [];
-let channelSpeech = [];
+let queuedReplies = [];
 let inputDances = [];
 let voiceDanceTimer;
 let lastInputDanceAt = 0;
@@ -192,7 +193,8 @@ let galleryRevision = 0;
 let modelWarning;
 let changingModel = false;
 const assets = new Map();
-let active;
+let activeMotion;
+let activeSpeech;
 let danceIndex = 0;
 let nextId = 0;
 const calls = new Map();
@@ -476,9 +478,10 @@ ipcMain.on('va:open-settings', event => {
 });
 ipcMain.on('va:stop-speaking', event => {
   if (!controlsAuthorized(event)) return;
-  channelSpeech.length = 0;
+  for (const item of queuedReplies) item.lines.length = 0;
+  queuedReplies = queuedReplies.filter(item => item.effect);
   queuedSpeech = undefined;
-  void handle({ type: 'stop' }).catch(reportAutomaticError);
+  void stopPerformance({ motion: false }).catch(reportAutomaticError).finally(drainAutomatic);
 });
 ipcMain.on('va:nameplate-bounds', (event, bounds) => {
   if (!authorized(event) || !bounds ||
@@ -561,10 +564,10 @@ ipcMain.on('va:preview-scale', (event, value) => {
 });
 ipcMain.on('va:pet', event => {
   if (!authorized(event) || currentMode !== 'local' ||
-      clickThrough || petting || active?.action === 'pet') return;
+      clickThrough || petting || activeMotion?.action === 'pet') return;
   petting = true;
   (async () => {
-    if (active) await stopPerformance();
+    if (activeMotion) await stopPerformance({ speech: false });
     await perform({ action: 'pet', expression: 'amused' });
   })().catch(error => console.error(error.message)).finally(() => {
     petting = false;
@@ -840,16 +843,16 @@ ipcMain.handle('va:voice-preview', async event => {
 });
 
 async function previewVoice() {
-  if (active && ['music', 'screen'].includes(active.source)) await stopPerformance();
+  if (activeSpeech?.source === 'screen') await stopPerformance({ motion: false });
   return await perform({ speech: `嗨，我是${characterName}。听听我现在的声音！`, expression: 'smile' },
     { source: 'voice-preview' });
 }
-ipcMain.handle('va:speech', (event, text) => {
+ipcMain.handle('va:speech', (event, id, text) => {
   if (!authorized(event) || typeof text !== 'string' || !text.trim() || text.length > 300) {
     throw new Error('无效的语音请求。');
   }
-  if (!active || active.canceled) throw new Error('台词已停止。');
-  return synthesize(text, active);
+  if (!activeSpeech || activeSpeech.id !== id || activeSpeech.canceled) throw new Error('台词已停止。');
+  return synthesize(text, activeSpeech);
 });
 ipcMain.on('va:response', (event, id, result) => {
   if (!authorized(event)) return;
@@ -886,10 +889,12 @@ function renderer(command, timeout = 6000) {
 }
 
 function status() {
+  const describe = job => job ? { id: job.id, action: job.action, hasSpeech: Boolean(job.speech), source: job.source } : null;
   return {
     version: 2,
     multiSessionBinding: true,
     sessionBindingPolicy: true,
+    deepSeekCurrentBinding: true,
     ...state,
     visible: window.isVisible(),
     clickThrough,
@@ -905,9 +910,8 @@ function status() {
     view,
     model: modelSnapshot(),
     character: characterName,
-    performance: active ? {
-      id: active.id, action: active.action, hasSpeech: Boolean(active.speech), source: active.source,
-    } : null,
+    performance: describe(activeMotion ?? activeSpeech),
+    speechPerformance: describe(activeSpeech),
   };
 }
 
@@ -940,9 +944,9 @@ function menu() {
     })) },
     { label: '复制角色照片', enabled: state.state === 'ready',
       click: () => run({ type: 'photo', clipboard: true }) },
-    { label: '自拍并复制', enabled: state.state === 'ready' && !active,
+    { label: '自拍并复制', enabled: state.state === 'ready' && !activeMotion,
       click: () => run({ type: 'selfie', clipboard: true }) },
-    { label: '停止表演', enabled: Boolean(active), click: () => run({ type: 'stop' }) },
+    { label: '停止表演', enabled: Boolean(activeMotion || activeSpeech), click: () => run({ type: 'stop' }) },
     { type: 'separator' },
     { label: '退出 VA', role: 'quit' },
   ]);
@@ -991,28 +995,35 @@ async function perform(command, {
     throw new ControlError('INVALID_REQUEST', '动作、表情或台词无效。台词最多 300 字。');
   }
   if (changingModel) throw new ControlError('BUSY', '正在切换模型，请稍后再试。');
-  if (active) throw new ControlError('BUSY', '角色正在表演。等表演结束，或使用 va stop。');
+  if (state.state !== 'ready') throw new ControlError('NOT_READY', state.detail || '角色正在加载。');
+  const line = command.action === undefined && !selfie ? speech.trim() : '';
+  if (line ? activeSpeech : activeMotion) {
+    throw new ControlError('BUSY', line ? '角色正在说话。等朗读结束，或使用 va stop。' :
+      '角色正在表演。等表演结束，或使用 va stop。');
+  }
   const plan = performancePlan(action, expression);
   const style = speechActionStyles[plan.motion] ?? speakingStyle;
-  const line = command.action === undefined && !selfie ? speech.trim() : '';
   const job = { id: ++nextId, action, speech: line, source, style, scope };
-  active = job;
+  if (line) activeSpeech = job;
+  else activeMotion = job;
   let voicePlayback = false;
   const startedAt = Date.now();
   const context = { id: job.id, action, source };
   logger.write('info', 'performance.started', context);
   updateTray();
   const result = Promise.resolve().then(async () => {
-    const spokenText = readAloud && line ? (speechPrepared ? line : spokenDialogue(line)) : '';
-    const speak = /[\p{L}\p{N}]/u.test(spokenText);
+    const dialogue = readAloud && line ? (speechPrepared ? line : displayDialogue(line)) : '';
+    const segments = line ? speechSegments(line, dialogue) : [];
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
-    if (speak) {
+    if (segments.some(segment => segment.spokenText)) {
       voicePlayback = true;
       agentVoice?.setPlayback(true);
     }
-    job.started = true;
     const automatedReply = ['local-agent', 'bot-chat'].includes(source);
-    const data = await renderer({ type: 'perform', plan, speech: line, selfie, spokenText: speak ? spokenText : '', speakingStyle: style },
+    const request = line
+      ? { type: 'speak', id: job.id, face: plan.face, speech: line, segments, speakingStyle: style }
+      : { type: 'perform', plan, selfie };
+    const data = await renderer(request,
       automatedReply ? 120_000 : 80_000);
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
     logger.write('info', 'performance.completed', { ...context, durationMs: Date.now() - startedAt });
@@ -1022,6 +1033,10 @@ async function perform(command, {
       ...(selfie && photoResult(data.image, command.clipboard)),
     };
   }).catch(error => {
+    if (error.code === 'TIMEOUT') {
+      job.synthesis?.abort();
+      void renderer({ type: 'stop', motion: !line, speech: Boolean(line) }).catch(reportAutomaticError);
+    }
     logger.write(job.canceled ? 'info' : 'warn', 'performance.ended', {
       ...context, durationMs: Date.now() - startedAt, code: job.canceled ? 'CANCELED' : errorCode(error),
     });
@@ -1029,7 +1044,8 @@ async function perform(command, {
     const message = error.message.replace(/^Error invoking remote method 'va:speech': Error: /, '');
     throw new ControlError(error.code, message);
   }).finally(() => {
-    if (active === job) active = undefined;
+    if (activeMotion === job) activeMotion = undefined;
+    if (activeSpeech === job) activeSpeech = undefined;
     if (voicePlayback) agentVoice?.setPlayback(false);
     updateTray();
     if (!job.canceled) drainAutomatic();
@@ -1040,21 +1056,34 @@ async function perform(command, {
   return { id: job.id, action, speech: line, completed: false };
 }
 
-async function stopPerformance() {
-  const job = active;
-  if (job) {
+async function stopPerformance({ motion = true, speech = true } = {}) {
+  if (!motion && !speech) return;
+  const jobs = [motion && activeMotion, speech && activeSpeech].filter(Boolean);
+  for (const job of jobs) {
     job.canceled = true;
     job.synthesis?.abort();
   }
-  if (!job || job.started) await renderer({ type: 'stop' });
-  await job?.finished.catch(() => {});
+  try {
+    await renderer({ type: 'stop', motion, speech });
+  } finally {
+    await Promise.allSettled(jobs.map(job => job.finished));
+  }
 }
 
 let musicPaused = false;
 
+function speechCapacity() {
+  return queuedReplies.filter(item => item.lines.length).length < 5;
+}
+
 function queueSpeech(speech, source, readAloud = true, effect = {}) {
-  if (channelSpeech.length >= 5) return false;
-  channelSpeech.push({ lines: splitReplySpeech(speech), source, readAloud, effect, scope: effect.scope });
+  const { action, expression, scope } = effect;
+  const lines = splitReplySpeech(speech).filter(Boolean);
+  if (!lines.length && !action && !expression) return true;
+  if (lines.length && !speechCapacity()) return false;
+  const motion = (action || expression) && queuedReplies.filter(item => item.effect).length < 5 ? { action, expression } : undefined;
+  if (!lines.length && !motion) return false;
+  queuedReplies.push({ lines, source, readAloud, effect: motion, scope });
   drainAutomatic();
   return true;
 }
@@ -1103,15 +1132,15 @@ function clearInputDances() {
 }
 
 function discardLocalAgentReplies(removed) {
-  channelSpeech = channelSpeech.filter(item => !removed.has(item.scope));
+  queuedReplies = queuedReplies.filter(item => !removed.has(item.scope));
   inputDances = inputDances.filter(item => !removed.has(item.scope));
-  if (removed.has(active?.scope)) {
-    void stopPerformance().catch(reportAutomaticError).finally(drainAutomatic);
-  }
+  const motion = removed.has(activeMotion?.scope);
+  const speech = removed.has(activeSpeech?.scope);
+  if (motion || speech) void stopPerformance({ motion, speech }).catch(reportAutomaticError).finally(drainAutomatic);
 }
 
 function queueVoicePerformance({ action, expression }, source) {
-  if ((!action && !expression) || active || petting || changingModel || voiceDanceTimer || state.state !== 'ready') return false;
+  if ((!action && !expression) || activeMotion || petting || changingModel || voiceDanceTimer || state.state !== 'ready') return false;
   const key = `${action ?? ''}:${expression ?? ''}`;
   if (lastVoicePerformance?.key === key && Date.now() - lastVoicePerformance.at < 6000) return false;
   const plan = performancePlan(action ?? 'idle', expression);
@@ -1152,44 +1181,57 @@ function onVoiceOrClientInput(text) {
   catch (error) { reportAutomaticError(error); return false; }
 }
 
-function drainAutomatic() {
-  if (!senses || !window || window.isDestroyed() || state.state !== 'ready' || changingModel || active || petting || voiceDanceTimer) return;
+function drainAutomaticMotion() {
+  if (activeMotion || petting || voiceDanceTimer) return;
   if (inputDances.length) {
     const { action: requested, expression, source = 'input-dance', scope } = inputDances.shift();
     const action = requested ?? nextDance();
     if (!action || !actionSupported(performanceCatalog.actions[action], state.media)) {
       inputDances.length = 0;
-      drainAutomatic();
+    } else {
+      void perform({ action, expression }, { source, scope }).catch(reportAutomaticError);
       return;
     }
-    void perform({ action, expression }, { source, scope }).catch(reportAutomaticError);
-    return;
   }
-  if (channelSpeech.length) {
-    const { lines, source, readAloud, effect, scope } = channelSpeech.shift();
+  for (const item of queuedReplies) {
+    if (!item.effect) continue;
+    const { source, effect, scope } = item;
+    item.effect = undefined;
     const catalog = performanceSnapshot();
     const action = catalog.actions[effect.action]?.supported ? effect.action : undefined;
     const expression = catalog.supportedExpressions.includes(effect.expression) ? effect.expression : undefined;
     if (action || expression) {
-      if (lines[0]) channelSpeech.unshift({ lines, source, readAloud, scope, effect: {}, continuation: true });
       void perform({ action, expression }, { source, scope }).catch(reportAutomaticError);
       return;
     }
+  }
+  if (window.isVisible() && musicDance && !musicPaused && senses.status().music.detected) {
+    const action = nextDance();
+    if (action) void perform({ action }, { source: 'music' }).catch(reportAutomaticError);
+  }
+}
+
+function drainAutomaticSpeech() {
+  if (activeSpeech) return;
+  const item = queuedReplies.find(item => item.lines.length);
+  if (item) {
+    const { lines, source, readAloud, scope } = item;
     const speech = lines.shift();
-    if (lines.length) channelSpeech.unshift({ lines, source, readAloud, scope, effect: {}, continuation: true });
-    if (!speech) { drainAutomatic(); return; }
+    item.continuation = true;
     void perform({ speech, expression: 'smile' }, { source, readAloud, speechPrepared: true, scope }).catch(reportAutomaticError);
     return;
   }
   if (!window.isVisible()) return;
   const speech = screenWatch && queuedSpeech?.expires > Date.now() ? queuedSpeech.line : '';
   queuedSpeech = undefined;
-  if (speech) {
-    perform({ speech, expression: 'smile' }, { source: 'screen' }).catch(reportAutomaticError);
-  } else if (musicDance && !musicPaused && senses.status().music.detected) {
-    const action = nextDance();
-    if (action) perform({ action }, { source: 'music' }).catch(reportAutomaticError);
-  }
+  if (speech) void perform({ speech, expression: 'smile' }, { source: 'screen' }).catch(reportAutomaticError);
+}
+
+function drainAutomatic() {
+  if (!senses || !window || window.isDestroyed() || state.state !== 'ready' || changingModel) return;
+  drainAutomaticMotion();
+  drainAutomaticSpeech();
+  queuedReplies = queuedReplies.filter(item => item.effect || item.lines.length);
 }
 
 function reportAutomaticError(error) {
@@ -1256,7 +1298,7 @@ async function activateIntegration(mode) {
     syncBubble();
     localAgent.cancel();
     externalHistory = [];
-    channelSpeech.length = 0;
+    queuedReplies.length = 0;
     clearInputDances();
     lastInputDanceAt = 0;
     lastInputPerformanceAt = 0;
@@ -1264,9 +1306,9 @@ async function activateIntegration(mode) {
     if (clearSensors) screenWatch = musicDance = false;
     queuedSpeech = undefined;
     screenRevision++;
-    const stop = ['screen', 'music', 'local-agent', 'bot-chat', 'bot-action', 'doubao-client',
-      'input-dance', 'input-action'].includes(active?.source)
-      ? stopPerformance().catch(reportAutomaticError) : undefined;
+    const automaticSources = ['screen', 'music', 'local-agent', 'bot-chat', 'bot-action', 'doubao-client', 'input-dance', 'input-action'];
+    const stop = stopPerformance({ motion: automaticSources.includes(activeMotion?.source),
+      speech: automaticSources.includes(activeSpeech?.source) }).catch(reportAutomaticError);
     syncSenses();
     await localAgent.monitorReplies(mode === 'local');
     await stop;
@@ -1356,21 +1398,22 @@ async function installBoundDeepSeekRole() {
   return installDeepSeekRole();
 }
 
-async function bindChat(id) {
+async function bindChat(id, { quiet = false } = {}) {
   if (currentMode === 'doubao-client' && id === 'current') {
     await bindDoubao(() => currentMode === 'doubao-client');
   } else {
     requireMode('local');
     stopAgentVoice();
-    await localAgent.bind(id);
+    await localAgent.bind(id, { quiet });
   }
   return chatStatus();
 }
 
-function bindCurrentCodexSession(id) {
-  const binding = codexBindQueue.catch(() => {}).then(async () => {
-    const session = await readCodexSession(id);
-    const result = await localAgent.bindCodex(session);
+function bindCurrentSession({ id, provider } = {}) {
+  const binding = currentBindQueue.catch(() => {}).then(async () => {
+    const result = provider === 'deepseekharness'
+      ? await localAgent.bindDeepSeek(await readCurrentDeepSeekSession({ id }))
+      : await localAgent.bindCodex(await readCodexSession(id));
     stopAgentVoice();
     if (currentMode === 'local') {
       queuedSpeech = undefined;
@@ -1380,7 +1423,7 @@ function bindCurrentCodexSession(id) {
     await activateIntegration('local');
     return result;
   });
-  codexBindQueue = binding;
+  currentBindQueue = binding;
   return binding;
 }
 
@@ -1590,12 +1633,15 @@ const showReply = createReplyPresenter({
   parseReply: text => replyPerformance(text, performanceSnapshot()),
   queueDance: queueInputDance,
   queueSpeech,
-  queueLines: (lines, source, readAloud, scope) => channelSpeech.push({ lines, source, readAloud, scope, effect: {} }),
-  speechCapacity: () => channelSpeech.length < 5,
+  queueLines: (lines, source, readAloud, scope) => {
+    queuedReplies.push({ lines, source, readAloud, scope });
+    drainAutomatic();
+  },
+  speechCapacity,
 });
 
 function canAnimateFromCaption() {
-  return currentMode === 'doubao-client' && captionAutoActions && !active && !petting && !changingModel && !voiceDanceTimer && state.state === 'ready'
+  return currentMode === 'doubao-client' && captionAutoActions && !activeMotion && !petting && !changingModel && !voiceDanceTimer && state.state === 'ready'
     && window && !window.isDestroyed() && window.isVisible() && Date.now() - lastInputPerformanceAt > 8000;
 }
 
@@ -1695,11 +1741,11 @@ async function handleConfiguration(command) {
       settingsWindow?.webContents.send('va:settings-changed', settingsSnapshot());
       return performanceSnapshot();
     case 'chat-bind': {
-      const status = await bindChat(value.id);
+      const status = await bindChat(value.id, { quiet: true });
       settingsWindow?.webContents.send('va:chat-refresh');
       return { client: status.client ?? null, sessionId: status.sessionId ?? null, listeningCount: status.listeningCount };
     }
-    case 'chat-bind-current': return bindCurrentCodexSession(value?.id);
+    case 'chat-bind-current': return bindCurrentSession(value);
     case 'agent-voice-status': return agentVoice.state();
     case 'agent-voice-start': return startAgentVoice();
     case 'agent-voice-stop': return stopAgentVoice();
@@ -1775,7 +1821,7 @@ async function handle(command) {
     case 'chat-status': return chatStatus();
     case 'chat-context': return syncDoubaoContext();
     case 'chat-use': return localConfig({ provider: command.provider });
-    case 'chat-bind': return bindChat(command.sessionId);
+    case 'chat-bind': return bindChat(command.sessionId, { quiet: true });
     case 'chat-new': return bindChat(null);
     case 'chat-cancel': return currentMode === 'doubao-client' ? doubaoClient.cancel() : localAgent.cancel();
     case 'integration':
@@ -1783,7 +1829,7 @@ async function handle(command) {
     case 'bot-perform':
       if (!externalModes.includes(command.platform)) throw new ControlError('INTEGRATION_MODE', '请选择机器人平台。');
       requireMode(command.platform);
-      return await perform(command, { source: 'bot-action' });
+      return perform({ wait: false, ...command }, { source: 'bot-action' });
     case 'senses': return { screenWatch, screenInterval, screenTarget: screenMode(currentMode), musicDance, ...senses.status(), configPath: agentPath };
     case 'screen-interval': return applySettings({ screenInterval: command.seconds });
     case 'sense':
@@ -1825,7 +1871,7 @@ async function handle(command) {
         throw new ControlError('INVALID_REQUEST', '视角可选 full 或 portrait。');
       }
       return { view: (await applySettings({ view: command.mode })).view };
-    case 'perform': return await perform(command);
+    case 'perform': return perform({ wait: false, ...command });
     case 'selfie':
       if (command.bot) {
         if (!externalModes.includes(command.platform)) throw new ControlError('INTEGRATION_MODE', '请选择机器人平台。');
@@ -1835,10 +1881,13 @@ async function handle(command) {
         { selfie: true, source: command.bot === true ? 'bot-action' : 'manual' });
     case 'stop':
       clearInputDances();
-      if (channelSpeech[0]?.continuation) channelSpeech.shift();
-      if (active?.source === 'music') musicPaused = true;
+      for (const item of queuedReplies) {
+        if (item.continuation) item.lines.length = 0;
+      }
+      queuedReplies = queuedReplies.filter(item => item.effect || item.lines.length);
+      if (activeMotion?.source === 'music') musicPaused = true;
       await stopPerformance();
-      if (channelSpeech.length) drainAutomatic();
+      if (queuedReplies.length) drainAutomatic();
       return { stopped: true };
     case 'photo': return photoResult(await renderer({ type: 'photo' }), command.clipboard);
     case 'quit':
@@ -1959,7 +2008,7 @@ async function changeModel(path, checkOnly = false) {
     logger.write('info', 'model.checked', { format: next.format, checkOnly, textureWarning: info.textureWarning === true });
     if (checkOnly) return modelSnapshot(next, info);
     staged = true;
-    if (active) await stopPerformance();
+    if (activeMotion || activeSpeech || voiceDanceTimer) await stopPerformance();
     await renderer({ type: 'model-activate', key: next.url, portrait: view === 'portrait' });
     staged = false;
     assets.delete(selectedModel.id);
@@ -2153,7 +2202,7 @@ function syncSenses() {
   const shown = !window.isDestroyed() && window.isVisible();
   if (!shown || !screenWatch || !target) {
     queuedSpeech = undefined;
-    if (active?.source === 'screen') stopPerformance().catch(reportAutomaticError).finally(drainAutomatic);
+    if (activeSpeech?.source === 'screen') stopPerformance({ motion: false }).catch(reportAutomaticError).finally(drainAutomatic);
   }
   senses?.update({ screenWatch, musicDance: currentMode !== 'off' && musicDance, shown, target, interval: screenInterval, revision: screenRevision });
 }
@@ -2620,8 +2669,8 @@ if (!app.requestSingleInstanceLock()) {
         if (detected) drainAutomatic();
         else {
           musicPaused = false;
-          if (active?.source === 'music') {
-            stopPerformance().catch(reportAutomaticError).finally(drainAutomatic);
+          if (activeMotion?.source === 'music') {
+            stopPerformance({ speech: false }).catch(reportAutomaticError).finally(drainAutomatic);
           }
         }
       },
