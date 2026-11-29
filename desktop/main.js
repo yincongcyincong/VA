@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { actionSupported, compilePerformance, describePerformance, performanceDefaults } from './performance-config.js';
-import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, replyPerformance, requestedPerformance, requestsSelfie } from './character-performance.js';
+import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt, replyPerformance, requestedPerformance, requestsSelfie } from './character-performance.js';
 import { createReplyPresenter } from './reply-presenter.js';
 import { ControlError, startControl } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
@@ -137,6 +137,7 @@ let localAgent;
 let doubaoClient;
 let doubaoCaptions;
 let captionStartRevision = 0;
+let captionPromptStatus = '';
 let agentVoice;
 let agentVoiceRevision = 0;
 let captionAutoActions = false;
@@ -538,6 +539,15 @@ ipcMain.handle('va:local-chat', async (event, operation, value) => {
     case 'doubao-client-context':
       await syncDoubaoContext();
       return chatStatus();
+    case 'doubao-voice-context':
+      await syncDoubaoContext('voice');
+      return chatStatus();
+    case 'doubao-voice-copy': {
+      const prompt = await currentDoubaoVoicePrompt();
+      requireMode('doubao-client');
+      clipboard.writeText(prompt);
+      return chatStatus();
+    }
     case 'doubao-caption-start': return startDoubaoCaptions(value);
     case 'doubao-caption-stop': return stopDoubaoCaptions();
     case 'open-config': return shell.openPath(agentPath);
@@ -1100,7 +1110,7 @@ function discardLocalAgentReplies(removed) {
   }
 }
 
-function queueVoicePerformance({ action, expression }) {
+function queueVoicePerformance({ action, expression }, source) {
   if ((!action && !expression) || active || petting || changingModel || voiceDanceTimer || state.state !== 'ready') return false;
   const key = `${action ?? ''}:${expression ?? ''}`;
   if (lastVoicePerformance?.key === key && Date.now() - lastVoicePerformance.at < 6000) return false;
@@ -1116,7 +1126,8 @@ function queueVoicePerformance({ action, expression }) {
     voiceDanceTimer = undefined;
   }
   void renderer({ type: 'doubao-dance', plan, replaceDance: true }).then(playing => {
-    if (!playing) { release(); drainAutomatic(); }
+    if (playing) logger.write('info', 'doubao.performance_started', { action, expression, source });
+    else { release(); drainAutomatic(); }
   }).catch(error => { release(); reportAutomaticError(error); drainAutomatic(); });
   return true;
 }
@@ -1212,7 +1223,7 @@ async function chatStatus() {
   if (integration.mode === 'local') return { integration, prompt, platform: process.platform, ...await localAgent.status(), voiceInput: agentVoice?.state() };
   if (integration.mode === 'doubao-client') return { integration, prompt, ...(windows ? { platform: process.platform } : {}), ...doubaoClient.state(),
     ...(windows ? { recognitionEngine: (await getVoiceConfig()).recognition.engine } : {}),
-    captions: doubaoCaptions.state(), autoActions: (config.doubaoClient?.autoActions ?? config.doubaoClient?.autoDance) !== false,
+    captionPromptStatus, captions: doubaoCaptions.state(), autoActions: (config.doubaoClient?.autoActions ?? config.doubaoClient?.autoDance) !== false,
     listenForActions: (config.doubaoClient?.listenForActions ?? config.doubaoClient?.listenForDance) === true };
   return { integration, prompt, platform: process.platform, history: externalHistory, busy: false };
 }
@@ -1236,6 +1247,7 @@ async function activateIntegration(mode) {
     logger.write('info', 'integration.changed', { previous: currentMode, mode });
     currentMode = mode;
     captionStartRevision++;
+    captionPromptStatus = '';
     doubaoClient.unbind();
     if (doubaoCaptions.running()) doubaoCaptions.stop();
     clearTimeout(captionTimer);
@@ -1421,6 +1433,7 @@ function createAgentSession(message) {
 async function startDoubaoCaptions(value) {
   if (windows && value?.systemOutput !== true) throw new ControlError('AUDIO_CAPTURE_CONSENT', '请先勾选允许采集默认扬声器的所有播放声音。');
   requireMode('doubao-client');
+  if (doubaoCaptions.running()) return doubaoCaptions.state();
   const revision = ++captionStartRevision;
   const stored = (await getAgentConfig()).doubaoClient;
   const recognition = windows ? captionRecognition((await getVoiceConfig()).recognition) : {};
@@ -1444,15 +1457,41 @@ async function startDoubaoCaptions(value) {
   if (revision !== captionStartRevision) throw new ControlError('CANCELED', '已取消启动字幕。');
   requireMode('doubao-client');
   captionAutoActions = autoActions;
-  return doubaoCaptions.start({ autoActions, listen: listen && microphoneAllowed,
+  const started = doubaoCaptions.start({ autoActions, listen: listen && microphoneAllowed,
     ...(windows ? { systemOutput: true, ...recognition } : {}),
     micStatus: microphoneAllowed ? '' : (mac ? '请在 macOS 系统设置允许 VA 使用麦克风。'
       : '请在 Windows 隐私设置中允许桌面应用使用麦克风。') });
+  if (doubaoCaptions.running()) void syncCaptionVoicePrompt(revision);
+  return started;
+}
+
+async function syncCaptionVoicePrompt(revision) {
+  const isActive = () => revision === captionStartRevision && currentMode === 'doubao-client' && doubaoCaptions.running();
+  const publish = message => {
+    captionPromptStatus = message;
+    settingsWindow?.webContents.send('va:chat-refresh');
+  };
+  publish('正在发送通话提示词…');
+  try {
+    const context = await currentDoubaoVoicePrompt();
+    if (!isActive()) return;
+    await doubaoClient.ensureBinding(isActive, mac);
+    if (!isActive()) return;
+    await doubaoClient.send(undefined, { context, sync: 'voice' });
+    if (isActive()) publish('已自动发送通话提示词。');
+  } catch (error) {
+    if (isActive()) {
+      publish(`通话提示词未发出。${error.message}`);
+      logger.write('warn', 'doubao.voice_prompt_failed', { code: errorCode(error) });
+    }
+  }
 }
 
 function stopDoubaoCaptions() {
   captionStartRevision++;
+  captionPromptStatus = '';
   doubaoCaptions.stop();
+  settingsWindow?.webContents.send('va:chat-refresh');
   return doubaoCaptions.state();
 }
 
@@ -1518,14 +1557,18 @@ async function dispatchChat(message, speak, voiceTarget) {
   return sendDoubaoClient(message);
 }
 
-async function syncDoubaoContext() {
+async function syncDoubaoContext(kind = 'text') {
   requireMode('doubao-client');
-  return sendDoubaoClient(undefined, true);
+  return sendDoubaoClient(undefined, kind);
 }
 
-async function sendDoubaoClient(message, sync = false) {
+async function currentDoubaoVoicePrompt() {
+  return doubaoVoicePrompt(await getCharacter(), performanceSnapshot());
+}
+
+async function sendDoubaoClient(message, sync) {
   const revision = captionStartRevision;
-  const context = await conversationPrompt('voice');
+  const context = sync === 'voice' ? await currentDoubaoVoicePrompt() : await conversationPrompt('voice');
   if (revision !== captionStartRevision || currentMode !== 'doubao-client') {
     throw new ControlError('CANCELED', '豆包客户端交互已停止。');
   }
@@ -1556,11 +1599,12 @@ function canAnimateFromCaption() {
     && window && !window.isDestroyed() && window.isVisible() && Date.now() - lastInputPerformanceAt > 8000;
 }
 
-function animateFromCaption(text) {
+function animateFromCaption(text, source = 'caption') {
   if (!canAnimateFromCaption()) return true;
-  const { action, expression } = replyPerformance(text, performanceSnapshot());
+  const catalog = performanceSnapshot();
+  const { action, expression } = mac ? doubaoReplyPerformance(text, characterName, catalog) : replyPerformance(text, catalog);
   if (!action && !expression) return false;
-  queueVoicePerformance({ action, expression });
+  queueVoicePerformance({ action, expression }, source);
   return true;
 }
 
@@ -1668,6 +1712,8 @@ async function handleConfiguration(command) {
       settingsWindow?.webContents.send('va:chat-refresh');
       return { bound: false };
     case 'doubao-context': return syncDoubaoContext();
+    case 'doubao-voice-context': return syncDoubaoContext('voice');
+    case 'doubao-voice-prompt': return { prompt: await currentDoubaoVoicePrompt() };
     case 'doubao-caption-start': return startDoubaoCaptions(value);
     case 'doubao-caption-stop': return stopDoubaoCaptions();
     case 'chat-sessions': return { sessions: (await localAgent.status()).sessionHistory };
@@ -2419,7 +2465,7 @@ if (!app.requestSingleInstanceLock()) {
           return;
         }
         if (doubaoCaptions.running()) {
-          if (Date.now() - lastCaptionAt > 5000) animateFromCaption(reply);
+          if (Date.now() - lastCaptionAt > 5000) animateFromCaption(reply, 'client-reply');
         } else showReply(reply, 'doubao-client', false);
       },
     });
@@ -2451,7 +2497,7 @@ if (!app.requestSingleInstanceLock()) {
         const catalog = performanceSnapshot();
         return {
           actions: Object.entries(catalog.actions).filter(([id, action]) => id !== 'idle' && action.supported && !action.alternate)
-            .map(([id, action]) => ({ id, label: action.label })),
+            .map(([id, action]) => ({ id, label: action.label, ...(mac && { category: action.category }) })),
           expressions: catalog.supportedExpressions.filter(id => id !== 'neutral')
             .map(id => ({ id, label: catalog.expressions[id] })),
         };
@@ -2461,7 +2507,7 @@ if (!app.requestSingleInstanceLock()) {
         const catalog = performanceSnapshot();
         const action = catalog.actions[result.action]?.supported ? result.action : undefined;
         const expression = catalog.supportedExpressions.includes(result.expression) ? result.expression : undefined;
-        queueVoicePerformance({ action, expression });
+        queueVoicePerformance({ action, expression }, 'local-classifier');
       },
     });
     await mkdir(app.getPath('userData'), { recursive: true });

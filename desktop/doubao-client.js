@@ -26,19 +26,20 @@ export function callDoubaoClient(binary, command) {
 
 export function createDoubaoClient({ request, onChange, onReply, onInput }) {
   let binding;
+  let bindingRevision = 0;
   let timer;
   let pending;
   let history = [];
   let problem = '';
   let problemCode;
 
-  function finish(error, reply) {
+  function finish(error, result) {
     if (!pending) return;
     const { resolve, reject, timeout } = pending;
     pending = undefined;
     clearTimeout(timeout);
     if (error) reject(error);
-    else resolve({ reply });
+    else resolve(result);
     onChange();
   }
 
@@ -50,9 +51,19 @@ export function createDoubaoClient({ request, onChange, onReply, onInput }) {
     timer = setTimeout(async () => {
       if (binding !== bound) return;
       try {
-        const message = await request({ op: 'inspect', route: bound.route });
+        const first = bound.firstMessage;
+        if (first && Date.now() >= first.expires) bound.firstMessage = undefined;
+        const message = await request({ op: 'inspect', route: bound.route,
+          ...(bound.firstMessage && { text: bound.firstMessage.text }) });
         if (binding !== bound) return;
-        const changed = problem !== '';
+        const assignedRoute = bound.firstMessage && message.provisional === false && message.route !== bound.route;
+        if (assignedRoute) {
+          bound.route = message.route;
+          bound.title = message.title;
+          bound.provisional = false;
+          bound.firstMessage = undefined;
+        }
+        const changed = assignedRoute || problem !== '';
         problem = '';
         problemCode = undefined;
         const turn = message.userTurn;
@@ -63,7 +74,7 @@ export function createDoubaoClient({ request, onChange, onReply, onInput }) {
         if (message.reply && message.reply !== bound.lastReply && (!pending || pending.delivered)) {
           bound.lastReply = message.reply;
           history = [...history, { message: pending?.message, reply: message.reply }].slice(-20);
-          finish(null, message.reply);
+          finish(null, { reply: message.reply });
           onReply(message.reply);
           onChange();
         } else if (changed) onChange();
@@ -80,6 +91,7 @@ export function createDoubaoClient({ request, onChange, onReply, onInput }) {
   }
 
   function unbind() {
+    bindingRevision++;
     binding = undefined;
     clearTimeout(timer);
     problem = '';
@@ -88,15 +100,23 @@ export function createDoubaoClient({ request, onChange, onReply, onInput }) {
     cancel();
   }
 
+  async function bind(isActive, keepExisting = false) {
+    const revision = bindingRevision;
+    const current = await request({ op: 'inspect' });
+    if (!isActive() || revision !== bindingRevision) throw new ControlError('CANCELED', '已取消绑定。');
+    if (keepExisting && binding?.route === current.route) return;
+    unbind();
+    binding = { route: current.route, title: current.title, provisional: current.provisional === true,
+      lastReply: current.reply, userTurn: current.userTurn };
+    observe(binding);
+  }
+
   return {
     state: () => ({ history, busy: Boolean(pending),
       client: { title: binding?.title, problem, problemCode, contextSent: Boolean(binding?.context) } }),
-    async bind(isActive) {
-      const current = await request({ op: 'inspect' });
-      if (!isActive()) throw new ControlError('CANCELED', '已取消绑定。');
-      unbind();
-      binding = { route: current.route, title: current.title, lastReply: current.reply, userTurn: current.userTurn };
-      observe(binding);
+    bind,
+    async ensureBinding(isActive, useCurrent = false) {
+      if (!binding || useCurrent) await bind(isActive, true);
     },
     unbind,
     cancel,
@@ -107,32 +127,39 @@ export function createDoubaoClient({ request, onChange, onReply, onInput }) {
       if (!binding) throw new ControlError('CLIENT_ROUTE', '请先绑定豆包对话。');
       await request({ op: 'read', route: binding.route });
     },
-    async send(text, { context, sync = false } = {}) {
+    async send(text, { context, sync } = {}) {
       const bound = binding;
       if (!bound) throw new ControlError('CLIENT_ROUTE', '请先绑定豆包对话。');
       if (!sync && (typeof text !== 'string' || !text.trim() || text.length > 2200)) {
         throw new ControlError('INVALID_REQUEST', '请输入 1–2200 字的消息。');
       }
       if (pending) throw new ControlError('BUSY', '还在等豆包回复。');
-      const message = sync ? '同步 VA 角色能力' : text.trim();
-      const instruction = context && (sync || context !== bound.context) ? '【VA 角色能力】' + context : '';
-      const notice = bound.danceNotice;
+      const voiceSync = sync === 'voice';
+      const message = voiceSync ? '同步豆包通话提示词' : sync ? '同步 VA 角色能力' : text.trim();
+      const includeContext = context && (sync || context !== bound.context);
+      const notice = voiceSync ? undefined : bound.danceNotice;
       const detail = notice
         ? `【VA 动作反馈】VA 已收到上一条跳舞请求，并在本机安排 ${notice.count} 段${notice.label ? '「' + notice.label + '」' : '舞蹈'}。`
         : '';
       const userText = sync ? '请用当前角色名简单确认你了解 VA 的动作和表情。' : message;
-      const wireText = instruction || detail
-        ? [instruction, detail, '【本轮消息】' + userText].filter(Boolean).join('\n\n')
-        : userText;
+      const wireText = voiceSync
+        ? context
+        : includeContext || detail
+          ? [includeContext && '【VA 角色能力】' + context, detail, '【本轮消息】' + userText].filter(Boolean).join('\n\n')
+          : userText;
       const result = Promise.withResolvers();
       const job = { message, wireText, ...result, timeout: setTimeout(() => {
         finish(new ControlError('TIMEOUT', '还没读到新回复。请检查豆包对话中消息是否已发送。'));
       }, 65_000) };
       pending = job;
       void request({ op: 'send', route: bound.route, text: wireText }).then(() => {
-        if (instruction) bound.context = context;
+        if (bound.provisional) bound.firstMessage = { text: wireText, expires: Date.now() + 15_000 };
+        if (includeContext) bound.context = context;
         if (bound.danceNotice === notice) bound.danceNotice = undefined;
-        if (pending === job) job.delivered = true;
+        if (pending === job) {
+          if (voiceSync) return finish(null, { sent: true });
+          job.delivered = true;
+        }
         onChange();
       }).catch(error => {
         if (pending === job) finish(error);

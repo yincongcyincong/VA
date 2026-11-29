@@ -57,6 +57,69 @@ test('client sends role context once and shows replies from the bound conversati
   assert.equal(client.state().client.contextSent, true);
 });
 
+test('starting captions can pick an empty new chat and follow it after the first message', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const draft = { route: 'chrome://doubao-chat/chat', title: '豆包 · 新对话', provisional: true };
+  const created = { route: draft.route + '/456', title: '新建的对话', provisional: false, reply: '你好' };
+  const requests = [];
+  const prompt = '你在我的桌面上有一个身体。';
+  let visible = existing;
+  const client = createDoubaoClient({
+    async request(command) {
+      requests.push(command);
+      if (command.op === 'send') return;
+      if (visible === created && command.route === draft.route) assert.equal(command.text, prompt);
+      return visible;
+    },
+    onChange: () => {}, onReply: () => {}, onInput: () => {},
+  });
+  t.after(() => client.unbind());
+  await client.bind(() => true);
+  visible = draft;
+  await client.ensureBinding(() => true, true);
+  assert.equal(client.state().client.title, draft.title);
+  await client.send(undefined, { context: prompt, sync: 'voice' });
+  assert.deepEqual(requests.at(-1), { op: 'send', route: draft.route, text: prompt });
+  visible = created;
+  t.mock.timers.tick(1000);
+  await setImmediate();
+  assert.equal(client.state().client.title, created.title);
+  await client.read();
+  assert.deepEqual(requests.at(-1), { op: 'read', route: created.route });
+});
+
+test('voice context sends plain text to the bound chat and normal messages restore the text context', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const requests = [];
+  let reply = existing.reply;
+  const client = createDoubaoClient({
+    request: async command => {
+      if (command.op === 'inspect') return { ...existing, reply };
+      requests.push(command);
+    },
+    onChange: () => {}, onReply: () => {}, onInput: () => {},
+  });
+  t.after(() => client.unbind());
+  await client.bind(() => true);
+  async function turn(job, answer) {
+    await setImmediate();
+    reply = answer;
+    t.mock.timers.tick(1000);
+    await job;
+    await setImmediate();
+  }
+  const textContext = '用 va act wave 挥手。';
+  await turn(client.send('你好', { context: textContext }), '你好呀');
+  client.noteDance(1);
+  const synced = await client.send(undefined, { sync: 'voice', context: '桌面角色可以跳舞，会根据你的回复调整动作。' });
+  assert.deepEqual(synced, { sent: true });
+  assert.equal(client.state().busy, false);
+  assert.deepEqual(requests.at(-1), { op: 'send', route: existing.route,
+    text: '桌面角色可以跳舞，会根据你的回复调整动作。' });
+  await turn(client.send('回到文字', { context: textContext }), '回来啦');
+  assert.match(requests.at(-1).text, /【VA 角色能力】用 va act wave.*【VA 动作反馈】/s);
+});
+
 test('client polling exposes only the current binding problem and recovers', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let missing = false;
