@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -15,6 +15,7 @@ const sessionsPath = join(data, 'local-agent-sessions.json');
 const history = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const bound = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+app.commandLine.appendSwitch('mute-audio');
 
 async function waitFor(check, description) {
   const deadline = Date.now() + 15_000;
@@ -271,6 +272,36 @@ async function prepare() {
       'a Doubao prompt error while captioning remains on');
     assert.equal((await chat('status')).captions.phase, 'starting');
     await chat('doubao-caption-stop');
+
+    const codexId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const codexSessions = join(process.env.CODEX_HOME, 'sessions');
+    await mkdir(codexSessions, { recursive: true });
+    const transcript = join(codexSessions, codexId + '.jsonl');
+    const record = data => JSON.stringify(data) + '\n';
+    const turn = (type, turn_id, last_agent_message) =>
+      record({ type: 'event_msg', payload: { type, turn_id, last_agent_message } });
+    await writeFile(transcript, record({ type: 'session_meta', payload: { id: codexId, cwd: profile } })
+      + turn('task_started', 'bind-turn'));
+    await command({ type: 'configuration', operation: 'set', target: 'agent', value: {
+      localAgent: { speakReplies: true },
+    } });
+    const binding = await command({ type: 'configuration', operation: 'run', target: 'chat-bind-current', value: { id: codexId } });
+    assert.equal(binding.sessionId, codexId);
+    assert.equal(binding.provider, 'codex');
+    const log = join(profile, 'logs', 'va.log');
+    const beforeReplies = (await readFile(log, 'utf8')).split('\n').filter(Boolean).length;
+    const normalReply = '这是绑定后应正常朗读的回复。';
+    await appendFile(transcript, turn('task_complete', 'bind-turn', '绑定成功。\n[[va action=wave]]')
+      + turn('task_started', 'regular-turn') + turn('task_complete', 'regular-turn', normalReply));
+    await waitFor(async () => (await command({ type: 'status' })).speech === normalReply,
+      'the normal Codex reply after a silent binding');
+    const replyLogs = async () => (await readFile(log, 'utf8')).split('\n').filter(Boolean)
+      .slice(beforeReplies).map(line => JSON.parse(line));
+    await waitFor(async () => (await replyLogs()).some(entry => entry.event === 'speech.ready'),
+      'speech synthesis for the normal Codex reply');
+    assert.deepEqual((await replyLogs()).filter(entry => entry.event === 'performance.started' && entry.source === 'local-agent')
+      .map(entry => entry.action), ['idle']);
+    await command({ type: 'stop' });
 
     childProcess.spawn = spawn;
     childProcess.execFile = execFile;

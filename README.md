@@ -254,7 +254,7 @@ MCP 的 `va_actions` 和 `va_prompt` 会读取运行中的动作、表情和角�
 
 ### 绑定并打开本地会话
 
-在加载了 [va-desktop Skill](skills/va-desktop/SKILL.md) 的任一本机 Codex 会话里说「绑定VA」，Codex 会调用 `va chat-bind-current --json`。VA 自动找到当前会话的 ID 和工作目录，必要时启动应用。MCP 客户端可用 `va_config_run` 的 `chat-bind-current` 并传入 `parameters.id`。
+在加载了 [va-desktop Skill](skills/va-desktop/SKILL.md) 的任一本机 Codex 会话里说「绑定VA」，Codex 会调用 `va chat-bind-current --json`。VA 自动找到当前会话的 ID 和工作目录，必要时启动应用。「绑定成功」只在 Codex 聊天里显示，后续回复按原设置展示或朗读。MCP 客户端可用 `va_config_run` 的 `chat-bind-current` 并传入 `parameters.id`。
 
 默认每次绑定都会替换上一个会话。在「设置 → 智能体接入 → 本地 Agent」勾选「允许多会话绑定」并保存后，绑定新会话会保留其他监听。关闭开关时只保留当前发送目标，其他会话留在历史里，之后可以重新绑定。CLI 也可以切换此设置，MCP 对应 `va_config_set` 的 `agent` 配置组。
 
