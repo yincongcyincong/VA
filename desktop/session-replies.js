@@ -147,6 +147,7 @@ function finishedReply(state, event) {
 
 export function createSessionReplies({ present, paused = () => false, onError = () => {}, env = process.env, interval = 750 }) {
   const sessions = new Map();
+  const mutedCodexTurns = new Map();
   const tracking = state => sessions.get(state.scope) === state;
 
   function next(state, delay = interval) {
@@ -220,6 +221,11 @@ export function createSessionReplies({ present, paused = () => false, onError = 
         if (!tracking(state)) break;
         state.seen.add(id);
         if (state.seen.size > 100) state.seen.delete(state.seen.values().next().value);
+        const muted = mutedCodexTurns.get(state.scope);
+        if (muted?.delete(id)) {
+          if (!muted.size) mutedCodexTurns.delete(state.scope);
+          continue;
+        }
         state.deliveries.push(text);
       }
       deliver(state);
@@ -234,6 +240,13 @@ export function createSessionReplies({ present, paused = () => false, onError = 
   }
 
   return {
+    muteCodexTurn(id, turnId) {
+      const scope = replySessionKey('codex', id);
+      const muted = mutedCodexTurns.get(scope) ?? new Set();
+      muted.add(turnId);
+      if (muted.size > 100) muted.delete(muted.values().next().value);
+      mutedCodexTurns.set(scope, muted);
+    },
     async select(targets = []) {
       const selected = new Map(targets.filter(({ provider, id }) => supportsSessionReplies(provider, id))
         .map(target => [replySessionKey(target.provider, target.id), target]));
@@ -241,6 +254,7 @@ export function createSessionReplies({ present, paused = () => false, onError = 
         if (!selected.has(scope)) {
           clearTimeout(state.timer);
           sessions.delete(scope);
+          mutedCodexTurns.delete(scope);
         }
       }
       const baselines = [];

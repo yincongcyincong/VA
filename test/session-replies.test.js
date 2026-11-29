@@ -9,6 +9,7 @@ import { createLocalAgent } from '../desktop/local-agent.js';
 import { createSessionReplies } from '../desktop/session-replies.js';
 import { replyPerformance } from '../desktop/character-performance.js';
 import { splitReplySpeech } from '../desktop/speech.js';
+import { readCodexSession } from '../lib/current-codex.js';
 
 const sessionId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const block = text => [{ type: 'text', text }];
@@ -108,6 +109,56 @@ test('long agent replies split into speakable phrases without losing their endin
   assert.ok(parts.length > 2);
   assert.ok(parts.every(part => part.length <= 300 && part.isWellFormed()));
   assert.equal(parts.join(''), text);
+});
+
+test('binding the current Codex turn skips only its confirmation, including when rebinding', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'va-quiet-bind-'));
+  const sessionDir = join(root, 'sessions');
+  const file = join(sessionDir, sessionId + '.jsonl');
+  const otherId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+  const otherFile = join(sessionDir, otherId + '.jsonl');
+  const previous = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = root;
+  let config = { provider: 'codex', speakReplies: true, allowMultipleSessions: true };
+  const delivered = [];
+  const agent = createLocalAgent({
+    getConfig: async () => config,
+    updateConfig: async edit => { config = await edit(config); },
+    getPrompt: async () => '角色说明',
+    parseReply: speech => ({ speech }),
+    presentReply: (speech, spoken) => delivered.push([speech, spoken]) > 0,
+    sessionPath: join(root, 'bindings.json'),
+    launchDirectory: root,
+  });
+  t.after(async () => {
+    await agent.monitorReplies(false);
+    if (previous === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = previous;
+    await rm(root, { recursive: true, force: true });
+  });
+  await mkdir(sessionDir);
+  await writeFile(file, line({ type: 'session_meta', payload: { id: sessionId, cwd: root } }));
+  await writeFile(otherFile, '');
+  await agent.bind(otherId);
+  await agent.monitorReplies(true);
+
+  for (const turnId of ['first-bind', 'rebind']) {
+    const started = { type: 'event_msg', payload: { type: 'task_started', turn_id: turnId, root_turn_id: turnId } };
+    await appendFile(file, line(started));
+    const session = await readCodexSession(sessionId);
+    assert.equal(session.turnId, turnId);
+    await agent.bindCodex(session);
+    await appendFile(file, line(codex(turnId, '绑定成功。')) + line(codex(turnId + '-next', '正常回复 ' + turnId)));
+    assert.equal((await readCodexSession(sessionId)).turnId, undefined);
+    if (turnId === 'rebind') await appendFile(otherFile, line(codex(turnId, '另一个已绑定会话')));
+  }
+  const deadline = Date.now() + 3500;
+  while (delivered.length < 3 && Date.now() < deadline) await setTimeout(30);
+  assert.deepEqual(delivered.sort(), [
+    ['另一个已绑定会话', true],
+    ['正常回复 first-bind', true],
+    ['正常回复 rebind', true],
+  ].sort());
 });
 
 test('DeepSeek Harness delivers the action and speech from the completed turn of the bound session',

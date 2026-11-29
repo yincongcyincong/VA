@@ -3,16 +3,18 @@ name: Publish VA release
 on:
   push:
     tags: ['v[0-9]*']
+    branches: [main]
+    paths: ['docs/releases/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency: va-release-${{ github.ref }}
+concurrency: va-release
 
 jobs:
   build:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[refresh release]'))
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
@@ -37,8 +39,8 @@ jobs:
         shell: bash
         run: |
           version=$(node -p 'require("./package.json").version')
-          test "v$version" = "$GITHUB_REF_NAME"
-          test -s "docs/releases/$GITHUB_REF_NAME.md"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "v$version" = "$GITHUB_REF_NAME"; fi
+          test -s "docs/releases/v$version.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm test
@@ -96,25 +98,74 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=${GITHUB_REF_NAME#v}
+          version=$(node -p 'require("./package.json").version')
+          tag="v$version"
           mac="VA-$version-mac-arm64.dmg"
           windows="VA-$version-win-x64.zip"
           (cd dist && sha256sum "$mac" "$windows" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
 
           notes="$RUNNER_TEMP/release-notes.md"
-          cp "docs/releases/$GITHUB_REF_NAME.md" "$notes"
+          cp "docs/releases/$tag.md" "$notes"
           printf '\n[安装包对应的源码](%s/%s/tree/%s)\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$notes"
           assets=("dist/$mac" "dist/$windows" dist/SHA256SUMS.txt)
 
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft > "$RUNNER_TEMP/is-draft"; then
-            if [[ $(cat "$RUNNER_TEMP/is-draft") != true ]]; then
-              gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets"
-              for asset in "${assets[@]}"; do grep -Fx -- "${asset##*/}" "$RUNNER_TEMP/assets"; done
-              exit 0
-            fi
-            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest --notes-file "$notes"
-          else
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
-              --title "VA $GITHUB_REF_NAME" --notes-file "$notes" "${assets[@]}"
+          release="repos/$GITHUB_REPOSITORY/releases/tags/$tag"
+          if ! metadata=$(gh api "$release"); then
+            test "$GITHUB_REF_TYPE" = tag
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+              --title "VA $tag" --notes-file "$notes" "${assets[@]}"
+            exit 0
           fi
+          if [[ $(jq -r '.draft' <<< "$metadata") == true ]]; then
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest --notes-file "$notes"
+            exit 0
+          fi
+
+          asset_value() {
+            jq -r --arg name "$1" --arg field "$2" '.assets[] | select(.name == $name) | .[$field]' <<< "$metadata"
+          }
+          for asset in "${assets[@]}"; do test -n "$(asset_value "${asset##*/}" id)"; done
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then exit 0; fi
+          test "$(jq -r '.immutable' <<< "$metadata")" != true
+
+          # Upload and verify all replacements while the current downloads remain available.
+          suffix="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          pending=()
+          for asset in "${assets[@]}"; do
+            pending_file="dist/pending-$suffix-${asset##*/}"
+            cp "$asset" "$pending_file"
+            pending+=("$pending_file")
+          done
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" "${pending[@]}"
+          metadata=$(gh api "$release")
+          for asset in "${assets[@]}"; do
+            expected="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
+            test "$expected" = "$(asset_value "pending-$suffix-${asset##*/}" digest)"
+          done
+
+          endpoint="repos/$GITHUB_REPOSITORY/releases/assets"
+          rename_asset() { gh api --method PATCH "$endpoint/$1" -f "name=$2" --silent; }
+          renamed_old=()
+          renamed_new=()
+          rollback() {
+            for name in "${renamed_new[@]}"; do
+              rename_asset "$(asset_value "pending-$suffix-$name" id)" "pending-$suffix-$name" || true
+            done
+            for name in "${renamed_old[@]}"; do
+              rename_asset "$(asset_value "$name" id)" "$name" || true
+            done
+          }
+          trap rollback ERR
+          for asset in "${assets[@]}"; do
+            name=${asset##*/}
+            rename_asset "$(asset_value "$name" id)" "previous-$suffix-$name"
+            renamed_old+=("$name")
+            rename_asset "$(asset_value "pending-$suffix-$name" id)" "$name"
+            renamed_new+=("$name")
+          done
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"
+          trap - ERR
+          for name in "${renamed_old[@]}"; do
+            gh api --method DELETE "$endpoint/$(asset_value "$name" id)" --silent
+          done

@@ -712,7 +712,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
         return { ...result, busy: false };
       });
     },
-    bindCodex({ id, cwd }) {
+    bindCodex({ id, cwd, turnId }) {
       return exclusive(async signal => {
         let binding;
         await updateConfig(async previous => {
@@ -722,6 +722,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
           binding = { provider: agent.provider, sessionId: id, cwd: agent.cwd, listeningCount: countListening(sessions) };
           return next;
         }, 'local');
+        if (turnId) replies.muteCodexTurn(id, turnId);
         return binding;
       });
     },
