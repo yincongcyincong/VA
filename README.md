@@ -7,7 +7,10 @@ VA 在 macOS 和 Windows 桌面上显示透明悬浮的 3D 角色。鼠标靠近
 
 ## 快速使用
 
-**视频教程** · 演示如何将新的 DeepSeek Harness 会话绑定到 VA，并通过 VA 与该会话交流。[B 站视频 · VA 绑定新 DeepSeek Harness 会话](https://www.bilibili.com/video/BV1Po1LzJE3d/)
+**视频教程**
+
+- 将新的 DeepSeek Harness 会话绑定到 VA，并通过 VA 与会话交流。[VA 绑定新 DeepSeek Harness 会话](https://www.bilibili.com/video/BV1Po1LzJE3d/)
+- 看 DeepSeek Harness 接入 VA 后的跳舞和卖萌互动。[DeepSeek Harness 居然能跳舞卖萌](https://www.bilibili.com/video/BV1Ao1LzJED7/)
 
 把下面的 Prompt 完整粘贴到你想绑定的本机 Codex 或 DeepSeek Harness 会话。DeepSeek Harness 用第一行来识别这条会话。
 
