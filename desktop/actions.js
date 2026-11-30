@@ -3,6 +3,12 @@ export const actionCategories = {
   interaction: '互动', pose: '摆拍', idle: '待机', custom: '自定义',
 };
 
+export const footworkDanceActions = {
+  'dance-step-touch': { label: '侧步摆臂', category: 'dance', seconds: 7.2 },
+  'dance-knee-lift': { label: '交替抬膝', category: 'dance', seconds: 6.4 },
+  'dance-front-back': { label: '前后点步', category: 'dance', seconds: 7.2 },
+};
+
 export const actions = {
   idle: { label: '待机', category: 'idle', seconds: 0 },
   'idle-look': { label: '左右观察', category: 'idle', seconds: 3.2 },
@@ -18,6 +24,7 @@ export const actions = {
   'dance-sway': { label: '摆胯律动', category: 'dance', seconds: 7.2 },
   'dance-arm-wave': { label: '手臂波浪', category: 'dance', seconds: 6.8 },
   'dance-twist': { label: '回眸转身', category: 'dance', seconds: 7.4 },
+  ...footworkDanceActions,
   'talk-natural': { label: '自然交谈', category: 'speech', seconds: 3.5 },
   'talk-lively': { label: '活泼讲述', category: 'speech', seconds: 3.5 },
   'talk-thoughtful': { label: '思考式说话', category: 'speech', seconds: 3.5 },
