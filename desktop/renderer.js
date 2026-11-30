@@ -111,7 +111,8 @@ async function perform({ plan, selfie }) {
   try {
     const motionMs = plan.seconds * 1000;
     avatar.play(plan);
-    const shot = selfie ? delay(850, signal).then(() => avatar.capture(true)) : undefined;
+    const shutterTime = Math.min(850, motionMs / 2);
+    const shot = selfie ? delay(shutterTime, signal).then(() => avatar.capture(true)) : undefined;
     const [image] = await Promise.all([shot, delay(motionMs, signal)]);
     return { image };
   } finally {
