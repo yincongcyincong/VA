@@ -187,6 +187,14 @@
       </div>
       <div class="card settings-grid">
         <h2>朗读音色</h2>
+        <div id="voice-scope" class="choices" role="group" aria-label="音色设置范围">
+          <button type="button" data-choice="global" aria-pressed="true">全局默认</button>
+          <button type="button" data-choice="model" aria-pressed="false">当前角色</button>
+        </div>
+        <div id="model-voice-options" class="row" hidden>
+          <p id="model-voice-summary" role="status"></p>
+          <button id="model-voice-mode" type="button">使用专属音色</button>
+        </div>
         <div id="voice-provider" class="choices" role="group" aria-label="朗读音色">
           <button type="button" data-choice="system" aria-pressed="false">本机音色</button>
           <button type="button" data-choice="zipvoice" aria-pressed="false">本地音色复刻</button>
@@ -213,7 +221,7 @@
             <button id="choose-voice-reference" type="button">选择录音…</button>
           </div>
           <label class="wide">录音原文 <textarea name="referenceText" rows="2" required maxlength="1000" placeholder="逐字填写录音里的台词"></textarea></label>
-          <details class="wide">
+          <details id="zipvoice-runtime" class="wide">
             <summary>运行路径</summary>
             <p id="zipvoice-setup">缺少运行环境或模型时，可在项目目录运行 <code>make zipvoice-tts</code>。</p>
             <div class="form-grid">
@@ -224,7 +232,7 @@
           <div class="wide"><button type="submit" class="primary">保存并使用 ZipVoice</button></div>
         </form>
         <form id="volc-form" class="form-grid" hidden>
-          <label>API Key <input name="apiKey" type="password" autocomplete="off" maxlength="1024"></label>
+          <label id="volc-api-key">API Key <input name="apiKey" type="password" autocomplete="off" maxlength="1024"></label>
           <label>音色 ID <input name="speaker" type="text" required maxlength="160"></label>
           <fieldset class="plain wide">
             <legend>模型资源</legend>

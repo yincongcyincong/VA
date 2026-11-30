@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('va', {
   saveRolePrompt: prompt => ipcRenderer.invoke('va:role-prompt', prompt),
   openCapturePrivacy: () => ipcRenderer.invoke('va:open-capture-privacy'),
   voiceConfig: change => ipcRenderer.invoke('va:voice-config', change),
+  modelVoiceConfig: value => ipcRenderer.invoke('va:model-voice-config', value),
   recognitionStatus: () => ipcRenderer.invoke('va:recognition-status'),
   ...(process.platform === 'win32' ? { musicDetectionStatus: () => ipcRenderer.invoke('va:music-detection-status') } : {}),
   chooseVoiceReference: () => ipcRenderer.invoke('va:choose-voice-reference'),
@@ -42,7 +43,7 @@ contextBridge.exposeInMainWorld('va', {
   systemVoices: () => ipcRenderer.invoke('va:system-voices'),
   onVoiceChanged: callback => ipcRenderer.on('va:voice-changed', (_event, voice) => callback(voice)),
   openVoiceConfig: () => ipcRenderer.invoke('va:open-voice-config'),
-  previewVoice: () => ipcRenderer.invoke('va:voice-preview'),
+  previewVoice: scope => ipcRenderer.invoke('va:voice-preview', scope),
   onSettings: callback => ipcRenderer.on('va:settings-changed', (_event, settings) => callback(settings)),
   onSenses: callback => ipcRenderer.on('va:senses-state', (_event, state) => callback(state)),
   onCommand(callback) {

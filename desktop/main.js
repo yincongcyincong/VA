@@ -10,7 +10,7 @@ import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoRep
 import { createReplyPresenter } from './reply-presenter.js';
 import { ControlError, startControl } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
-import { mergeConfigEntries, parseConfigCommand } from '../lib/configuration.js';
+import { mergeConfigEntries, modelVoiceSettings, parseConfigCommand } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
 import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
 import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
@@ -46,6 +46,7 @@ import { showWindowsSettings } from './windows-window.js';
 import { dialoguePages } from './dialogue-text.js';
 import { bindModel, modelFormats, modelMime, modelResource, restoreModelPath } from './model-files.js';
 import { aiGirlName, coverName, createModelLibrary, modelPage, modelSources } from './model-library.js';
+import { modelVoiceKey, modelVoiceProfile, voiceForModel } from './model-voice.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const mac = process.platform === 'darwin';
@@ -137,6 +138,7 @@ let performanceEdits = Promise.resolve();
 let defaultVoice;
 let voiceEdits = Promise.resolve();
 let zipVoicePreparation;
+let voiceRuntimeRevision = 0;
 let windowsVoiceWarning;
 const speechCache = createSpeechCache();
 let localAgent;
@@ -317,6 +319,11 @@ async function getVoiceConfig() {
     volc: { ...volcDefaults, ...volc },
     zipvoice: Object.fromEntries([...Object.keys(zipVoiceDefaults), 'referenceText']
       .map(key => [key, typeof zipvoice?.[key] === 'string' ? zipvoice[key].trim() : ''])),
+    modelVoices: Object.fromEntries(Object.entries(stored?.modelVoices ?? {}).flatMap(([key, profile]) => {
+      if (!/^(?:id|path):.+$/u.test(key)) return [];
+      const result = modelVoiceSettings.safeParse(profile);
+      return result.success ? [[key, result.data]] : [];
+    })),
     ...(windows ? { recognition: windowsRecognition(stored?.recognition ?? null, (await getAgentConfig()).doubaoClient) } : {}),
     ...(windows ? { musicDetection: windowsMusicConfig(stored?.musicDetection, {
       python: stored?.recognition?.python || stored?.zipvoice?.python || zipVoiceDefaults.python, directory: launchDirectory,
@@ -358,13 +365,22 @@ function zipVoiceSettings(config) {
   return { ...paths, referenceText: config.referenceText };
 }
 
-function warmZipVoice(config, reference) {
+function activeVoiceKey() {
+  return selectedModel && modelVoiceKey(selectedModel.voiceTarget.target);
+}
+
+function pinVoice(key) {
+  let config;
+  return () => config ??= getVoiceConfig().then(stored => voiceForModel(stored, key));
+}
+
+function warmZipVoice(config) {
   const paths = zipVoiceSettings(config.zipvoice);
-  const preparation = { phase: 'loading' };
+  const preparation = { key: JSON.stringify(paths), phase: 'loading' };
   zipVoicePreparation = preparation;
   void (async () => {
     try {
-      const sample = reference ?? await zipVoiceReference(paths);
+      const sample = await zipVoiceReference(paths);
       if (zipVoicePreparation !== preparation) return;
       await zipVoice.warm(paths, sample);
       preparation.phase = 'ready';
@@ -376,20 +392,22 @@ function warmZipVoice(config, reference) {
     }
     if (zipVoicePreparation === preparation && settingsWindow) {
       const latest = await getVoiceConfig().catch(() => undefined);
-      if (latest?.provider === 'zipvoice' && zipVoicePreparation === preparation) {
+      if (latest && zipVoicePreparation === preparation) {
         settingsWindow?.webContents.send('va:voice-changed', voiceSnapshot(latest));
       }
     }
   })();
 }
 
-function voiceSnapshot(config) {
+function publicVoice(config) {
   const { provider, systemVoice, volc, zipvoice } = config;
+  const settings = zipVoiceSettings(zipvoice);
+  const preparation = provider === 'zipvoice' && zipVoicePreparation?.key === JSON.stringify(settings) ? zipVoicePreparation : undefined;
   return {
     provider,
     systemVoice,
-    zipvoice: zipVoiceSettings(zipvoice),
-    zipvoicePreparation: provider === 'zipvoice' ? zipVoicePreparation : undefined,
+    zipvoice: settings,
+    zipvoicePreparation: preparation && { phase: preparation.phase, message: preparation.message },
     ...(windows ? { playbackWarning: windowsVoiceWarning } : {}),
     ...(windows ? { recognition: config.recognition } : {}),
     ...(windows ? { musicDetection: config.musicDetection } : {}),
@@ -397,23 +415,52 @@ function voiceSnapshot(config) {
   };
 }
 
-function editVoice(edit) {
-  voiceEdits = voiceEdits.catch(() => {}).then(async () => {
-    const config = await getVoiceConfig();
-    const reference = await edit(config);
-    await saveVoice(config);
-    if (windows) windowsVoiceWarning = undefined;
-    if (config.provider !== 'zipvoice') {
+function modelVoiceSnapshot(config, model = selectedModel.voiceTarget) {
+  const key = modelVoiceKey(model.target);
+  return { model: model.target, name: model.name, custom: Object.hasOwn(config.modelVoices, key),
+    voice: publicVoice(voiceForModel(config, key)) };
+}
+
+function voiceSnapshot(config) {
+  return { ...publicVoice(config), modelVoice: modelVoiceSnapshot(config) };
+}
+
+function syncVoiceRuntime(config) {
+  const revision = ++voiceRuntimeRevision;
+  function refresh() {
+    if (revision !== voiceRuntimeRevision) return;
+    if (activeSpeech) {
+      void activeSpeech.finished.then(refresh, refresh);
+      return;
+    }
+    const effective = voiceForModel(config, activeVoiceKey());
+    if (effective.provider !== 'zipvoice') {
       zipVoicePreparation = undefined;
       zipVoice.stop();
-    } else if (reference) {
-      warmZipVoice(config, reference);
+    } else if (zipVoicePreparation?.key !== JSON.stringify(zipVoiceSettings(effective.zipvoice)) ||
+        zipVoicePreparation.phase === 'error') {
+      warmZipVoice(effective);
     }
-    const snapshot = voiceSnapshot(config);
-    settingsWindow?.webContents.send('va:voice-changed', snapshot);
-    return snapshot;
+  }
+  refresh();
+}
+
+function withVoiceConfig(operation) {
+  voiceEdits = voiceEdits.catch(() => {}).then(async () => {
+    return operation(await getVoiceConfig());
   });
   return voiceEdits;
+}
+
+function editVoice(edit) {
+  return withVoiceConfig(async config => {
+    await edit(config);
+    await saveVoice(config);
+    if (windows) windowsVoiceWarning = undefined;
+    syncVoiceRuntime(config);
+    settingsWindow?.webContents.send('va:voice-changed', voiceSnapshot(config));
+    return config;
+  });
 }
 
 function transferAudio(audio, warning) {
@@ -424,7 +471,9 @@ function publishWindowsVoiceWarning(warning, config) {
   if (warning === windowsVoiceWarning) return;
   windowsVoiceWarning = warning;
   if (warning) logger.write('warn', 'speech.fallback', { provider: config?.provider, message: warning });
-  if (config) settingsWindow?.webContents.send('va:voice-changed', voiceSnapshot(config));
+  if (settingsWindow) void getVoiceConfig().then(latest => {
+    if (warning === windowsVoiceWarning) settingsWindow?.webContents.send('va:voice-changed', voiceSnapshot(latest));
+  }).catch(reportAutomaticError);
 }
 
 async function synthesize(text, job) {
@@ -438,7 +487,7 @@ async function synthesize(text, job) {
     let warning;
     let config;
     try {
-      config = await getVoiceConfig();
+      config = await job.getVoice();
       signal.throwIfAborted();
       if (config.provider === 'zipvoice') {
         const settings = zipVoiceSettings(config.zipvoice);
@@ -792,6 +841,12 @@ ipcMain.handle('va:voice-config', async (event, change) => {
   if (!change) return voiceSnapshot(await getVoiceConfig());
   return configureVoice(change);
 });
+ipcMain.handle('va:model-voice-config', async (event, value) => {
+  if (!settingsAuthorized(event)) throw new Error('无效的声音设置请求。');
+  const command = parseConfigCommand({ operation: 'set', target: 'model-voice', value });
+  await configureModelVoice(command.value);
+  return voiceSnapshot(await getVoiceConfig());
+});
 ipcMain.handle('va:recognition-status', event => {
   if (!settingsAuthorized(event)) throw new Error('无效的声音设置请求。');
   return recognitionStatus();
@@ -814,6 +869,28 @@ ipcMain.handle('va:choose-voice-reference', async event => {
   return canceled ? '' : filePaths[0];
 });
 
+async function requireSystemVoice(voice) {
+  const hasVoice = voices => voices.some(item => item.name === voice);
+  if (voice !== '' && !hasVoice(await systemVoiceCatalog.cached()) && !hasVoice(await systemVoiceCatalog.refresh())) {
+    throw new ControlError('VOICE_CONFIG', '请选择本机已安装的朗读音色。');
+  }
+}
+
+function validVolcVoice({ speaker, resourceId }) {
+  return typeof speaker === 'string' && /^[-_a-z0-9.]{1,160}$/i.test(speaker) &&
+    ['seed-tts-2.0', 'seed-icl-2.0'].includes(resourceId);
+}
+
+async function requireZipVoice(config) {
+  const paths = zipVoiceSettings(config.zipvoice);
+  const [python, model] = await Promise.all([paths.python, paths.modelDirectory]
+    .map(path => stat(path).catch(() => undefined)));
+  if (!python?.isFile() || !model?.isDirectory()) {
+    throw new ControlError('VOICE_ZIPVOICE', '请检查 ZipVoice 的 Python 和模型目录，或运行 make zipvoice-tts。');
+  }
+  await zipVoiceReference(paths);
+}
+
 async function configureVoice(change) {
   if (windows && change.musicDetection) {
     musicDance = false;
@@ -824,22 +901,15 @@ async function configureVoice(change) {
     stopAgentVoice();
     stopDoubaoCaptions();
   }
-  if (Object.hasOwn(change, 'systemVoice')) {
-    const voice = change.systemVoice;
-    const hasVoice = voices => voices.some(item => item.name === voice);
-    if (voice !== '' && !hasVoice(await systemVoiceCatalog.cached()) && !hasVoice(await systemVoiceCatalog.refresh())) {
-      throw new ControlError('VOICE_CONFIG', '请选择本机已安装的朗读音色。');
-    }
-  }
-  return editVoice(async config => {
+  if (Object.hasOwn(change, 'systemVoice')) await requireSystemVoice(change.systemVoice);
+  const config = await editVoice(async config => {
     if (windows && change.musicDetection) config.musicDetection = windowsMusicConfig({ ...config.musicDetection, ...change.musicDetection });
     if (windows && change.recognition) config.recognition = windowsRecognition({ ...config.recognition, ...change.recognition });
     if (Object.hasOwn(change, 'systemVoice')) config.systemVoice = change.systemVoice;
     if (change.volc) {
       const { speaker, resourceId } = { ...config.volc, ...change.volc };
       const { apiKey = '', apiKeyEnv, clearKey } = change.volc;
-      if (typeof speaker !== 'string' || !/^[-_a-z0-9.]{1,160}$/i.test(speaker) ||
-          !['seed-tts-2.0', 'seed-icl-2.0'].includes(resourceId) ||
+      if (!validVolcVoice({ speaker, resourceId }) ||
           typeof apiKey !== 'string' || apiKey.length > 1024 || /[\r\n]/.test(apiKey)) {
         throw new ControlError('VOICE_CONFIG', '请检查火山 TTS 的音色 ID、模型资源和 API Key。');
       }
@@ -864,31 +934,47 @@ async function configureVoice(change) {
       }
       config.provider = change.provider;
     }
-    if (config.provider === 'zipvoice' && (change.provider === 'zipvoice' || change.zipvoice)) {
-      const paths = zipVoiceSettings(config.zipvoice);
-      const [python, model] = await Promise.all([paths.python, paths.modelDirectory]
-        .map(path => stat(path).catch(() => undefined)));
-      if (!python?.isFile() || !model?.isDirectory()) {
-        throw new ControlError('VOICE_ZIPVOICE', '请检查 ZipVoice 的 Python 和模型目录，或运行 make zipvoice-tts。');
-      }
-      return zipVoiceReference(paths);
-    }
+    if (config.provider === 'zipvoice' && (change.provider === 'zipvoice' || change.zipvoice)) await requireZipVoice(config);
   });
+  return voiceSnapshot(config);
+}
+
+async function configureModelVoice({ model, voice }) {
+  const target = await resolveVoiceTarget(model);
+  const key = modelVoiceKey(target.target);
+  const config = await editVoice(async stored => {
+    if (voice === null) {
+      delete stored.modelVoices[key];
+      return;
+    }
+    if (voice.systemVoice !== undefined) await requireSystemVoice(voice.systemVoice);
+    const profile = modelVoiceProfile(voiceForModel(stored, key), voice);
+    if ((voice.volc || profile.provider === 'volc') && !validVolcVoice(profile.volc)) {
+      throw new ControlError('VOICE_CONFIG', '请检查当前角色的火山 TTS 音色 ID 和模型资源。');
+    }
+    if (profile.provider === 'volc' && !volcKey(stored.volc)) {
+      throw new ControlError('VOICE_CONFIG', '请先在全局默认音色中配置火山 TTS 的 API Key。');
+    }
+    stored.modelVoices[key] = profile;
+    if (profile.provider === 'zipvoice') await requireZipVoice(voiceForModel(stored, key));
+  });
+  return modelVoiceSnapshot(config, target);
 }
 
 ipcMain.handle('va:open-voice-config', event => {
   if (!settingsAuthorized(event)) throw new Error('无效的声音设置请求。');
   return shell.openPath(voicePath);
 });
-ipcMain.handle('va:voice-preview', async event => {
+ipcMain.handle('va:voice-preview', async (event, scope) => {
   if (!settingsAuthorized(event)) throw new Error('无效的声音设置请求。');
-  return previewVoice();
+  return previewVoice(scope);
 });
 
-async function previewVoice() {
+async function previewVoice(scope = 'model') {
+  if (!['model', 'global'].includes(scope)) throw new ControlError('VOICE_CONFIG', '请选择要试听的音色。');
   if (activeSpeech?.source === 'screen') await stopPerformance({ motion: false });
   return await perform({ speech: `嗨，我是${characterName}。听听我现在的声音！`, expression: 'smile' },
-    { source: 'voice-preview' });
+    { source: 'voice-preview', getVoice: pinVoice(scope === 'model' ? activeVoiceKey() : undefined) });
 }
 ipcMain.handle('va:speech', (event, id, text) => {
   if (!authorized(event) || typeof text !== 'string' || !text.trim() || text.length > 300) {
@@ -1030,7 +1116,7 @@ function performancePlan(action, selectedExpression) {
 }
 
 async function perform(command, {
-  selfie = false, source = 'manual', readAloud = true, speechPrepared = false, scope,
+  selfie = false, source = 'manual', readAloud = true, speechPrepared = false, scope, getVoice,
 } = {}) {
   const { action = selfie ? 'pose' : 'idle', expression = selfie && command.action === undefined ? 'smile' : undefined,
     speech = '', wait = true } = command;
@@ -1056,7 +1142,8 @@ async function perform(command, {
     }
   }
   const style = speechActionStyles[plan.motion] ?? speakingStyle;
-  const job = { id: ++nextId, action, speech: line, source, style, scope };
+  const job = { id: ++nextId, action, speech: line, source, style, scope,
+    getVoice: line ? getVoice ?? pinVoice(activeVoiceKey()) : undefined };
   if (line) activeSpeech = job;
   else activeMotion = job;
   let voicePlayback = false;
@@ -1184,6 +1271,13 @@ function clearInputDances() {
   lastVoicePerformance = undefined;
 }
 
+function clearSpeechContinuation() {
+  for (const item of queuedReplies) {
+    if (item.continuation) item.lines.length = 0;
+  }
+  queuedReplies = queuedReplies.filter(item => item.effect || item.lines.length);
+}
+
 function discardLocalAgentReplies(removed) {
   queuedReplies = queuedReplies.filter(item => !removed.has(item.scope));
   inputDances = inputDances.filter(item => !removed.has(item.scope));
@@ -1271,7 +1365,9 @@ function drainAutomaticSpeech() {
     const { lines, source, readAloud, scope } = item;
     const speech = lines.shift();
     item.continuation = true;
-    void perform({ speech, expression: 'smile' }, { source, readAloud, speechPrepared: true, scope }).catch(reportAutomaticError);
+    item.getVoice ??= pinVoice(activeVoiceKey());
+    void perform({ speech, expression: 'smile' }, { source, readAloud, speechPrepared: true, scope,
+      getVoice: item.getVoice }).catch(reportAutomaticError);
     return;
   }
   if (!window.isVisible()) return;
@@ -1779,6 +1875,7 @@ async function handleConfiguration(command) {
       }
       case 'actions': return readConfig(performancePath, performanceDefaults, 'PERFORMANCE_CONFIG', 'performance.json');
       case 'voice': return voiceSnapshot(await getVoiceConfig());
+      case 'model-voice': return modelVoiceSnapshot(await getVoiceConfig());
       case 'agent': return agentConfigSnapshot(await getAgentConfig(), currentMode, rolePrompt);
       case 'model': return { model: modelSnapshot(), useDefault: modelPath === null };
     }
@@ -1789,6 +1886,7 @@ async function handleConfiguration(command) {
       case 'character': return configureCharacter(value);
       case 'actions': return configureActions(value);
       case 'voice': return configureVoice(value);
+      case 'model-voice': return configureModelVoice(value);
       case 'agent': return configureAgent(value);
       case 'model': {
         const path = value.id ? (await modelLibrary.preview(value.id)).path : value.path;
@@ -1801,7 +1899,7 @@ async function handleConfiguration(command) {
     case 'model-import': return modelLibrary.importPack(resolve(launchDirectory, value.path), path => changeModel(path, true));
     case 'model-check': return { model: await changeModel(resolve(launchDirectory, value.path), true) };
     case 'model-preview': return openModelPreview(value);
-    case 'voice-preview': return previewVoice();
+    case 'voice-preview': return previewVoice(value?.scope);
     case 'system-voices': return { voices: await systemVoiceCatalog.refresh() };
     case 'voice-recognition-status': return recognitionStatus();
     case 'music-detection-status': return musicDetectionStatus();
@@ -1950,10 +2048,7 @@ async function handle(command) {
         { selfie: true, source: command.bot === true ? 'bot-action' : 'manual' });
     case 'stop':
       clearInputDances();
-      for (const item of queuedReplies) {
-        if (item.continuation) item.lines.length = 0;
-      }
-      queuedReplies = queuedReplies.filter(item => item.effect || item.lines.length);
+      clearSpeechContinuation();
       if (activeMotion?.source === 'music') musicPaused = true;
       await stopPerformance();
       if (queuedReplies.length) drainAutomatic();
@@ -2022,6 +2117,21 @@ function isBuiltInModel(path) {
   return builtInModels.has(path) || (basename(path) === 'model.vrm' && dirname(dirname(path)) === bundledAiGirls);
 }
 
+async function identifyVoiceTarget(binding) {
+  const entry = await modelLibrary.identify(binding.path).catch(() => undefined);
+  return entry ? { target: { id: entry.id }, name: entry.label }
+    : { target: { path: binding.path }, name: publicModel(binding).name };
+}
+
+async function resolveVoiceTarget(selection) {
+  if (!selection) return selectedModel.voiceTarget;
+  if (selection.id) {
+    const entry = await modelLibrary.preview(selection.id);
+    return { target: { id: entry.id }, name: entry.label };
+  }
+  return identifyVoiceTarget(await bindModel(resolve(launchDirectory, selection.path)));
+}
+
 async function findLocalAha() {
   const directories = [process.env.AVATAR_DIR, ...['documents', 'downloads']
     .map(location => join(app.getPath(location), ahaPack))];
@@ -2071,6 +2181,7 @@ async function changeModel(path, checkOnly = false) {
   try {
     const selectedPath = path ?? defaultModelPath;
     next = await bindModel(selectedPath, isBuiltInModel(selectedPath));
+    if (!checkOnly) next.voiceTarget = await identifyVoiceTarget(next);
     assets.set(next.id, next);
     const info = await renderer({ type: 'model-check', model: publicModel(next), checkOnly,
       deadline: Date.now() + 65_000 }, 70_000);
@@ -2082,12 +2193,18 @@ async function changeModel(path, checkOnly = false) {
     staged = false;
     assets.delete(selectedModel.id);
     selectedModel = next;
+    clearSpeechContinuation();
     state = { state: 'ready', ...info };
     modelPath = path;
     modelWarning = undefined;
     settingsWindow?.webContents.send('va:settings-changed', settingsSnapshot());
     updateTray();
     await persistSettings();
+    await withVoiceConfig(config => {
+      if (windows) windowsVoiceWarning = undefined;
+      syncVoiceRuntime(config);
+      settingsWindow?.webContents.send('va:voice-changed', voiceSnapshot(config));
+    }).catch(reportAutomaticError);
     logger.write('info', 'model.activated', { format: next.format });
     return modelSnapshot();
   } catch (error) {
@@ -2670,6 +2787,7 @@ if (!app.requestSingleInstanceLock()) {
         .catch(error => { modelWarning = error.message + ' 已显示默认角色。'; });
     }
     selectedModel ??= cover;
+    selectedModel.voiceTarget = await identifyVoiceTarget(selectedModel);
     assets.set(selectedModel.id, selectedModel);
     let storedAgent;
     try {
@@ -2696,7 +2814,7 @@ if (!app.requestSingleInstanceLock()) {
       await persistSettings();
     }
     const initialVoice = await getVoiceConfig().catch(error => console.error(error.message));
-    if (initialVoice?.provider === 'zipvoice') warmZipVoice(initialVoice);
+    if (initialVoice) syncVoiceRuntime(initialVoice);
     const getPrompt = () => conversationPrompt('text');
     const parseReply = reply => replyPerformance(reply, performanceSnapshot());
     localAgent = createLocalAgent({

@@ -16,6 +16,10 @@ const musicDance = document.getElementById('music-dance');
 const screenState = document.getElementById('screen-state');
 const musicState = document.getElementById('music-state');
 const status = document.getElementById('status');
+const voiceScopeChoices = document.getElementById('voice-scope');
+const modelVoiceOptions = document.getElementById('model-voice-options');
+const modelVoiceSummary = document.getElementById('model-voice-summary');
+const modelVoiceMode = document.getElementById('model-voice-mode');
 const voiceProvider = document.getElementById('voice-provider');
 const activeVoiceProvider = document.getElementById('active-voice-provider');
 const systemVoicePicker = document.getElementById('system-voice-picker');
@@ -27,10 +31,13 @@ const systemVoiceRefresh = document.getElementById('system-voice-refresh');
 const systemVoiceResults = document.getElementById('system-voice-results');
 const zipVoiceForm = document.getElementById('zipvoice-form');
 const zipVoiceStatus = document.getElementById('zipvoice-status');
+const zipVoiceRuntime = document.getElementById('zipvoice-runtime');
 const volcForm = document.getElementById('volc-form');
+const volcApiKey = document.getElementById('volc-api-key');
 const volcResource = document.getElementById('volc-resource');
 const voiceStatus = document.getElementById('voice-status');
 const listen = document.getElementById('voice-preview');
+const recognitionForm = document.getElementById('speech-recognition-form');
 const modelSummary = document.getElementById('model-summary');
 const modelStatus = document.getElementById('model-status');
 const modelFile = document.getElementById('model-file');
@@ -59,9 +66,13 @@ let previewAction = 'idle';
 let installedVoices;
 let voiceListError = '';
 let voiceOptionsKey;
+let voiceSettings;
 let voiceConfig;
+let voiceScope = 'global';
+let voiceEditorKey;
 let voiceSelection;
 let voiceRequest = 0;
+let recognitionCheck = 0;
 const languageNames = new Intl.DisplayNames(['zh-Hans'], { type: 'language' });
 
 function renderModelReport(model) {
@@ -297,21 +308,40 @@ function renderVoicePanel() {
     '当前使用 ' + voiceProvider.querySelector(`[data-choice="${active}"]`).textContent;
 }
 
-function renderVoice(config) {
-  if (config.musicDetection) void import('./windows-settings.js').then(module => module.renderWindowsMusic(config.musicDetection));
-  const previous = voiceConfig;
+function renderVoice(settings) {
+  if (settings.musicDetection) void import('./windows-settings.js').then(module => module.renderWindowsMusic(settings.musicDetection));
+  const model = settings.modelVoice;
+  const editingModel = voiceScope === 'model';
+  const key = editingModel ? JSON.stringify(model.model) : 'global';
+  const previous = voiceEditorKey === key ? voiceConfig : undefined;
+  const previousRecognition = voiceSettings?.recognition;
+  const config = editingModel ? model.voice : settings;
+  voiceSettings = settings;
   voiceConfig = config;
-  if (config.recognition?.engine === 'sensevoice' && JSON.stringify(config.recognition) !== JSON.stringify(previous?.recognition)) {
+  if (voiceEditorKey !== key) {
+    voiceEditorKey = key;
+    voiceSelection = undefined;
+    volcForm.elements.apiKey.value = '';
+    voiceStatus.textContent = '';
+    closeSystemVoices();
+  }
+  markChoice(voiceScopeChoices, voiceScope);
+  modelVoiceOptions.hidden = !editingModel;
+  modelVoiceSummary.textContent = `${model.name} · ${model.custom ? '使用专属音色' : '跟随全局默认音色'}`;
+  modelVoiceMode.textContent = model.custom ? '跟随全局默认' : '使用专属音色';
+  zipVoiceRuntime.hidden = volcApiKey.hidden = editingModel;
+  for (const key of ['python', 'modelDirectory']) zipVoiceForm.elements[key].disabled = editingModel;
+  volcForm.elements.apiKey.disabled = editingModel;
+  if (config.recognition?.engine === 'sensevoice' && JSON.stringify(config.recognition) !== JSON.stringify(previousRecognition)) {
     void checkRecognitionSetup();
   } else if (config.recognition?.engine === 'system') {
     document.getElementById('speech-recognition-status').textContent = '使用 Windows 系统识别，无需下载 SenseVoice 模型。';
   }
-  const recognitionForm = document.getElementById('speech-recognition-form');
   recognitionForm.hidden = !config.recognition;
   if (config.recognition) {
     for (const [key, value] of Object.entries(config.recognition)) {
       const field = recognitionForm.elements[key];
-      if (!previous?.recognition || field.value === previous.recognition[key]) field.value = value;
+      if (!previousRecognition || field.value === previousRecognition[key]) field.value = value;
     }
     document.getElementById('speech-recognition-paths').hidden = recognitionForm.elements.engine.value !== 'sensevoice';
   }
@@ -459,23 +489,48 @@ systemVoiceChoices.addEventListener('click', event => {
   const value = option.dataset.choice;
   systemVoiceQuery.focus();
   closeSystemVoices();
-  if (value !== voiceConfig?.systemVoice) void updateVoice({ provider: 'system', systemVoice: value });
+  if (value !== voiceConfig?.systemVoice || (voiceScope === 'model' && !voiceSettings.modelVoice.custom)) {
+    void updateVoice({ provider: 'system', systemVoice: value });
+  }
 });
 
 async function updateVoice(change) {
   const request = ++voiceRequest;
+  const editor = voiceEditorKey;
+  const model = voiceScope === 'model' && change !== undefined ? voiceSettings.modelVoice.model : undefined;
   try {
-    const config = await window.va.voiceConfig(change);
+    const config = model ? await window.va.modelVoiceConfig({ model, voice: change }) : await window.va.voiceConfig(change);
     if (request === voiceRequest) {
       renderVoice(config);
-      voiceStatus.textContent = { volc: '已启用火山 TTS。', zipvoice: '已保存本地音色复刻。' }[change?.provider] ?? '';
+      if (voiceEditorKey === editor && change !== undefined) {
+        voiceStatus.textContent = model ? (change === null ? '已跟随全局默认音色。' : '已保存当前角色的专属音色。')
+          : { volc: '已启用火山 TTS。', zipvoice: '已保存本地音色复刻。' }[change?.provider] ?? '';
+      }
     }
     return true;
   } catch (error) {
-    if (request === voiceRequest) voiceStatus.textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, '');
+    if (request === voiceRequest && voiceEditorKey === editor) {
+      voiceStatus.textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, '');
+    }
     return false;
   }
 }
+
+onChoice(voiceScopeChoices, value => {
+  if (!voiceSettings || value === voiceScope) return;
+  voiceScope = value;
+  renderVoice(voiceSettings);
+});
+modelVoiceMode.addEventListener('click', async () => {
+  const editor = voiceEditorKey;
+  modelVoiceMode.disabled = true;
+  try {
+    if (await updateVoice(voiceSettings.modelVoice.custom ? null : {}) && editor === voiceEditorKey) {
+      voiceSelection = voiceConfig.provider;
+      renderVoicePanel();
+    }
+  } finally { modelVoiceMode.disabled = false; }
+});
 
 onChoice(voiceProvider, value => {
   voiceSelection = value;
@@ -484,14 +539,15 @@ onChoice(voiceProvider, value => {
   if (value === 'system') void updateVoice({ provider: 'system' });
 });
 document.getElementById('choose-voice-reference').addEventListener('click', async () => {
+  const editor = voiceEditorKey;
   try {
     const path = await window.va.chooseVoiceReference();
-    if (path) {
+    if (path && editor === voiceEditorKey) {
       zipVoiceForm.elements.referenceAudio.value = path;
       zipVoiceForm.elements.referenceText.focus();
     }
   } catch (error) {
-    voiceStatus.textContent = error.message;
+    if (editor === voiceEditorKey) voiceStatus.textContent = error.message;
   }
 });
 zipVoiceForm.addEventListener('submit', async event => {
@@ -513,18 +569,19 @@ volcForm.addEventListener('submit', async event => {
   try {
     const key = apiKey.value;
     if (await updateVoice({ provider: 'volc', volc: { speaker: speaker.value.trim(),
-      resourceId: choiceValue(volcResource), apiKey: key } }) && apiKey.value === key) apiKey.value = '';
+      resourceId: choiceValue(volcResource), ...(voiceScope === 'global' && { apiKey: key }) } }) && apiKey.value === key) apiKey.value = '';
   } finally { save.disabled = false; }
 });
 
 listen.addEventListener('click', async () => {
+  const editor = voiceEditorKey;
   listen.disabled = true;
   voiceStatus.textContent = '正在试听…';
   try {
-    const preview = await window.va.previewVoice();
-    voiceStatus.textContent = preview.voiceWarning || '试听完成。';
+    const preview = await window.va.previewVoice(voiceScope);
+    if (editor === voiceEditorKey) voiceStatus.textContent = preview.voiceWarning || '试听完成。';
   } catch (error) {
-    voiceStatus.textContent = error.message;
+    if (editor === voiceEditorKey) voiceStatus.textContent = error.message;
   } finally {
     listen.disabled = false;
   }
@@ -555,8 +612,6 @@ async function pickModel(checkOnly) {
 modelFile.addEventListener('click', () => void pickModel(false));
 modelCheck.addEventListener('click', () => void pickModel(true));
 
-const recognitionForm = document.getElementById('speech-recognition-form');
-let recognitionCheck = 0;
 async function checkRecognitionSetup() {
   const revision = ++recognitionCheck;
   const feedback = document.getElementById('speech-recognition-status');

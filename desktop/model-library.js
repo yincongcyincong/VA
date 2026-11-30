@@ -90,6 +90,9 @@ export function createModelLibrary(manifest, { bundledPack, coverModel, localAha
   }
 
   return {
+    async identify(path) {
+      return (await availableEntries()).find(model => model.path === path);
+    },
     async list() {
       return (await availableEntries()).map(({ path, ...model }) => model);
     },
