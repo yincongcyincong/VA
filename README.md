@@ -120,6 +120,7 @@ VA 将运行日志写到启动目录下的 `logs/va.log`。通过 `va start` 启
 | `character` | 显示名、角色 Prompt 和默认台词 |
 | `actions` | 按编号合并动作和表情，`null` 删除单个覆盖 |
 | `voice` | 系统音色、ZipVoice、火山 TTS 和动作朗读开关 |
+| `model-voice` | 查看当前角色使用的音色，按模型设置或清除专属朗读音色 |
 | `agent` | 接入方式、本地 Agent 的命令、机器人路由和豆包通话字幕选项 |
 | `model` | 使用模型文件或模型库编号，路径设为 `null` 恢复默认 |
 
@@ -467,6 +468,19 @@ MCP 的 `va_camera` 可以把 JPEG 交给当前调用的 Agent。传入 `questio
 同一页的「说话风格」可选自然聊天、活泼雀跃、轻声思考或舞台演说。风格会调整说话动作以及 VA 朗读的语速和音量。「活泼雀跃」说得更快、抬手更频繁，「轻声思考」会放慢、降低音量并歪头，「舞台演说」手势更开阔。豆包客户端通话的口型跟随客户端播放的原声。
 
 收到台词时先显示气泡，音频就绪后开始朗读，口型跟随音频。语音合成会跳过 Emoji、颜文字和表情代码，字幕保留这些内容。长回复按句号等句末标点分段，第一段合成后即可播放。播放当前段时会提前合成下一段，字幕跟着切换。角色可以边做动作边说话。同一句台词使用相同的服务、音色和风格时会重用已经合成的音频。缓存只保留在本次 VA 运行的内存中。
+
+### 为角色设置专属音色
+
+在「设置 → 语音」选择「当前角色」。默认跟随「全局默认」，可以给当前角色单独选择本机音色、ZipVoice 参考录音或火山 Speaker ID，再点「试听当前音色」。切换到另一个角色时自动使用它的音色。火山 API Key 和 ZipVoice 的运行路径在「全局默认」中维护。
+
+```bash
+va config get model-voice --json
+va config set model-voice '{"model":{"id":"va-cover"},"voice":{"provider":"system","systemVoice":""}}' --json
+va config run voice-preview --json
+va config set model-voice '{"voice":null}' --json
+```
+
+上例的 `systemVoice: ""` 使用操作系统默认朗读音色。可通过 `va config run system-voices --json` 查询已安装的音色名称。`model` 可传模型库编号 `id` 或本机文件 `path`，省略时设置当前角色。`voice: null` 恢复跟随全局。MCP 使用 `va_config_get` 和 `va_config_set` 的 `model-voice` 配置组，通过 `va_config_run` 的 `voice-preview` 试听当前角色，传 `{"scope":"global"}` 可试听全局音色。
 
 ### 本地音色复刻
 

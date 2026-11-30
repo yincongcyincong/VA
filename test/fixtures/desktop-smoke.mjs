@@ -68,6 +68,7 @@ async function prepare() {
   const execFile = childProcess.execFile;
   const doubaoRequests = [];
   const synthesisRequests = [];
+  const synthesisVoices = [];
   const subtitlePages = [];
   ipcMain.on('va:bubble', (_event, _text, page) => subtitlePages.push(page));
   let doubaoSendFails = false;
@@ -89,7 +90,10 @@ async function prepare() {
     return microphone;
   };
   childProcess.execFile = (binary, ...args) => {
-    if (binary === '/usr/bin/say' && args[0]?.includes('--file-format=WAVE')) synthesisRequests.push(args[0].at(-1));
+    if (binary === '/usr/bin/say' && args[0]?.includes('--file-format=WAVE')) {
+      synthesisRequests.push(args[0].at(-1));
+      synthesisVoices.push(args[0][0] === '-v' ? args[0][1] : '');
+    }
     if (basename(binary) !== 'va-doubao-client') return execFile(binary, ...args);
     const stdin = new PassThrough();
     const chunks = [];
@@ -421,6 +425,43 @@ async function prepare() {
       'the normal Claude reply after a silent binding');
     assert.equal((await localPerf()).length, 4);
     await command({ type: 'stop' });
+
+    const config = (operation, target, value) => command({ type: 'configuration', operation, target, value });
+    assert.deepEqual((await config('get', 'model-voice')).model, { id: 'va-cover' });
+    assert.equal((await config('get', 'model-voice')).custom, false);
+    await evaluate(`document.getElementById('tab-voice').click();
+      document.querySelector('#voice-scope [data-choice="model"]').click();`);
+    const voiceSummary = expected => evaluate(`document.getElementById('model-voice-summary').textContent.includes(${JSON.stringify(expected)})`);
+    await waitFor(() => voiceSummary('跟随全局默认音色'), 'the current role voice editor');
+    assert.equal((await config('set', 'model-voice', { voice: { provider: 'system', systemVoice: '' } })).custom, true);
+    await waitFor(() => voiceSummary('使用专属音色'), 'the custom voice badge');
+    assert.equal((await config('get', 'voice')).systemVoice, 'Tingting');
+
+    async function checkPreview(scope, voice) {
+      const previous = synthesisVoices.length;
+      const preview = config('run', 'voice-preview', { scope }).catch(error => error);
+      await waitFor(() => synthesisVoices.length > previous, 'preview synthesis with scope ' + scope);
+      assert.equal(synthesisVoices[previous], voice);
+      await command({ type: 'stop' });
+      assert.equal((await preview).code, 'CANCELED');
+    }
+    await checkPreview('model', '');
+    await checkPreview('global', 'Tingting');
+
+    const anotherModel = join(profile, '另一个角色.vrm');
+    await writeFile(anotherModel, await readFile(status.model.path));
+    await config('set', 'model', { path: anotherModel });
+    await waitFor(() => voiceSummary('另一个角色.vrm · 跟随全局默认音色'), 'the new role fallback');
+    const beforeSwitchBack = await config('get', 'model-voice');
+    assert.deepEqual(beforeSwitchBack.model, { path: anotherModel });
+    assert.equal(beforeSwitchBack.voice.systemVoice, 'Tingting');
+    assert.equal((await config('set', 'model-voice', { model: { id: 'va-cover' }, voice: { systemVoice: '' } })).custom, true);
+    await config('set', 'model', { id: 'va-cover' });
+    await waitFor(() => voiceSummary('VA 封面角色 · 使用专属音色'), 'the saved voice restored after switching back');
+    assert.equal((await config('get', 'model-voice')).voice.systemVoice, '');
+    await evaluate("document.getElementById('model-voice-mode').click()");
+    await waitFor(() => voiceSummary('VA 封面角色 · 跟随全局默认音色'), 'the default voice restored in settings');
+    assert.equal((await config('get', 'model-voice')).voice.systemVoice, 'Tingting');
 
     childProcess.spawn = spawn;
     childProcess.execFile = execFile;
