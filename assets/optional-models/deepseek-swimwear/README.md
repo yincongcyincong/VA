@@ -1,0 +1,13 @@
+# DeepSeek 泳装版
+
+<img src="preview.png" width="360" alt="VA 中挥手的 DeepSeek 蓝白比基尼泳装角色">
+
+这是 DeepSeek 鲸鱼娘的蓝白比基尼泳装版。沿用了原角色的脸、发型、鲸尾、人形骨骼和表情，重新制作了身体、两件式泳装和凉鞋。
+
+下载 VRM 后，在「设置 → 模型库」点击「预览本机文件…」，选择 `DeepSeek-Swimwear.vrm`，然后点击「设为桌面角色」。此模型作为独立文件提供，手动选择后加载。[下载 VRM](DeepSeek-Swimwear.vrm?raw=true)
+
+## 署名与许可
+
+DeepSeek 鲸鱼娘的原始形象由上善无形创作，ZipZipPipe 在《大 AI 与小 AI 们》中做了二次设计。3D 模型由 ApprenTice 制作，泳装版由 VA 项目在动作版 VRM 的基础上改编。[原角色设计](https://www.bilibili.com/video/BV1tE9XBbErS/) · [原 3D 模型包](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [VA 动作版署名](../../models/ai-girls/LICENSE.md)
+
+模型和预览图沿用 **CC BY-NC-SA 4.0**。分享时保留署名、来源和改动说明，衍生版本沿用同一许可。[中文许可摘要](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)
