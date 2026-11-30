@@ -17,7 +17,7 @@ import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
 import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
 import { clampAvatarPosition, defaultScale, isScale, minScale, maxScale, rolePromptLimit,
   parseCharacter, readCharacter, readConfig, readSettings, restoreAvatarPosition, settingsWriter } from './config.js';
-import { speechActionStyles } from './actions.js';
+import { footworkDanceActions, speechActionStyles } from './actions.js';
 import { defaultSpeakingStyle, isSpeakingStyle, speakingPreset } from './speech-motion.js';
 import { defaultScreenInterval, isScreenInterval, screenIntervalLabel, themes } from './preferences.js';
 import { createSenses } from './senses.js';
@@ -76,7 +76,8 @@ const mime = {
   '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm',
 };
 const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'avatar.js', 'actions.js',
-  'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'hand-gestures.js', 'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js',
+  'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'hand-gestures.js', 'footwork.js', 'limb-ik.js',
+  'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js',
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
   'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js', ...(windows ? ['windows-settings.js'] : [])]);
 const captureCamera = createCameraCapture(asset);
@@ -1108,7 +1109,8 @@ function performancePlan(action, selectedExpression) {
     throw new ControlError('INVALID_REQUEST', '动作或表情不存在。请用 va actions 查看可用编号。');
   }
   const { motion, seconds, clip, bones } = definition;
-  if ((clip || Object.keys(bones ?? {}).length) && state.state === 'ready' && !actionSupported(definition, state.media)) {
+  if ((clip || Object.keys(bones ?? {}).length || Object.hasOwn(footworkDanceActions, motion)) &&
+      state.state === 'ready' && !actionSupported(definition, state.media)) {
     throw new ControlError('MODEL_ACTION', '当前模型缺少此动作需要的动画片段或骨骼。');
   }
   return { motion, seconds: seconds || (expression === 'neutral' ? 0 : 2), clip, bones,

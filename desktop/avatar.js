@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { actions, facePresets, speechActionStyles } from './actions.js';
+import { actions, facePresets, footworkDanceActions, speechActionStyles } from './actions.js';
 import { danceMotion } from './dance-motion.js';
 import { disposeModel, loadModel } from './model-loaders.js';
 import { createSpeechMotion, smoothMouthWeight } from './speech-motion.js';
 import { armBindDrop, createHandGestures } from './hand-gestures.js';
+import { createFootwork } from './footwork.js';
 
 const smooth = value => {
   const t = THREE.MathUtils.clamp(value, 0, 1);
@@ -33,6 +34,7 @@ const humanoid = {
   head: 'head', chest: 'chest', torso: 'spine', hips: 'hips', rightArm: 'rightUpperArm', leftArm: 'leftUpperArm',
   rightElbow: 'rightLowerArm', leftElbow: 'leftLowerArm', rightWrist: 'rightHand', leftWrist: 'leftHand',
   rightLeg: 'rightUpperLeg', leftLeg: 'leftUpperLeg', rightKnee: 'rightLowerLeg', leftKnee: 'leftLowerLeg',
+  rightFoot: 'rightFoot', leftFoot: 'leftFoot',
 };
 
 export async function loadAvatar(stage, model) {
@@ -165,10 +167,12 @@ export async function loadAvatar(stage, model) {
     leftArm: '左腕', rightElbow: '右ひじ', rightWrist: '右手首', leftElbow: '左ひじ',
     leftWrist: '左手首', rightLeg: '右足D', leftLeg: '左足D',
     rightKnee: '右ひざD', leftKnee: '左ひざD',
+    rightFoot: '右足首D', leftFoot: '左足首D',
   };
-  const rig = Object.fromEntries(Object.keys(pmxBones).map(key => [key, pmx
-    ? mesh.skeleton?.getBoneByName(pmxBones[key])
+  const rig = Object.fromEntries(Object.entries(pmxBones).map(([key, name]) => [key, pmx
+    ? mesh.skeleton?.getBoneByName(name) ?? mesh.skeleton?.getBoneByName(name.replace(/D$/u, ''))
     : vrm?.humanoid?.getNormalizedBoneNode(humanoid[key])]));
+  const footwork = createFootwork(rig, modelRoot);
   const proceduralIdle = Boolean(vrm && !defaultClip && rig.leftArm && rig.rightArm);
   const rightBindDrop = vrm ? armBindDrop(rig.rightArm, rig.rightElbow) : 0;
   const leftBindDrop = vrm ? armBindDrop(rig.leftArm, rig.leftElbow) : 0;
@@ -224,6 +228,7 @@ export async function loadAvatar(stage, model) {
   let lastCustomPose = new Map();
   const vrmRest = new Map(Object.values(rig).filter(Boolean).map(bone => [bone, bone.rotation.clone()]));
   let pmxHipsAnimated = false;
+  let pmxFeetAnimated = false;
   const affectedMorphs = new Set();
   const affectedVrm = new Set();
   let procedural = false;
@@ -323,8 +328,11 @@ export async function loadAvatar(stage, model) {
     const beat = motionTime * Math.PI * 2;
     const dance = danceMotion(action, motionTime, strength);
     const { sway, pulse, rightStep, leftStep, rightLift, leftLift } = dance;
+    const feet = footwork && (pmx || procedural) ? dance.feet : undefined;
+    const weightShift = feet ? feet.shift * footwork.legLength : 0;
+    const kneeBend = feet ? feet.sink * footwork.legLength : 0;
     if (pmx || vrm) {
-      modelRoot.position.set(origin.x + dance.x, origin.y + dance.y - .16 * pet + .24 * happy, origin.z);
+      modelRoot.position.set(origin.x + dance.x + weightShift, origin.y + dance.y - kneeBend - .16 * pet + .24 * happy, origin.z);
       modelRoot.rotation.y = dance.yaw - .12 * pose - .12 * kiss + .36 * hero;
     }
     rotate('torso', breathing + bow * 0.52 + gesture.lean * .35 + .22 * sad - .16 * stretch, .15 * look, sway * 0.06 - .12 * hero);
@@ -371,6 +379,9 @@ export async function loadAvatar(stage, model) {
         for (const [bone, rotation] of motionTransition.rotations) bone.quaternion.slerp(rotation, decay);
       }
     }
+    if (feet) footwork.apply(feet);
+    else if (pmxFeetAnimated) footwork.reset();
+    pmxFeetAnimated = Boolean(pmx && feet);
     if (!clip) handGestures.apply(action, motionTime, strength);
 
     const fade = 1 - Math.exp(-dt * 19);
@@ -470,7 +481,7 @@ export async function loadAvatar(stage, model) {
         (rig.rightArm && ['wave', 'pose', 'pose-hero', 'kiss', 'happy', 'angry'].includes(id)) ||
         (rig.leftArm && rig.rightArm && ['pose-heart', 'idle-stretch'].includes(id)) ||
         (rig.torso && ['bow', 'laugh'].includes(id)) ||
-        (rig.leftArm && rig.rightArm && rig.torso && id.startsWith('dance'))),
+        (rig.leftArm && rig.rightArm && rig.torso && id.startsWith('dance') && (!Object.hasOwn(footworkDanceActions, id) || footwork))),
       mouthSync: pmx ? Object.hasOwn(mesh.morphTargetDictionary ?? {}, 'あ') : vrmMouthSync,
     },
     mount() {

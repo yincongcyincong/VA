@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Bone, Group, Vector3 } from 'three';
 import { actions, danceActions } from '../desktop/actions.js';
 import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
 import { danceMotion } from '../desktop/dance-motion.js';
-import { compilePerformance, describePerformance } from '../desktop/performance-config.js';
+import { createFootwork } from '../desktop/footwork.js';
+import { compilePerformance, describePerformance, performanceDefaults } from '../desktop/performance-config.js';
 import { createSpeechMotion, smoothMouthWeight, textSpeechDuration } from '../desktop/speech-motion.js';
 
 const model = { mode: 'vrm', clips: [], bones: ['head'], motions: Object.keys(actions), morphs: ['happy'] };
 
-test('built-in catalog exposes all six dance actions and three choices in other categories', () => {
+test('built-in catalog exposes nine dance actions and three choices in other categories', () => {
   const catalog = describePerformance(compilePerformance({}), model);
   assert.deepEqual(Object.entries(catalog.actions).filter(([, action]) => action.category === 'dance' && !action.alternate)
     .map(([id]) => id), danceActions);
-  assert.equal(danceActions.length, 6);
+  assert.equal(danceActions.length, 9);
+  assert.equal(compilePerformance(performanceDefaults).actions['dance-step-touch'].motion, 'dance-step-touch');
   for (const category of ['speech', 'greeting', 'interaction', 'emotion', 'pose', 'idle']) {
     assert.equal(Object.values(catalog.actions).filter(action => action.category === category && !action.alternate).length, 3);
   }
@@ -40,6 +43,7 @@ test('the current character and supported catalog drive input and reply actions'
   assert.equal(requestedPerformance('别跳摆胯律动', '星神', catalog), undefined);
   assert.deepEqual(requestedPerformance('跳一段妖娆的舞', '星神', catalog), { dance: { action: 'dance-sway', count: 1 } });
   assert.deepEqual(requestedPerformance('给我表演两段手臂波浪', '星神', catalog), { dance: { action: 'dance-arm-wave', count: 2 } });
+  assert.deepEqual(requestedPerformance('跳一段交替抬膝', '星神', catalog), { dance: { action: 'dance-knee-lift', count: 1 } });
   assert.deepEqual(doubaoReplyPerformance('我现在跳一段回眸转身。', '星神', catalog), { action: 'dance-twist' });
   assert.deepEqual(replyPerformance('我来手臂波浪。', catalog), { speech: '我来手臂波浪。', action: 'dance-arm-wave' });
   assert.deepEqual(requestedPerformance('挥手', '星神', catalog), { action: 'wave' });
@@ -185,4 +189,45 @@ test('dance steps have bounded lift and movement while the spin still completes 
   const armWave = danceMotion('dance-arm-wave', .5, 1);
   assert.ok(Math.abs(armWave.offsets.rightWrist[2] + armWave.offsets.leftWrist[2]) > .2);
   assert.ok(Math.abs(danceMotion('dance-twist', 1, 1).yaw) > .9);
+});
+
+test('full-body dances move one foot at a time and land on the beat', () => {
+  const routines = [['dance-step-touch', .45, 0, -.19], ['dance-knee-lift', .4, 1, .23], ['dance-front-back', .45, 2, .22]];
+  for (const [motion, beat, axis, firstStep] of routines) {
+    const mid = danceMotion(motion, beat / 2, 1).feet;
+    assert.ok(mid.right[1] > .04, motion);
+    assert.equal(mid.left[1], 0, motion);
+    const contact = danceMotion(motion, beat, 1).feet;
+    assert.equal(contact.right[axis], firstStep);
+    assert.equal(contact.left[1], 0);
+    const finish = danceMotion(motion, actions[motion].seconds, 1).feet;
+    assert.ok([...finish.right, ...finish.left].every(value => Math.abs(value) < 1e-7), motion);
+  }
+});
+
+test('a planted ankle stays put as the pelvis shifts and the other leg takes a step', () => {
+  const body = new Group();
+  const rig = {};
+  for (const [side, sign] of [['right', -1], ['left', 1]]) {
+    const hip = new Bone();
+    hip.position.set(sign * .22, 2, 0);
+    const knee = new Bone();
+    const ankle = new Bone();
+    knee.position.y = ankle.position.y = -1;
+    body.add(hip);
+    hip.add(knee);
+    knee.add(ankle);
+    Object.assign(rig, { [side + 'Leg']: hip, [side + 'Knee']: knee, [side + 'Foot']: ankle });
+  }
+  const leftAnchor = rig.leftFoot.getWorldPosition(new Vector3());
+  const rightAnchor = rig.rightFoot.getWorldPosition(new Vector3());
+  const steps = createFootwork(rig, body);
+  body.position.set(.16, -.10, 0);
+  body.rotation.y = -.07;
+  steps.apply({ left: [0, 0, 0, 0], right: [-.08, .12, .16, .12] });
+  const expected = rightAnchor.add(new Vector3(-.08, .12, .16).multiplyScalar(steps.legLength));
+  assert.ok(rig.leftFoot.getWorldPosition(new Vector3()).distanceTo(leftAnchor) < 1e-6);
+  assert.ok(rig.rightFoot.getWorldPosition(new Vector3()).distanceTo(expected) < 1e-6);
+  assert.ok(rig.rightKnee.getWorldPosition(new Vector3()).z > .4);
+  assert.equal(createFootwork({ ...rig, rightFoot: undefined }, body), undefined);
 });

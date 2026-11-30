@@ -178,7 +178,7 @@ va stop
 
 | 类别 | 内置动作 |
 | --- | --- |
-| 舞蹈 `dance` | 侧步摇摆 `dance-side`、转身亮相 `dance-spin`、弹跳挥手 `dance-bounce`、摆胯律动 `dance-sway`、手臂波浪 `dance-arm-wave`、回眸转身 `dance-twist` |
+| 舞蹈 `dance` | 侧步摇摆 `dance-side`、转身亮相 `dance-spin`、弹跳挥手 `dance-bounce`、摆胯律动 `dance-sway`、手臂波浪 `dance-arm-wave`、回眸转身 `dance-twist`、侧步摆臂 `dance-step-touch`、交替抬膝 `dance-knee-lift`、前后点步 `dance-front-back` |
 | 说话 `speech` | 自然交谈 `talk-natural`、活泼讲述 `talk-lively`、思考式说话 `talk-thoughtful` |
 | 问候 `greeting` | 挥手 `wave`、点头 `nod`、鞠躬 `bow` |
 | 情绪 `emotion` | 喜悦 `happy`、生气 `angry`、难过 `sad` |
@@ -187,6 +187,8 @@ va stop
 | 待机 `idle` | 待机 `idle`、左右观察 `idle-look`、伸懒腰 `idle-stretch` |
 
 可以直接输入「跳个舞吧」「跳三个舞」或「跳一段手臂波浪」，也可以在菜单栏选择舞步。未指定舞步时，VA 轮换当前支持的舞蹈组动作。经典律动仍可用 `va act dance` 播放。动作命令本身静默执行。动作可以和 Agent 回复的字幕、朗读同时播放。点击「停止朗读」只停止语音和它的字幕。可用动作取决于当前模型的骨骼和动画。
+
+侧步摆臂、交替抬膝和前后点步会同步抬脚、摆臂与转移重心，支撑脚在换重心时保持落点。这三支舞需要模型具备完整的双侧大腿、膝和脚踝骨骼。切到全身视角可看清脚步，例如 `va view full` 后执行 `va act dance-knee-lift`。
 
 `va act`、`va express`、`va say` 和 `va perform` 默认在后台播放并立即返回任务 ID。用 `va status --json` 查看当前任务，或在动作进行时调用 `va photo` 拍照。需要等当前任务结束时，CLI 可加 `--wait`，MCP 可传 `wait: true`。动作和朗读可以同时播放，各自已有任务时同类命令返回 `BUSY`。用 `va stop` 可打断。
 
