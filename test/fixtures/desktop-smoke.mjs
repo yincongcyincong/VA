@@ -144,6 +144,33 @@ async function prepare() {
     const avatarWindow = BrowserWindow.getAllWindows().find(window =>
       window.webContents.getURL() === 'va-app://desktop/index.html');
     assert.ok(avatarWindow);
+    await command({ type: 'configuration', operation: 'set', target: 'actions', value: {
+      actions: { 'quick-wave': { label: '短挥手', motion: 'wave', seconds: 0.3 } },
+    } });
+    const selfiePlans = [];
+    const originalSend = avatarWindow.webContents.send;
+    avatarWindow.webContents.send = function (...args) {
+      if (args[0] === 'va:request' && args[2]?.selfie) selfiePlans.push(args[2].plan);
+      return originalSend.apply(this, args);
+    };
+    try {
+      const wave = await command({ type: 'selfie', action: 'quick-wave', expression: 'smile' });
+      const kiss = await command({ type: 'selfie', action: 'kiss', expression: 'neutral' });
+      for (const [result, action] of [[wave, 'quick-wave'], [kiss, 'kiss']]) {
+        assert.equal(result.action, action);
+        assert.equal(result.speech, '');
+        assert.equal(result.completed, true);
+        const png = Buffer.from(result.png, 'base64');
+        assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [780, 1040]);
+      }
+      assert.deepEqual(selfiePlans.map(({ motion, seconds, face }) => [motion, seconds, face.label]), [
+        ['wave', 0.3, '微笑'], ['kiss', 2.6, '平静'],
+      ]);
+      await assert.rejects(command({ type: 'selfie', action: 'missing' }), { code: 'INVALID_REQUEST' });
+    } finally {
+      avatarWindow.webContents.send = originalSend;
+    }
     const evaluateAvatar = code => avatarWindow.webContents.executeJavaScript(code);
     await evaluateAvatar(`(() => {
       const start = AudioBufferSourceNode.prototype.start;

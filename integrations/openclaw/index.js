@@ -90,7 +90,8 @@ const speech = { type: 'string', maxLength: 300 };
 const definition = [
   ['say', 'Speak on VA', '让 VA 朗读指定台词。', { speech, expression: presetId }, ['speech']],
   ['act', 'Animate VA', '静默播放 va_desktop_actions 返回的动作。', { action: presetId, expression: presetId }, ['action']],
-  ['selfie', 'VA selfie', '用户请求自拍时让 VA 静默拍照并返回 PNG。', { expression: presetId }, []],
+  ['selfie', 'VA selfie', '用指定动作和表情给 VA 静默拍照并返回 PNG。可从 va_desktop_actions 选择编号。',
+    { action: presetId, expression: presetId }, []],
   ['actions', 'VA actions', '列出 VA 的动作和表情，包括用户添加的配置。', {}, []],
   ['status', 'VA status', '读取 VA 桌面角色状态。', {}, []],
 ];
@@ -105,8 +106,8 @@ export default {
     const workspace = api.config?.agents?.defaults?.workspace;
     const canSyncPrompt = config.workspacePrompt === true && typeof workspace === 'string' && isAbsolute(workspace);
 
-    async function stageSelfie() {
-      const result = await bridge({ op: 'selfie' });
+    async function stageSelfie({ action, expression } = {}) {
+      const result = await bridge({ op: 'selfie', action, expression });
       const state = api.runtime?.state?.resolveStateDir?.(process.env) ?? process.env.OPENCLAW_STATE_DIR
         ?? join(homedir(), '.openclaw');
       const folder = join(state, 'media', 'outbound');
@@ -195,7 +196,9 @@ export default {
             }, null, 2) };
           }
           if (verb === 'selfie') {
-            const { mediaUrl } = await stageSelfie();
+            const [action, expression, extra] = argument ? argument.split(/\s+/u) : [];
+            if (extra) return { text: '用法：/va selfie [动作编号] [表情编号]。' };
+            const { mediaUrl } = await stageSelfie({ action, expression });
             return { text: '', mediaUrl };
           }
           if (verb === 'say' || verb === 'act') {

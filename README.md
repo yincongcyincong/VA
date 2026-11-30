@@ -1,7 +1,9 @@
 <p align="center"><img src="assets/app-icon.png" width="96" alt="VA 软件图标"></p>
 <h1 align="center">VA · 桌面 3D 角色</h1>
 
-VA 在 macOS 和 Windows 桌面上显示透明悬浮的 3D 角色。鼠标靠近时会显示顶部角色名和底部控制条，拖动名字或底部把手可移动角色。拖动模型可以旋转视角，用滚轮可以缩放。菜单栏或系统托盘可以切换半身视角、隐藏角色、打开鼠标穿透、播放动作和复制角色照片。
+VA 是一款支持 macOS 和 Windows 的开源桌面应用，让 Codex、Claude Code 和 DeepSeek Harness 等 Agent 会话通过悬浮的 3D 角色与你互动。绑定已有会话后，你可以用麦克风发消息，角色会在桌面上显示字幕和朗读回复，也可以边说话边挥手或跳舞。
+
+你可以导入自己的 3D 模型、复刻音色、自定义动作和表情，也可以让 Agent 通过 CLI 或 MCP 操作角色和拍照。接入 AstrBot 或 OpenClaw 后，VA 可以在桌面上呈现绑定频道的回复，并把角色自拍发回聊天。
 
 [快速使用](#快速使用) · [默认形象](#默认形象) · [角色展示](#3d-角色展示) · [启动](#启动) · [命令行](#命令行) · [桌面互动](#配置与互动) · [智能体接入](#智能体接入) · [OpenClaw 和 AstrBot](#openclaw-和-astrbot) · [屏幕与音乐](#视觉-agent-与系统音乐) · [语音和口型](#语音和口型) · [Agent 使用指南](AGENTS.md) · [代码结构](docs/architecture.md) · [许可证](#许可证)
 
@@ -12,7 +14,7 @@ VA 在 macOS 和 Windows 桌面上显示透明悬浮的 3D 角色。鼠标靠近
 - 将新的 DeepSeek Harness 会话绑定到 VA，并通过 VA 与会话交流。[VA 绑定新 DeepSeek Harness 会话](https://www.bilibili.com/video/BV1Po1LzJE3d/)
 - 看 DeepSeek Harness 接入 VA 后的跳舞和卖萌互动。[DeepSeek Harness 居然能跳舞卖萌](https://www.bilibili.com/video/BV1Ao1LzJED7/)
 
-把下面的 Prompt 完整粘贴到你想绑定的本机 Codex 或 DeepSeek Harness 会话。DeepSeek Harness 用第一行来识别这条会话。
+把下面的 Prompt 完整粘贴到你想绑定的本机 Codex、Claude Code 或 DeepSeek Harness 会话。DeepSeek Harness 用第一行来识别这条会话。
 
 <details>
 <summary>复制快速使用 Prompt</summary>
@@ -24,7 +26,11 @@ VA 快速使用
 
 1. 如未安装，从 https://github.com/yincongcyincong/VA/releases/latest 下载对应平台的安装包并校验 SHA256SUMS.txt。Apple 芯片 Mac 将 DMG 中的 VA.app 放到「应用程序」后打开。Windows x64 完整解压 ZIP 后运行其中的 VA.exe。确认 VA 已就绪。
 2. 使用 VA 主分支的 CLI。已有对应版本的 va 命令就直接用，否则在单独目录克隆 https://github.com/yincongcyincong/VA.git，用 Node.js 24 或更新版本运行 npm ci。以下命令里的 va 可替换成 node <VA 仓库目录>/bin/va.js。执行 va status --json 检查已启动的 VA。
-3. 在当前 Codex 会话运行 va chat-bind-current --json。在当前 DeepSeek Harness 会话运行 va chat-bind-current --provider deepseekharness --json。DeepSeek Harness 如无法唯一识别会话，请向我确认当前会话 ID，再用相同命令加 --id <会话ID>。若返回 VA_UPDATE_REQUIRED，用主分支源码构建新版。Mac 用 bash scripts/package.sh app，Windows 用 npm run build:win。退出旧版 VA，启动构建得到的应用后重试。核对返回的 provider 和 sessionId。
+3. 根据当前客户端绑定会话，再用 va chat-status --json 核对 provider 和 sessionId。
+   - Codex：运行 va chat-bind-current --json。
+   - Claude Code：在当前会话的 Bash 或 PowerShell 工具中读取 CLAUDE_CODE_SESSION_ID。若变量为空或无法确认对应的是当前会话，向我确认当前的本机 Claude Code 会话 UUID。确认 ID 和项目目录后，执行 va config set agent '{"mode":"local","localAgent":{"provider":"claude","cwd":"<当前 Claude 会话的项目绝对路径>"}}' --json，将 cwd 替换为实际路径。接着执行 va chat-bind <会话UUID> --json。
+   - DeepSeek Harness：运行 va chat-bind-current --provider deepseekharness --json。如无法唯一识别会话，向我确认当前会话 ID，再用相同命令加 --id <会话ID>。
+   若返回 VA_UPDATE_REQUIRED，用主分支源码构建新版。Mac 用 bash scripts/package.sh app，Windows 用 npm run build:win。退出旧版 VA，启动构建得到的应用后重试。
 4. 开启回复朗读。执行 va config set agent '{"localAgent":{"speakReplies":true}}' --json，沿用已配置的可用音色。Mac 上如果 DeepSeek Harness 桌面会话还需要 VA 桥接，运行 va config run deepseek-install-role --json。若返回 restart: true，提示我重开 DeepSeek Harness 后继续这条会话。
 5. 开启语音识别。Mac 需要 macOS 26 和 VA 的麦克风权限。Windows 先执行 va config run voice-recognition-status --json，确认识别已就绪。必要时告诉我需要授权的权限或缺少的语音组件。就绪后执行 va config run agent-voice-start --json，再用 va config run agent-voice-status --json 确认正在监听当前绑定的会话。
 6. 完成后在当前聊天回复「绑定成功，语音识别和回复朗读已开启。」绑定确认只用文字回复。
@@ -271,7 +277,7 @@ PMX 和 VRM 的内置动作取决于模型的骨骼和表情。GLB、glTF 和 FB
 
 在「设置 → 桌面角色」修改「角色名称」。保存后，角色名牌、菜单、默认台词和角色 Prompt 都可以使用新名称。名称和默认台词位于 `~/Library/Application Support/VA Desktop/character.json`，也可通过 `VA_CHARACTER_CONFIG` 指定文件。编辑台词或 Prompt 时，用 `{{name}}` 引用当前名称。MCP 用 `va_character` 读取角色信息，命令行可用 `va character --json`。[默认台词](config/character.json)
 
-MCP 的 `va_actions` 和 `va_prompt` 会读取运行中的动作、表情和角色名。改完动作配置后用 `va_reload_actions`，再从 `supported: true` 和 `supportedExpressions` 选择编号。`va_perform` 静默表演，`va_say` 单独朗读并显示对白。`va_selfie` 成功时只返回 780 × 1040 的透明 PNG，CLI 用 `va selfie --out /tmp/va-selfie.png --json` 获取文件。角色隐藏或 VA 退出时也可以自拍。
+MCP 的 `va_actions` 和 `va_prompt` 会读取运行中的动作、表情和角色名。改完动作配置后用 `va_reload_actions`，再从 `supported: true` 和 `supportedExpressions` 选择编号。`va_perform` 静默表演，`va_say` 单独朗读并显示对白。`va_selfie` 可传入 `action` 和 `expression`，在表演过程中抓拍并返回 780 × 1040 的透明 PNG。CLI 可用 `va selfie --action pose-heart --expression smile --out /tmp/va-selfie.png --json`，也支持当前模型可用的自定义动作。省略动作时使用默认摆拍。角色隐藏或 VA 退出时也可以自拍。
 
 ## 智能体接入
 
@@ -418,7 +424,7 @@ OpenClaw 按频道的配对或访问策略授权，AstrBot 允许管理员或插
 
 | 发送 | 结果 |
 | --- | --- |
-| `/va selfie` | VA 摆拍，机器人只发回一张 780 × 1040 的透明 PNG。桌面角色隐藏时也能拍。 |
+| `/va selfie` 或 `/va selfie pose-heart smile` | 使用默认摆拍，或按动作编号和表情编号拍照。机器人只发回一张 780 × 1040 的透明 PNG。 |
 | `/va act dance` | 桌面角色跳经典律动并播放默认对白。动作名也可用 `dance-side`、`dance-spin` 或 `dance-bounce`。 |
 | `/va act wave` | 桌面角色挥手并播放默认对白。 |
 | `/va say 你好，很高兴见到你` | 桌面角色显示这句台词并朗读。 |

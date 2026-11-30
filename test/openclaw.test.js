@@ -67,7 +67,7 @@ test('OpenClaw presents only completed replies from the bound channel, account, 
 
 test('OpenClaw handles gestures and sends a selfie as the only reply', async t => {
   let sent;
-  const { dir, hooks, command, tools } = await install(t, {
+  const { dir, hooks, command, tools, requests } = await install(t, {
     sendMedia: async message => {
       assert.deepEqual(await readFile(message.mediaUrl), png);
       assert.equal(message.text, '');
@@ -86,8 +86,17 @@ test('OpenClaw handles gestures and sends a selfie as the only reply', async t =
   assert.equal(command.requireAuth, true);
   assert.deepEqual(JSON.parse((await command.handler({ ...context, args: 'route', from: route.target })).text), route);
   assert.deepEqual(await command.handler({ args: 'act wave' }), { text: '动作已开始播放。' });
-  const photo = await tools.get('va_desktop_selfie').execute('photo', {});
+  const staged = await command.handler({ args: 'selfie pose-heart smile' });
+  assert.equal(staged.text, '');
+  assert.deepEqual(await readFile(staged.mediaUrl), png);
+  assert.match((await command.handler({ args: 'selfie pose-heart smile extra' })).text, /用法/);
+  const photo = await tools.get('va_desktop_selfie').execute('photo', { action: 'kiss', expression: 'happy' });
   assert.deepEqual(photo.content, [{ type: 'image', mimeType: 'image/png', data: png.toString('base64') }]);
+  assert.deepEqual((await requests()).filter(request => request.op === 'selfie'), [
+    { platform: 'openclaw', op: 'selfie' },
+    { platform: 'openclaw', op: 'selfie', action: 'pose-heart', expression: 'smile' },
+    { platform: 'openclaw', op: 'selfie', action: 'kiss', expression: 'happy' },
+  ]);
   const failure = await tools.get('va_desktop_status').execute('status', {});
   assert.deepEqual(failure, { content: [{ type: 'text', text: '测试失败' }], details: { ok: false } });
 });

@@ -15,6 +15,7 @@ test('bridge rejects malformed requests before touching the desktop', async () =
   for (const command of [
     { op: 'view', mode: 'invalid' }, { op: 'other' }, { op: 'say', speech: ' ' },
     { op: 'say', speech: '字'.repeat(301) }, { op: 'say', speech: '好', expression: '../smile' },
+    { op: 'selfie', action: '../pose' }, { op: 'selfie', expression: 1 },
     { op: 'perform', action: 'idle' }, { op: 'events', platform: 'unknown' },
     { op: 'events', platform: 'astrbot', cursor: 123 }, { op: 'chat', platform: 'astrbot', text: '你好' },
   ]) {
@@ -52,7 +53,7 @@ test('explicit bot commands preserve arguments, retry once after launch, and ret
     },
     startDesktop: async () => calls.push('start'),
     takeSelfie: async options => {
-      assert.deepEqual(options, { expression: 'smile', bot: true, platform });
+      assert.deepEqual(options, { action: 'pose-heart', expression: 'smile', bot: true, platform });
       return { png: 'Zml4dHVyZQ==', saved: true };
     },
     listActions: async () => ({ actions: ['wave'] }),
@@ -69,7 +70,7 @@ test('explicit bot commands preserve arguments, retry once after launch, and ret
     { type: 'bot-chat', platform, conversation: '频道', text: '你好' },
   ]);
   assert.deepEqual(await run({ op: 'actions' }, dependencies), { actions: ['wave'] });
-  assert.deepEqual(await run({ op: 'selfie', platform, expression: 'smile' }, dependencies), {
+  assert.deepEqual(await run({ op: 'selfie', platform, action: 'pose-heart', expression: 'smile' }, dependencies), {
     saved: true, image: { mimeType: 'image/png', data: 'Zml4dHVyZQ==' },
   });
 });

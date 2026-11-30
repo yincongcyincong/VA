@@ -21,7 +21,7 @@ const usage = `VA · 桌面角色
   va say <台词> [--wait]                  朗读中文台词
   va perform [--action <动作>] [--expression <表情>] [--wait]
   va photo [--out <文件.png>] [--clipboard]
-  va selfie [--out <文件.png>] [--clipboard]
+  va selfie [--action <动作>] [--expression <表情>] [--out <文件.png>] [--clipboard]
   va camera [--out <文件.jpg>] [--ask <问题>] [--agent <codex|claude|omp|custom>] [--model <名称>]
   va settings | character               打开设置或读取人设和默认台词
   va config list | get <配置组>           查询配置组、操作或当前配置
@@ -114,6 +114,20 @@ function presetId(entries, input, label, labelOf) {
   return matches[0][0];
 }
 
+async function resolvePresets(actionName, expressionName) {
+  if (actionName === undefined && expressionName === undefined) return {};
+  const catalog = await request({ type: 'actions' });
+  const action = actionName === undefined ? undefined : presetId(catalog.actions, actionName, '动作', item => item.label);
+  if (action && catalog.actions[action].supported === false) {
+    throw new ControlError('MODEL_ACTION', `当前模型不支持动作「${catalog.actions[action].label}」。`);
+  }
+  const expression = expressionName === undefined ? undefined : presetId(catalog.expressions, expressionName, '表情', label => label);
+  if (expression && catalog.supportedExpressions && !catalog.supportedExpressions.includes(expression)) {
+    throw new ControlError('MODEL_ACTION', `当前模型不支持表情「${catalog.expressions[expression]}」。`);
+  }
+  return { action, expression };
+}
+
 async function performFromCli() {
   const direct = !['act', 'express', 'say', 'perform'].includes(command);
   const { positionals, values } = options({
@@ -130,22 +144,8 @@ async function performFromCli() {
   if (command === 'say' && !speech.trim()) invalid('请输入要朗读的台词。');
   if (command !== 'say' && !actionName && !expressionName) invalid('请提供动作或表情。');
 
-  let action;
-  let expression;
-  if (actionName !== undefined || expressionName !== undefined) {
-    const catalog = await request({ type: 'actions' });
-    if (actionName !== undefined) {
-      action = presetId(catalog.actions, actionName, '动作', item => item.label);
-      if (catalog.actions[action].supported === false) throw new ControlError('MODEL_ACTION', `当前模型不支持动作「${catalog.actions[action].label}」。`);
-    }
-    if (expressionName !== undefined) {
-      expression = presetId(catalog.expressions, expressionName, '表情', label => label);
-      if (catalog.supportedExpressions && !catalog.supportedExpressions.includes(expression)) {
-        throw new ControlError('MODEL_ACTION', `当前模型不支持表情「${catalog.expressions[expression]}」。`);
-      }
-    }
-  }
-  return request({ type: 'perform', action, expression, speech, wait: values.wait === true });
+  const presets = await resolvePresets(actionName, expressionName);
+  return request({ type: 'perform', ...presets, speech, wait: values.wait === true });
 }
 
 async function execute() {
@@ -234,14 +234,16 @@ async function execute() {
   if (command === 'photo' || command === 'selfie') {
     const { positionals, values } = options({
       out: { type: 'string' }, clipboard: { type: 'boolean' },
+      ...(command === 'selfie' && { action: { type: 'string' }, expression: { type: 'string' } }),
     });
     count(positionals, 0);
     const stamp = new Date().toISOString().replaceAll(':', '-');
     const path = resolve(values.out || `va-${stamp}.png`);
     if (!/\.png$/i.test(path)) invalid('照片文件需要 .png 扩展名。');
     const clipboard = values.clipboard === true;
+    if (values.action !== undefined || values.expression !== undefined) await startDesktop({ hidden: true });
     const { png } = command === 'selfie'
-      ? await takeSelfie({ clipboard })
+      ? await takeSelfie({ clipboard, ...await resolvePresets(values.action, values.expression) })
       : await request({ type: 'photo', clipboard });
     await writeFile(path, Buffer.from(png, 'base64'), { flag: 'wx' });
     return { path, clipboard };

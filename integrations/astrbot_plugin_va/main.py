@@ -150,25 +150,35 @@ class VAPlugin(Star):
     async def selfie_command(self, event: AstrMessageEvent):
         if not self.allowed(event):
             return
-        yield await self.selfie_result(event)
+        options = self.message_tail(event).split()
+        if len(options) > 2:
+            yield event.plain_result("用法：/va selfie [动作编号] [表情编号]。").stop_event()
+            return
+        yield await self.selfie_result(event, **dict(zip(("action", "expression"), options)))
 
-    async def selfie_result(self, event: AstrMessageEvent):
+    async def selfie_result(self, event: AstrMessageEvent, **options):
         try:
-            result = await self.call("selfie")
+            result = await self.call("selfie", **options)
             return event.chain_result([Image.fromBase64(result["image"]["data"])]).stop_event()
         except VAError as error:
             return event.plain_result(str(error)).stop_event()
 
     @filter.llm_tool(name="va_desktop_selfie")
-    async def selfie_tool(self, event: AstrMessageEvent):
-        """用户明确请求自拍时，把 VA 的照片作为唯一回复发到当前对话。"""
+    async def selfie_tool(self, event: AstrMessageEvent, action: str = "", expression: str = ""):
+        """用户明确请求自拍时，把 VA 的照片作为唯一回复发到当前对话。
+
+        Args:
+            action(string): 当前模型支持的动作编号，留空使用默认摆拍。
+            expression(string): 当前模型支持的表情编号，留空使用动作的默认表情。
+        """
         if not self.allowed(event):
             return "这个账号没有 VA 控制权限。"
         try:
             route = (await self.call("route")).get("route")
             if not route or route["target"] != event.unified_msg_origin:
                 return "请在 VA 绑定的聊天里请求自拍。"
-            result = await self.call("selfie")
+            options = {key: value for key, value in (("action", action), ("expression", expression)) if value}
+            result = await self.call("selfie", **options)
             await event.send(MessageChain([Image.fromBase64(result["image"]["data"])]))
             event.stop_event()
             return ""
