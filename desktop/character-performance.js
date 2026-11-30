@@ -25,7 +25,7 @@ export function createRolePrompt(background, previousInstructions = '', previous
       '用 CLI 操作桌面角色',
       '能在 VA 所在的电脑执行命令时，先用 `va actions --supported --json` 确认可用动作和表情。按用户请求挑选实际支持的编号。在项目目录也可以用 `./bin/va.js` 运行相同命令。',
       '- 用 `va act wave` 挥手、`va act pose-heart` 比心、`va act kiss` 飞吻。',
-      '- 用 `va act dance-side`、`va act dance-spin` 或 `va act dance-bounce` 跳舞。',
+      '- 用 `va act dance-side` 跳侧步摇摆、`va act dance-sway` 跳摆胯律动，其他舞步见当前模型的可用清单。',
       '- 用 `va act wave --expression smile` 同时挥手和微笑。',
       '- 用 `va express smile` 换表情，用 `va say "你好呀！"` 朗读。',
       '- 用 `va stop` 停止当前动作，用 `va selfie --out /tmp/va-selfie.png --action pose-heart --expression smile --json` 比心自拍。',

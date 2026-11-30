@@ -61,7 +61,7 @@ VA 快速使用
 
 以上十款 AI 娘的图片均由 VA 渲染。模型由 ApprenTice 制作，角色设计基于 ZipZipPipe 的《大 AI 与小 AI 们》，展示图沿用 CC BY-NC-SA 4.0。[AI 娘全家桶原帖](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [模型署名及许可](assets/models/ai-girls/LICENSE.md)
 
-DeepSeek 另有海军蓝细吊带比基尼版，可以单独下载并手动导入 VA。[泳装版预览与下载](assets/optional-models/deepseek-swimwear/)
+DeepSeek 另有彩虹渐变细带泳装版，可以单独下载并手动导入 VA。[泳装版预览与下载](assets/optional-models/deepseek-swimwear/)
 
 ## 启动
 
@@ -176,9 +176,9 @@ va stop
 
 「设置 → 动作」按类别切换和预览动作。预览使用动作配置的默认表情。CLI 用 `va actions --category <类别>` 查看同一组动作，类别可填编号或中文名称。
 
-| 类别 | 三个内置动作 |
+| 类别 | 内置动作 |
 | --- | --- |
-| 舞蹈 `dance` | 侧步摇摆 `dance-side`、转身亮相 `dance-spin`、弹跳挥手 `dance-bounce` |
+| 舞蹈 `dance` | 侧步摇摆 `dance-side`、转身亮相 `dance-spin`、弹跳挥手 `dance-bounce`、摆胯律动 `dance-sway`、手臂波浪 `dance-arm-wave`、回眸转身 `dance-twist` |
 | 说话 `speech` | 自然交谈 `talk-natural`、活泼讲述 `talk-lively`、思考式说话 `talk-thoughtful` |
 | 问候 `greeting` | 挥手 `wave`、点头 `nod`、鞠躬 `bow` |
 | 情绪 `emotion` | 喜悦 `happy`、生气 `angry`、难过 `sad` |
@@ -186,7 +186,7 @@ va stop
 | 摆拍 `pose` | 摆拍 `pose`、双手比心 `pose-heart`、侧身亮相 `pose-hero` |
 | 待机 `idle` | 待机 `idle`、左右观察 `idle-look`、伸懒腰 `idle-stretch` |
 
-可以直接输入「跳个舞吧」「跳三个舞」或「跳一段弹跳挥手」，也可以在菜单栏选择舞步。未指定舞步时，VA 轮换当前支持的舞蹈组动作。经典律动仍可用 `va act dance` 播放。动作命令本身静默执行。动作可以和 Agent 回复的字幕、朗读同时播放。点击「停止朗读」只停止语音和它的字幕。可用动作取决于当前模型的骨骼和动画。
+可以直接输入「跳个舞吧」「跳三个舞」或「跳一段手臂波浪」，也可以在菜单栏选择舞步。未指定舞步时，VA 轮换当前支持的舞蹈组动作。经典律动仍可用 `va act dance` 播放。动作命令本身静默执行。动作可以和 Agent 回复的字幕、朗读同时播放。点击「停止朗读」只停止语音和它的字幕。可用动作取决于当前模型的骨骼和动画。
 
 `va act`、`va express`、`va say` 和 `va perform` 默认在后台播放并立即返回任务 ID。用 `va status --json` 查看当前任务，或在动作进行时调用 `va photo` 拍照。需要等当前任务结束时，CLI 可加 `--wait`，MCP 可传 `wait: true`。动作和朗读可以同时播放，各自已有任务时同类命令返回 `BUSY`。用 `va stop` 可打断。
 
@@ -332,7 +332,7 @@ va chat "我们刚才聊到哪里了？" --speak
 
 ### 角色 Prompt
 
-在「设置 → 桌面角色 → 角色 Prompt」的输入框编辑角色背景、说话方式和动作命令。默认内容包含 `va actions --supported --json`、`va act wave`、`va act pose-heart`、三个舞步、表情和自拍示例。`{{actionCommands}}` 会根据当前模型和动作配置展开命令清单。Prompt 随桌面设置保存到 `~/Library/Application Support/VA Desktop/settings.json`，旧版配置中的人设和接入指令会在升级时合并到这个输入框。
+在「设置 → 桌面角色 → 角色 Prompt」的输入框编辑角色背景、说话方式和动作命令。默认内容包含 `va actions --supported --json`、`va act wave`、`va act pose-heart` 以及舞步、表情和自拍示例。`{{actionCommands}}` 会根据当前模型和动作配置展开命令清单。Prompt 随桌面设置保存到 `~/Library/Application Support/VA Desktop/settings.json`，旧版配置中的人设和接入指令会在升级时合并到这个输入框。
 
 用 `va config set character '{"prompt":"…"}'` 或 MCP 的 `va_config_set` 更新同一个输入框。运行 `va prompt` 可查看发送给本地 Agent 的完整版，`va prompt --voice` 输出豆包和机器人频道的版本。已绑定豆包客户端时，可点「同步角色能力」更新当前会话。OpenClaw 的同步仍通过插件选项 `workspacePrompt` 开启。[Prompt 与动作配置](docs/agent-custom-actions.md#对话如何触发动作)
 
@@ -428,7 +428,7 @@ OpenClaw 按频道的配对或访问策略授权，AstrBot 允许管理员或插
 | 发送 | 结果 |
 | --- | --- |
 | `/va selfie` 或 `/va selfie pose-heart smile` | 使用默认摆拍，或按动作编号和表情编号拍照。机器人只发回一张 780 × 1040 的透明 PNG。 |
-| `/va act dance` | 桌面角色跳经典律动并播放默认对白。动作名也可用 `dance-side`、`dance-spin` 或 `dance-bounce`。 |
+| `/va act dance` 或 `/va act dance-arm-wave` | 桌面角色跳指定舞步。其他动作编号见上面的「舞蹈」一栏。 |
 | `/va act wave` | 桌面角色挥手并播放默认对白。 |
 | `/va say 你好，很高兴见到你` | 桌面角色显示这句台词并朗读。 |
 

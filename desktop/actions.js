@@ -15,6 +15,9 @@ export const actions = {
   'dance-side': { label: '侧步摇摆', category: 'dance', seconds: 6.4 },
   'dance-spin': { label: '转身亮相', category: 'dance', seconds: 6.2 },
   'dance-bounce': { label: '弹跳挥手', category: 'dance', seconds: 5.8 },
+  'dance-sway': { label: '摆胯律动', category: 'dance', seconds: 7.2 },
+  'dance-arm-wave': { label: '手臂波浪', category: 'dance', seconds: 6.8 },
+  'dance-twist': { label: '回眸转身', category: 'dance', seconds: 7.4 },
   'talk-natural': { label: '自然交谈', category: 'speech', seconds: 3.5 },
   'talk-lively': { label: '活泼讲述', category: 'speech', seconds: 3.5 },
   'talk-thoughtful': { label: '思考式说话', category: 'speech', seconds: 3.5 },
@@ -28,7 +31,7 @@ export const actions = {
   kiss: { label: '飞吻', category: 'interaction', seconds: 2.6, expression: 'kiss' },
 };
 
-export const danceActions = ['dance-side', 'dance-spin', 'dance-bounce'];
+export const danceActions = Object.keys(actions).filter(id => id !== 'dance' && actions[id].category === 'dance');
 
 export const speechActionStyles = {
   'talk-natural': 'natural', 'talk-lively': 'lively', 'talk-thoughtful': 'thoughtful',

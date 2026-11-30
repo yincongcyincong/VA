@@ -30,7 +30,7 @@ const weightFor = (map, name) => map && Object.hasOwn(map, name) ? map[name] : u
 const pmxSpeech = ['まばたき', 'あ', 'お'];
 const basicPmxMorphs = new Set([...pmxSpeech, ...Object.values(facePresets).flatMap(face => Object.keys(face.pmx ?? {}))]);
 const humanoid = {
-  head: 'head', chest: 'chest', torso: 'spine', rightArm: 'rightUpperArm', leftArm: 'leftUpperArm',
+  head: 'head', chest: 'chest', torso: 'spine', hips: 'hips', rightArm: 'rightUpperArm', leftArm: 'leftUpperArm',
   rightElbow: 'rightLowerArm', leftElbow: 'leftLowerArm', rightWrist: 'rightHand', leftWrist: 'leftHand',
   rightLeg: 'rightUpperLeg', leftLeg: 'leftUpperLeg', rightKnee: 'rightLowerLeg', leftKnee: 'leftLowerLeg',
 };
@@ -161,7 +161,7 @@ export async function loadAvatar(stage, model) {
   resizeStage();
 
   const pmxBones = {
-    head: '頭', chest: '上半身2', torso: '上半身', rightArm: '右腕',
+    head: '頭', chest: '上半身2', torso: '上半身', hips: '下半身', rightArm: '右腕',
     leftArm: '左腕', rightElbow: '右ひじ', rightWrist: '右手首', leftElbow: '左ひじ',
     leftWrist: '左手首', rightLeg: '右足D', leftLeg: '左足D',
     rightKnee: '右ひざD', leftKnee: '左ひざD',
@@ -223,6 +223,7 @@ export async function loadAvatar(stage, model) {
   let motionTransition;
   let lastCustomPose = new Map();
   const vrmRest = new Map(Object.values(rig).filter(Boolean).map(bone => [bone, bone.rotation.clone()]));
+  let pmxHipsAnimated = false;
   const affectedMorphs = new Set();
   const affectedVrm = new Set();
   let procedural = false;
@@ -351,6 +352,14 @@ export async function loadAvatar(stage, model) {
     rotate('leftLeg', -leftStep * 0.24, 0, sway * 0.12);
     rotate('rightKnee', rightStep * 0.44, 0, 0);
     rotate('leftKnee', leftStep * 0.44, 0, 0);
+    if ((dance.offsets?.hips || pmxHipsAnimated) && rig.hips) rig.hips.rotation.copy(vrmRest.get(rig.hips));
+    pmxHipsAnimated = Boolean(pmx && dance.offsets?.hips);
+    if ((pmx || procedural) && dance.offsets) {
+      for (const [joint, [pitch, yaw, roll]] of Object.entries(dance.offsets)) {
+        const rotation = rig[joint]?.rotation;
+        if (rotation) rotation.set(rotation.x + pitch, rotation.y + yaw, rotation.z + roll);
+      }
+    }
     if (motionTransition) {
       const decay = 1 - smooth((now - motionTransition.start) / motionTransition.duration);
       if (decay === 0) motionTransition = undefined;
