@@ -61,9 +61,7 @@ VA 快速使用
 
 以上十款 AI 娘的图片均由 VA 渲染。模型由 ApprenTice 制作，角色设计基于 ZipZipPipe 的《大 AI 与小 AI 们》，展示图沿用 CC BY-NC-SA 4.0。[AI 娘全家桶原帖](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [模型署名及许可](assets/models/ai-girls/LICENSE.md)
 
-DeepSeek 另有彩虹渐变细带泳装版，可以单独下载并手动导入 VA。[泳装版预览与下载](assets/optional-models/deepseek-swimwear/)
-
-DeepSeek 珍珠白蕾丝版配有白色过膝袜和吊袜带，也可单独下载并手动导入。[珍珠白蕾丝版预览与下载](assets/optional-models/deepseek-pearl-lace/)
+[DeepSeek 其他形象](assets/optional-models/README.md)
 
 ## 启动
 
