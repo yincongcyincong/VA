@@ -13,7 +13,7 @@ import { createSessionTitles, sessionPreview } from './session-titles.js';
 import { navigateDeepSeek } from './deepseek-navigation.js';
 import { deepSeekArchives, deepSeekSessionId } from './deepseek-sessions.js';
 import { requestDeepSeekDesktopTurn } from './deepseek-desktop-bridge.mjs';
-import { launchWindowsTerminal, openWindowsDeepSeekDesktop, stopWindowsAgent } from './windows-agent.js';
+import { launchWindowsTerminal, openWindowsCodexDesktop, openWindowsDeepSeekDesktop, stopWindowsAgent } from './windows-agent.js';
 import { deepSeekPresetUnsupported, runWindowsDeepSeek } from './windows-deepseek.js';
 
 const providers = { codex: 'Codex', claude: 'Claude Code', deepseekharness: 'DeepSeek Harness', omp: 'OMP', custom: '自定义 Agent' };
@@ -418,7 +418,7 @@ async function launchTerminal(agent, args, { freshOmp = false } = {}) {
 }
 
 async function openCodexDesktop(id, cwd) {
-  if (windows) return false;
+  if (windows) return openWindowsCodexDesktop(id, cwd);
   const url = new URL(`codex://threads/${id ?? 'new'}`);
   if (cwd) url.searchParams.set('path', cwd);
   const result = await exec('/usr/bin/open', [url.href], { timeout: 10_000 }).catch(() => null);
@@ -545,6 +545,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
       sessionHistory: visible.map(({ titlePreview, ...entry }) => ({ ...entry, title: titles.get(entry.ref) ?? null,
         label: providers[entry.provider], canOpen: nativeResume.has(entry.provider) ||
           (entry.provider === 'omp' && uuidPattern.test(entry.id)) ||
+          (windows && entry.provider === 'deepseekharness' && deepSeekSessionId(entry.id)) ||
           (!windows && entry.provider === 'deepseekharness' && deepSeekSessionId(entry.id)),
         bound: saved.listening.has(entry.ref), active: entry.ref === `${key}:${sessionId}` })),
       history: archivedSession(saved, provider, id) ? [] : history.get(key) ?? [], busy: Boolean(active) };
@@ -779,7 +780,16 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
         const { record, sessions, current } = await recordFor(ref, config);
         if (record.provider === 'deepseekharness' || record.provider === 'omp') {
           if (windows && record.provider === 'deepseekharness') {
-            throw new ControlError('UNSUPPORTED_PLATFORM', 'Windows 请在 DeepSeek Harness 内打开会话，再回到 VA 绑定。');
+            const launch = async signal => {
+              if (archivedSession(sessions, record.provider, record.id)) throw new ControlError('AGENT_SESSION_ARCHIVED', '这条 DeepSeek Harness 会话已归档。');
+              const path = await findSessionFile(record.provider, record.id);
+              if (!path) throw new ControlError('AGENT_SESSION', '找不到这条 DeepSeek Harness 会话。');
+              const agent = await runtime({ ...config, provider: record.provider, cwd: record.cwd }, launchDirectory);
+              await openDeepSeekSession(record.id, () => openDeepSeek(agent.command), signal);
+              if (bind && (!current || sessions.bindings[current.key] !== record.id)) await restoreBinding(ref, signal);
+              return 'deepseek';
+            };
+            return signal ? launch(signal) : exclusive(launch);
           }
           const launch = async signal => {
             if (archivedSession(sessions, record.provider, record.id)) {

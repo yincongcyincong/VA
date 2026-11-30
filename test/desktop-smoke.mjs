@@ -14,6 +14,8 @@ const archive = process.env.VA_TEST_ASAR && resolve(process.env.VA_TEST_ASAR);
 const macVersion = process.platform === 'darwin'
   ? Number(execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8' }).split('.')[0]) : 0;
 
+if (process.platform === 'win32') await import('./windows-desktop-smoke.mjs');
+
 test('the packaged model directory contains only the cover and attribution', { skip: !archive }, () => {
   const models = listPackage(archive).map(path => path.replaceAll(sep, '/'))
     .filter(path => path.startsWith('/assets/models/')).sort();

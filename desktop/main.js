@@ -13,6 +13,7 @@ import { createLogger, errorCode } from '../lib/logger.js';
 import { mergeConfigEntries, parseConfigCommand } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
 import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
+import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
 import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
 import { clampAvatarPosition, defaultScale, isScale, minScale, maxScale, rolePromptLimit,
   parseCharacter, readCharacter, readConfig, readSettings, restoreAvatarPosition, settingsWriter } from './config.js';
@@ -38,6 +39,10 @@ import { createDoubaoCaptions } from './doubao-captions.js';
 import { createWindowsDoubaoCaptions } from './windows-doubao-captions.js';
 import { windowsRecognition, captionRecognition, windowsRecognitionStatus, requireWindowsRecognition } from './windows-recognition.js';
 import { createWindowsCaptionDisplay } from './windows-caption-display.js';
+import { windowsAudioCapabilities, windowsAudioSource } from './windows-audio.js';
+import { launchWindowsMusic, windowsMusicConfig, windowsMusicStatus } from './windows-music.js';
+import { upgradeWindowsRolePrompt } from './windows-role-prompt.js';
+import { showWindowsSettings } from './windows-window.js';
 import { dialoguePages } from './dialogue-text.js';
 import { bindModel, modelFormats, modelMime, modelResource, restoreModelPath } from './model-files.js';
 import { aiGirlName, coverName, createModelLibrary, modelPage, modelSources } from './model-library.js';
@@ -72,7 +77,7 @@ const mime = {
 const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'avatar.js', 'actions.js',
   'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'hand-gestures.js', 'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js',
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
-  'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js']);
+  'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js', ...(windows ? ['windows-settings.js'] : [])]);
 const captureCamera = createCameraCapture(asset);
 
 protocol.registerSchemesAsPrivileged([{
@@ -157,6 +162,8 @@ let senses;
 let screenWatch = false;
 let screenInterval = defaultScreenInterval;
 let musicDance = false;
+let windowsMusicSettings;
+let windowsMusicProblem;
 let queuedSpeech;
 let petting = false;
 let state = { state: 'loading' };
@@ -222,6 +229,10 @@ async function initializeRolePrompt(savedPrompt, agent) {
   const oldAgentPrompt = legacyAgentPrompt(agent);
   const background = typeof character?.prompt === 'string' ? character.prompt.trim() : undefined;
   rolePrompt = savedPrompt ?? createRolePrompt(background, oldAgentPrompt, defaultCharacter.name);
+  if (windows) {
+    const upgraded = upgradeWindowsRolePrompt(rolePrompt);
+    if (upgraded !== rolePrompt) { rolePrompt = upgraded; await persistSettings(); }
+  }
   // Commit the combined prompt before removing fields left by older releases.
   if (!savedPrompt) {
     if (!character || !agent) return;
@@ -307,12 +318,33 @@ async function getVoiceConfig() {
     zipvoice: Object.fromEntries([...Object.keys(zipVoiceDefaults), 'referenceText']
       .map(key => [key, typeof zipvoice?.[key] === 'string' ? zipvoice[key].trim() : ''])),
     ...(windows ? { recognition: windowsRecognition(stored?.recognition ?? null, (await getAgentConfig()).doubaoClient) } : {}),
+    ...(windows ? { musicDetection: windowsMusicConfig(stored?.musicDetection, {
+      python: stored?.recognition?.python || stored?.zipvoice?.python || zipVoiceDefaults.python, directory: launchDirectory,
+    }) } : {}),
   };
 }
 
 function windowsRecognitionResources() {
   return { script: app.isPackaged ? join(process.resourcesPath, 'windows-sensevoice.py') : join(root, 'native/windows-sensevoice.py'),
     binary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions.exe') };
+}
+
+function windowsMusicResources() {
+  return { ...windowsRecognitionResources(),
+    script: app.isPackaged ? join(process.resourcesPath, 'windows-music.py') : join(root, 'native/windows-music.py') };
+}
+
+async function musicDetectionStatus() {
+  if (!windows) throw new ControlError('UNSUPPORTED_PLATFORM', '此模型检查仅用于 Windows。');
+  return windowsMusicStatus((await getVoiceConfig()).musicDetection, windowsMusicResources());
+}
+
+async function prepareWindowsMusic() {
+  const config = (await getVoiceConfig()).musicDetection;
+  const result = await windowsMusicStatus(config, windowsMusicResources());
+  if (!result.ready) throw new ControlError('MUSIC_SETUP', result.message + ' 安装命令：' + result.setup.command);
+  windowsMusicSettings = config;
+  windowsMusicProblem = undefined;
 }
 
 async function recognitionStatus() {
@@ -360,6 +392,7 @@ function voiceSnapshot(config) {
     zipvoicePreparation: provider === 'zipvoice' ? zipVoicePreparation : undefined,
     ...(windows ? { playbackWarning: windowsVoiceWarning } : {}),
     ...(windows ? { recognition: config.recognition } : {}),
+    ...(windows ? { musicDetection: config.musicDetection } : {}),
     volc: { speaker: volc.speaker, resourceId: volc.resourceId, apiKeyEnv: volc.apiKeyEnv, hasKey: Boolean(volcKey(volc)) },
   };
 }
@@ -763,6 +796,10 @@ ipcMain.handle('va:recognition-status', event => {
   if (!settingsAuthorized(event)) throw new Error('无效的声音设置请求。');
   return recognitionStatus();
 });
+if (windows) ipcMain.handle('va:music-detection-status', event => {
+  if (!settingsAuthorized(event)) throw new Error('无效的音乐检测请求。');
+  return musicDetectionStatus();
+});
 ipcMain.handle('va:system-voices', (event, cached) => {
   if (!settingsAuthorized(event)) throw new Error('无效的音色请求。');
   return cached === true ? systemVoiceCatalog.cached() : systemVoiceCatalog.refresh();
@@ -778,6 +815,11 @@ ipcMain.handle('va:choose-voice-reference', async event => {
 });
 
 async function configureVoice(change) {
+  if (windows && change.musicDetection) {
+    musicDance = false;
+    syncSenses();
+    await persistSettings();
+  }
   if (windows && change.recognition) {
     stopAgentVoice();
     stopDoubaoCaptions();
@@ -790,6 +832,7 @@ async function configureVoice(change) {
     }
   }
   return editVoice(async config => {
+    if (windows && change.musicDetection) config.musicDetection = windowsMusicConfig({ ...config.musicDetection, ...change.musicDetection });
     if (windows && change.recognition) config.recognition = windowsRecognition({ ...config.recognition, ...change.recognition });
     if (Object.hasOwn(change, 'systemVoice')) config.systemVoice = change.systemVoice;
     if (change.volc) {
@@ -930,7 +973,7 @@ function menu() {
     { label: `看屏幕 · ${screenIntervalLabel(screenInterval)}`, type: 'checkbox', checked: screenWatch,
       enabled: Boolean(screenMode(currentMode)) || screenWatch,
       click: item => run({ type: 'sense', channel: 'screen', enabled: item.checked }) },
-    { label: '检测音乐并自动跳舞', type: 'checkbox', checked: musicDance, enabled: !windows && currentMode !== 'off',
+    { label: '检测音乐并自动跳舞', type: 'checkbox', checked: musicDance, enabled: windows ? currentMode !== 'off' : !windows && currentMode !== 'off',
       click: item => run({ type: 'sense', channel: 'music', enabled: item.checked }) },
     { label: view === 'full' ? '半身视角' : '全身视角',
       click: () => run({ type: 'view', mode: view === 'full' ? 'portrait' : 'full' }) },
@@ -1275,6 +1318,7 @@ async function chatStatus() {
   if (integration.mode === 'local') return { integration, prompt, platform: process.platform, ...await localAgent.status(), voiceInput: agentVoice?.state() };
   if (integration.mode === 'doubao-client') return { integration, prompt, ...(windows ? { platform: process.platform } : {}), ...doubaoClient.state(),
     ...(windows ? { recognitionEngine: (await getVoiceConfig()).recognition.engine } : {}),
+    ...(windows ? { audioCapabilities: windowsAudioCapabilities(), audioSource: config.doubaoClient?.audioSource ?? windowsAudioCapabilities().defaultSource } : {}),
     captionPromptStatus, captions: doubaoCaptions.state(), autoActions: (config.doubaoClient?.autoActions ?? config.doubaoClient?.autoDance) !== false,
     listenForActions: (config.doubaoClient?.listenForActions ?? config.doubaoClient?.listenForDance) === true };
   return { integration, prompt, platform: process.platform, history: externalHistory, busy: false };
@@ -1398,7 +1442,14 @@ async function readDoubaoClient() {
 }
 
 async function installBoundDeepSeekRole() {
-  if (windows) throw new ControlError('UNSUPPORTED_PLATFORM', 'DeepSeek Harness 桌面角色插件暂不支持 Windows。');
+  if (windows) {
+    requireMode('local');
+    const status = await localAgent.status();
+    if (status.provider !== 'deepseekharness' || !await localAgent.matchesDeepSeekSession(status.sessionId)) {
+      throw new ControlError('AGENT_SESSION', '请先绑定一个 DeepSeek Harness 会话。');
+    }
+    return installWindowsDeepSeekBridge();
+  }
   requireMode('local');
   const status = await localAgent.status();
   if (status.provider !== 'deepseekharness' || !await localAgent.matchesDeepSeekSession(status.sessionId)) {
@@ -1484,11 +1535,12 @@ function createAgentSession(message) {
 }
 
 async function startDoubaoCaptions(value) {
-  if (windows && value?.systemOutput !== true) throw new ControlError('AUDIO_CAPTURE_CONSENT', '请先勾选允许采集默认扬声器的所有播放声音。');
+  if (windows && value?.systemOutput !== true) throw new ControlError('AUDIO_CAPTURE_CONSENT', '请先勾选允许采集所选来源的声音。');
   requireMode('doubao-client');
   if (doubaoCaptions.running()) return doubaoCaptions.state();
   const revision = ++captionStartRevision;
   const stored = (await getAgentConfig()).doubaoClient;
+  const audioSource = windows ? windowsAudioSource(value?.audioSource ?? stored?.audioSource) : undefined;
   const recognition = windows ? captionRecognition((await getVoiceConfig()).recognition) : {};
   const { autoActions = (stored?.autoActions ?? stored?.autoDance) !== false,
     listen = (stored?.listenForActions ?? stored?.listenForDance) === true } = value ?? {};
@@ -1496,7 +1548,6 @@ async function startDoubaoCaptions(value) {
     throw new ControlError('INVALID_REQUEST', '请选择通话字幕选项。');
   }
   if (windows && recognition.recognitionEngine === 'sensevoice') {
-    if (listen) throw new ControlError('ASR_SETUP', 'SenseVoice 暂不支持麦克风动作监听，请取消该选项。');
     await requireWindowsRecognition((await getVoiceConfig()).recognition, windowsRecognitionResources());
   }
   if (revision !== captionStartRevision) throw new ControlError('CANCELED', '已取消启动字幕。');
@@ -1506,12 +1557,13 @@ async function startDoubaoCaptions(value) {
   requireMode('doubao-client');
   await editAgentConfig(config => ({ ...config, doubaoClient: {
     ...config.doubaoClient, autoActions, listenForActions: listen && microphoneAllowed,
+    ...(windows ? { audioSource } : {}),
   } }));
   if (revision !== captionStartRevision) throw new ControlError('CANCELED', '已取消启动字幕。');
   requireMode('doubao-client');
   captionAutoActions = autoActions;
   const started = doubaoCaptions.start({ autoActions, listen: listen && microphoneAllowed,
-    ...(windows ? { systemOutput: true, ...recognition } : {}),
+    ...(windows ? { systemOutput: true, audioSource, ...recognition } : {}),
     micStatus: microphoneAllowed ? '' : (mac ? '请在 macOS 系统设置允许 VA 使用麦克风。'
       : '请在 Windows 隐私设置中允许桌面应用使用麦克风。') });
   if (doubaoCaptions.running()) void syncCaptionVoicePrompt(revision);
@@ -1658,6 +1710,12 @@ function canAnimateFromCaption() {
 function animateFromCaption(text, source = 'caption') {
   if (!canAnimateFromCaption()) return true;
   const catalog = performanceSnapshot();
+  if (windows) {
+    const { action, expression } = doubaoReplyPerformance(text, characterName, catalog);
+    if (!action && !expression) return false;
+    queueVoicePerformance({ action, expression }, source);
+    return true;
+  }
   const { action, expression } = mac ? doubaoReplyPerformance(text, characterName, catalog) : replyPerformance(text, catalog);
   if (!action && !expression) return false;
   queueVoicePerformance({ action, expression }, source);
@@ -1746,6 +1804,7 @@ async function handleConfiguration(command) {
     case 'voice-preview': return previewVoice();
     case 'system-voices': return { voices: await systemVoiceCatalog.refresh() };
     case 'voice-recognition-status': return recognitionStatus();
+    case 'music-detection-status': return musicDetectionStatus();
     case 'actions-reload':
       await reloadPerformance();
       settingsWindow?.webContents.send('va:settings-changed', settingsSnapshot());
@@ -2046,13 +2105,14 @@ function settingsSnapshot() {
   return { theme, speakingStyle, scale, view, model: modelSnapshot(), characterName, rolePrompt, clickThrough, minScale, maxScale,
     screenWatch, screenInterval, screenTarget: screenMode(currentMode), integrationMode: currentMode, windowPosition,
     nativeSenses: !windows, platform: process.platform, musicDance, senses: senses?.status(),
+    ...(windows ? { musicDetection: true, musicDetectionProblem: windowsMusicProblem } : {}),
     performance: performanceSnapshot() };
 }
 
 async function applySettings(change) {
   if (!change) return settingsSnapshot();
   if (windows && change.musicDance === true) {
-    throw new ControlError('UNSUPPORTED_PLATFORM', 'Windows 暂不支持系统音乐识别。仍可手动播放舞步。');
+    await prepareWindowsMusic();
   }
   if (change.screenWatch === true) {
     const revision = screenRevision;
@@ -2124,6 +2184,11 @@ function localWindow(web) {
 function openSettings(section = 'avatar') {
   settingsSection = section;
   if (settingsWindow) {
+    if (windows) {
+      showWindowsSettings(settingsWindow);
+      settingsWindow.webContents.send('va:settings-section', section);
+      return settingsLoad;
+    }
     if (settingsWindow.isMinimized()) settingsWindow.restore();
     settingsWindow.show();
     settingsWindow.webContents.send('va:settings-section', section);
@@ -2140,6 +2205,7 @@ function openSettings(section = 'avatar') {
     acceptFirstMouse: true,
     webPreferences: { preload: join(root, 'desktop/preload.cjs'), sandbox: true, contextIsolation: true },
   });
+  if (windows) settingsWindow.setMenu(null);
   localWindow(settingsWindow.webContents);
   settingsWindow.on('closed', () => {
     settingsWindow = undefined;
@@ -2147,7 +2213,10 @@ function openSettings(section = 'avatar') {
     dropGalleryPreview();
   });
   settingsWindow.webContents.on('render-process-gone', dropGalleryPreview);
-  settingsWindow.once('ready-to-show', () => settingsWindow.show());
+  settingsWindow.once('ready-to-show', () => {
+    if (windows) return showWindowsSettings(settingsWindow);
+    settingsWindow.show();
+  });
   settingsLoad = settingsWindow.loadURL(settingsURL);
   settingsLoad.catch(console.error);
   return settingsLoad;
@@ -2519,7 +2588,7 @@ if (!app.requestSingleInstanceLock()) {
       onReply: reply => {
         if (windows) {
           if (doubaoCaptions.running()) {
-            if (Date.now() - lastCaptionAt > 5000) animateFromCaption(reply);
+            if (Date.now() - lastCaptionAt > 5000) animateFromCaption(reply, 'client-reply');
           } else showReply(reply, 'doubao-client', true);
           return;
         }
@@ -2612,8 +2681,12 @@ if (!app.requestSingleInstanceLock()) {
     await initializeRolePrompt(savedSettings.rolePrompt, storedAgent).catch(error => console.error(error.message));
     await getCharacter().catch(error => console.error(error.message));
     if (windows && musicDance) {
-      musicDance = false;
-      await persistSettings();
+      try { await prepareWindowsMusic(); }
+      catch (error) {
+        musicDance = false; windowsMusicProblem = error.message;
+        logger.write('warn', 'music.setup_failed', { code: errorCode(error) });
+        await persistSettings();
+      }
     }
     if (currentMode === 'off' && (screenWatch || musicDance)) {
       screenWatch = musicDance = false;
@@ -2653,6 +2726,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     const sensorStates = new Map();
     senses = createSenses({
+      ...(windows ? { launchAudio: () => launchWindowsMusic(windowsMusicSettings, windowsMusicResources()) } : {}),
       audioHelper: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-audio-monitor'),
       getCharacter: async () => {
         const character = await getCharacter();

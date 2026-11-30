@@ -19,9 +19,10 @@ export function buildWindowsDoubaoCaptions(output) {
   if (process.platform !== 'win32') throw new Error('请在 Windows 上构建通话字幕助手。');
   const framework = join(process.env.SystemRoot || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319');
   const source = fileURLToPath(new URL('../native/WindowsDoubaoCaptions.cs', import.meta.url));
+  const processAudio = fileURLToPath(new URL('../native/WindowsProcessAudio.cs', import.meta.url));
   mkdirSync(dirname(output), { recursive: true });
   execFileSync(join(framework, 'csc.exe'), ['/nologo', '/target:exe', '/platform:x64', '/optimize+', '/codepage:65001',
-    `/out:${output}`, '/reference:System.Web.Extensions.dll', `/reference:${join(framework, 'WPF', 'System.Speech.dll')}`, source],
+    `/out:${output}`, '/reference:System.Web.Extensions.dll', `/reference:${join(framework, 'WPF', 'System.Speech.dll')}`, source, processAudio],
   { stdio: 'inherit', windowsHide: true });
   return output;
 }

@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('va', {
   openCapturePrivacy: () => ipcRenderer.invoke('va:open-capture-privacy'),
   voiceConfig: change => ipcRenderer.invoke('va:voice-config', change),
   recognitionStatus: () => ipcRenderer.invoke('va:recognition-status'),
+  ...(process.platform === 'win32' ? { musicDetectionStatus: () => ipcRenderer.invoke('va:music-detection-status') } : {}),
   chooseVoiceReference: () => ipcRenderer.invoke('va:choose-voice-reference'),
   cachedSystemVoices: () => ipcRenderer.invoke('va:system-voices', true),
   systemVoices: () => ipcRenderer.invoke('va:system-voices'),

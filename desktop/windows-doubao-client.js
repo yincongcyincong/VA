@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ControlError } from '../lib/control.js';
 
-const chatURL = /^chrome:\/\/doubao-chat\/chat\/(\d+)\/?$/u;
+const chatURL = /^chrome:\/\/doubao-chat\/chat(?:\/(\d+))?\/?$/u;
 const readLabels = new Set(['朗读', '停止朗读', '暂停朗读']);
 const fail = (code, message) => new ControlError(code, message);
 
@@ -31,7 +31,7 @@ export function parseWindowsDoubaoSnapshot(snapshot) {
     if (nodes.some(node => node.kind === 'Button' && node.name === '登录')) {
       throw fail('CLIENT_LOGIN', '请先在豆包客户端完成登录，并打开一条已有聊天后绑定 VA。');
     }
-    throw fail('CLIENT_ROUTE', '请先在豆包左侧打开一条已有聊天，等页面加载后再绑定。');
+    throw fail('CLIENT_ROUTE', '请打开豆包的文字对话，等输入框加载后再绑定。');
   }
   const byId = new Map(nodes.map(node => [node.id, node]));
   const children = new Map();
@@ -91,9 +91,12 @@ export function parseWindowsDoubaoSnapshot(snapshot) {
     return buttons.length >= 2 && buttons.length <= 3 && buttons.every(part => !part.name) &&
       parts.some(part => part.kind === 'Text') && textIn(node);
   });
+  const provisional = !conversation[1];
+  if (provisional && !composer) throw fail('CLIENT_INPUT', '豆包新对话的输入框还未就绪，请等输入框显示后再试。');
   return {
     route: snapshot.route,
-    title: nodes.find(node => node.kind === 'Hyperlink' && node.value?.replace(/\/$/u, '') === snapshot.url.replace(/\/$/u, ''))?.name ||
+    provisional,
+    title: provisional ? '豆包 · 新对话' : nodes.find(node => node.kind === 'Hyperlink' && node.value?.replace(/\/$/u, '') === snapshot.url.replace(/\/$/u, ''))?.name ||
       (snapshot.title && snapshot.title !== '豆包' ? snapshot.title : `豆包 · ${conversation[1]}`),
     reply: reply.slice(0, 2000), replyCount: readers.length,
     ...(userGroup ? { userTurn: { text: textIn(userGroup).slice(0, 2200), id: userGroup.automationId || userGroup.key } } : {}),
@@ -104,9 +107,22 @@ export function parseWindowsDoubaoSnapshot(snapshot) {
 export function createWindowsDoubaoRequest(binary, { request = command => callWindowsDoubaoHelper(binary, command) } = {}) {
   return async command => {
     if (!['inspect', 'read', 'send'].includes(command?.op)) throw fail('CLIENT_INPUT', '无效的 Windows 豆包操作。');
-    const snapshot = await request({ op: 'snapshot', ...(command.route && { route: command.route }) });
+    const firstMessage = command.op === 'inspect' && typeof command.text === 'string' && command.text.trim() &&
+      command.route?.endsWith(':chrome://doubao-chat/chat');
+    const snapshot = await request({ op: 'snapshot', ...(command.route && { route: command.route }),
+      ...(firstMessage && { text: command.text }) });
     const current = parseWindowsDoubaoSnapshot(snapshot);
-    if (command.route && command.route !== current.route) throw fail('CLIENT_ROUTE', '请切回绑定的豆包对话。');
+    if (command.route && command.route !== current.route) {
+      // Adopt a newly assigned URL only in the same window with the exact
+      // first message visible. A different chat must never inherit a binding.
+      const normalize = text => text.replace(/\s+/gu, ' ').trim();
+      const sameWindow = current.route === command.route + '/' + chatURL.exec(snapshot.url)?.[1];
+      const matches = snapshot.nodes.some(node => node.kind === 'Text' &&
+        normalize(node.name || node.value || '') === normalize(command.text ?? ''));
+      if (!firstMessage || !sameWindow || current.provisional || current.replyCount > 1 || !matches) {
+        throw fail('CLIENT_ROUTE', '请切回刚发送第一条消息的豆包对话。');
+      }
+    }
     if (command.op === 'inspect') {
       const { composer, reader, ...view } = current;
       return view;

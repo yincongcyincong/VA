@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
 import { ControlError } from '../lib/control.js';
 import { createDoubaoCaptions } from './doubao-captions.js';
+import { windowsAudioSource } from './windows-audio.js';
+import { createWindowsAgentVoice } from './windows-agent-voice.js';
 
 export function windowsCaptionRecognition(config = {}) {
   const recognitionEngine = config.recognitionEngine ?? 'system';
@@ -39,19 +41,32 @@ export function createWindowsDoubaoCaptions(options) {
   const history = [];
   let partial = '';
   let recognition = windowsCaptionRecognition();
-  const present = state => ({ ...state, text: [...history, partial].filter(Boolean).join('\n'), captureScope: 'default-output-mix',
-    message: state.message === '正在显示豆包的语音字幕。' ? '正在显示默认扬声器的语音字幕（包含其他应用声音）。'
-      : state.message === '已收到豆包音频，正在识别…' ? '已收到扬声器音频，正在本机识别…' : state.message });
+  let audioSource = 'system';
+  let microphone;
+  let lastOutputAt = -Infinity;
+  const present = state => ({ ...state, text: [...history, partial].filter(Boolean).join('\n'), captureScope: audioSource === 'doubao' ? 'doubao-process-tree' : 'default-output-mix',
+    ...(microphone && { micStatus: microphone.state().problem || (microphone.state().enabled
+      ? '正在本机识别麦克风动作请求；播放声音时忽略回声，建议使用耳机。' : '麦克风动作监听已停止。') }),
+    message: state.message === '正在显示豆包的语音字幕。' ? audioSource === 'doubao' ? state.message : '正在显示默认扬声器的语音字幕（包含其他应用声音）。'
+      : state.message === '已收到豆包音频，正在识别…' && audioSource === 'system' ? '已收到扬声器音频，正在本机识别…' : state.message });
   const controller = createDoubaoCaptions({
     ...options,
     launch: (binary, flags) => {
       const senseVoice = recognition.recognitionEngine === 'sensevoice';
+      const sourceFlag = audioSource === 'doubao' ? '--doubao' : '--system-output';
       return (options.launch ?? spawn)(senseVoice ? recognition.recognitionPython : binary,
         senseVoice ? ['-I', '-u', '-X', 'utf8', options.senseVoiceScript, recognition.recognitionModelDirectory,
-          '--capture', binary, '--system-output'] : ['--system-output', ...flags],
+          '--capture', binary, sourceFlag] : [sourceFlag, ...flags],
         { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     },
-    onState: state => options.onState(present(state)),
+    onState: state => {
+      if (state.phase === 'idle') { microphone?.stop(); microphone = undefined; }
+      options.onState(present(state));
+    },
+    onLevel: level => {
+      if (level > 0.02) lastOutputAt = Date.now();
+      options.onLevel(level);
+    },
     onCaption: (text, final) => {
       if (!text) { history.length = 0; partial = ''; }
       else if (final) {
@@ -67,16 +82,27 @@ export function createWindowsDoubaoCaptions(options) {
     },
   });
   return { ...controller, state: () => present(controller.state()), start(value = {}) {
-    if (value.systemOutput !== true) throw new ControlError('AUDIO_CAPTURE_CONSENT', '请先勾选允许采集默认扬声器的所有播放声音。');
+    if (value.systemOutput !== true) throw new ControlError('AUDIO_CAPTURE_CONSENT', '请先勾选允许采集所选来源的声音。');
     if (!controller.running()) {
+      audioSource = windowsAudioSource(value.audioSource ?? 'system', options.audioCapabilities);
       recognition = windowsCaptionRecognition(value);
       if (recognition.recognitionEngine === 'sensevoice') {
         if (!recognition.recognitionPython || !recognition.recognitionModelDirectory || !options.senseVoiceScript)
           throw new ControlError('ASR_SETUP', '请先安装 SenseVoice，并填写 Python 路径和模型目录。');
-        if (value.listen) throw new ControlError('ASR_SETUP', 'SenseVoice 暂不支持麦克风动作监听，请取消该选项。');
       }
       autoActions = value.autoActions === true;
     }
-    return present(controller.start(value));
+    const started = controller.start({ ...value, ...(recognition.recognitionEngine === 'sensevoice' ? { listen: false } : {}) });
+    if (value.listen && recognition.recognitionEngine === 'sensevoice' && !microphone) {
+      microphone = createWindowsAgentVoice({ launch: options.launch, captureBinary: options.binary,
+        senseVoiceScript: options.senseVoiceScript,
+        send: async text => {
+          if (controller.running() && Date.now() - lastOutputAt > 1200) options.onInput(text);
+        },
+        onState: () => options.onState(present(controller.state())),
+      });
+      microphone.start({}, { engine: 'sensevoice', python: recognition.recognitionPython, modelDirectory: recognition.recognitionModelDirectory });
+    }
+    return present(started);
   } };
 }

@@ -14,7 +14,8 @@ using System.Windows.Forms;
 // reads Doubao's profile, cookies, database or authentication information.
 public static class WindowsDoubaoClient {
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 4000000 };
-    static readonly Regex ChatUrl = new Regex(@"^chrome://doubao-chat/chat/[0-9]+/?$", RegexOptions.IgnoreCase);
+    const string NewChatUrl = "chrome://doubao-chat/chat";
+    static readonly Regex ChatUrl = new Regex(@"^chrome://doubao-chat/chat(?:/[0-9]+)?/?$", RegexOptions.IgnoreCase);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
@@ -71,7 +72,7 @@ public static class WindowsDoubaoClient {
         if (node.kind == "Document" && ChatUrl.IsMatch(node.value)) snapshot.url = node.value.TrimEnd('/');
         try { foreach (AutomationElement child in element.CachedChildren) Visit(child, node.id, snapshot); } catch (InvalidOperationException) { }
     }
-    static Snapshot Inspect(string expected) {
+    static Snapshot Inspect(string expected, string firstMessage = null) {
         var candidates = Process.GetProcessesByName("Doubao");
         if (candidates.Length == 0) throw new ClientError("CLIENT_CLOSED", "请先打开本机豆包客户端，并打开一条聊天。");
         var conditions = candidates.Select(p => (Condition)new PropertyCondition(AutomationElement.ProcessIdProperty, p.Id)).ToArray();
@@ -93,14 +94,17 @@ public static class WindowsDoubaoClient {
             }
             snapshot.route = snapshot.pid + ":" + snapshot.windowId + ":" + snapshot.url;
             if (expected != null && snapshot.route == expected) return snapshot;
+            if (!String.IsNullOrWhiteSpace(firstMessage) && expected == snapshot.pid + ":" + snapshot.windowId + ":" + NewChatUrl &&
+                snapshot.url != NewChatUrl && ChatUrl.IsMatch(snapshot.url) &&
+                snapshot.nodes.Any(n => n.kind == "Text" && Normalize(n.name.Length > 0 ? n.name : n.value) == Normalize(firstMessage)) &&
+                snapshot.nodes.Count(n => n.kind == "Button" && (n.name == "朗读" || n.name == "停止朗读" || n.name == "暂停朗读")) <= 1) return snapshot;
             snapshots.Add(snapshot);
         }
         if (expected != null) throw new ClientError("CLIENT_ROUTE", "当前豆包会话已改变，请切回绑定的对话，或重新绑定。");
         var chats = snapshots.Where(s => s.url.Length > 0).ToArray();
         if (chats.Length == 1) return chats[0];
         if (chats.Length > 1) throw new ClientError("CLIENT_ROUTE", "检测到多个豆包聊天窗口，请只保留一个需要绑定的窗口。");
-        // Return the readable snapshot for diagnostics. The JS adapter refuses
-        // to bind until a stable conversation URL is available.
+        // Return a readable snapshot for login/page diagnostics.
         return snapshots.OrderByDescending(s => s.nodes.Count).First();
     }
     static string Normalize(string text) { return Regex.Replace(text ?? "", @"\s+", " ").Trim(); }
@@ -216,7 +220,8 @@ public static class WindowsDoubaoClient {
             var command = Json.Deserialize<Dictionary<string, object>>(Console.In.ReadToEnd());
             var op = command.ContainsKey("op") ? StringValue(command["op"]) : "";
             var expected = command.ContainsKey("route") ? StringValue(command["route"]) : null;
-            var snapshot = Inspect(expected);
+            var firstMessage = op == "snapshot" && command.ContainsKey("text") ? StringValue(command["text"]) : null;
+            var snapshot = Inspect(expected, firstMessage);
             if (op == "snapshot") { Console.Write(Json.Serialize(new { ok = true, data = snapshot })); return 0; }
             if (String.IsNullOrEmpty(snapshot.url) || String.IsNullOrEmpty(expected))
                 throw new ClientError("CLIENT_ROUTE", "请先在豆包打开并绑定一条已有对话。");
