@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Group, Quaternion, Vector3 } from 'three';
 import { armBindDrop, createHandGestures } from '../desktop/hand-gestures.js';
 
-function armsFixture() {
+function armsFixture(withTwist = false) {
   const root = new Group();
   const rig = {};
   const fingers = {};
@@ -16,7 +16,9 @@ function armsFixture() {
   for (const [side, sign] of [['right', -1], ['left', 1]]) {
     const upper = joint(root, sign * .2, 1.25);
     const elbow = joint(upper, sign * .25, 0);
-    const wrist = joint(elbow, sign * .22, 0);
+    const wristParent = withTwist ? joint(elbow, sign * .11, 0) : elbow;
+    if (withTwist) wristParent.rotation.x = .46 * sign;
+    const wrist = joint(wristParent, sign * (withTwist ? .11 : .22), 0);
     rig[side + 'Arm'] = upper;
     rig[side + 'Elbow'] = elbow;
     rig[side + 'Wrist'] = wrist;
@@ -59,4 +61,21 @@ test('heart brings both wrists in front of and near the center of the chest', ()
   assert.ok(fingers.right.indexTip.quaternion.angleTo(neutral) > .6);
   reset();
   assert.ok(fingers.right.indexTip.quaternion.angleTo(neutral) < .001);
+});
+
+test('dance hands follow the forearm through sweeping poses on both sides', () => {
+  const { rig, fingers, apply } = armsFixture(true);
+  for (const [side, sign] of [['right', -1], ['left', 1]]) {
+    rig[side + 'Arm'].rotation.set(.4, sign * .25, -.6 * sign);
+    rig[side + 'Elbow'].rotation.set(0, sign * .3, .7 * sign);
+    rig[side + 'Wrist'].rotation.set(1, -.85, .8 * sign);
+  }
+  apply('dance-step-touch', 1.1, 1);
+  for (const side of ['right', 'left']) {
+    const wrist = rig[side + 'Wrist'].getWorldPosition(new Vector3());
+    const forearm = wrist.clone().sub(rig[side + 'Elbow'].getWorldPosition(new Vector3())).normalize();
+    const hand = fingers[side].middle.getWorldPosition(new Vector3()).sub(wrist).normalize();
+    assert.ok(hand.angleTo(forearm) < .20, side);
+    assert.ok(rig[side + 'Wrist'].quaternion.angleTo(new Quaternion()) < .22, side);
+  }
 });

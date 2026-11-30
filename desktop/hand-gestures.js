@@ -38,9 +38,12 @@ export function createHandGestures(rig, model, findFinger) {
     const thumbward = index && little ? worldDirection(little, index) : forward.clone().multiplyScalar(-1);
     const palm = new Vector3().crossVectors(fingers, thumbward).multiplyScalar(sign);
     if (palm.lengthSq() < 1e-8) palm.set(0, -1, 0);
-    const palmBasis = basis(fingers.clone().applyQuaternion(inverse), palm.applyQuaternion(inverse)).invert();
+    const fingerAxis = fingers.clone().applyQuaternion(inverse).normalize();
+    const palmAxis = palm.applyQuaternion(inverse).normalize();
+    const palmBasis = basis(fingerAxis, palmAxis).invert();
     const knuckles = ['index', 'middle', 'ring', 'little'].map(digit => findFinger(side, digit, 'Intermediate'));
-    arms[side] = { upper, lower, hand, palmBasis, sign, knuckles, palmLength: middle ? fingers.length() : forearm.length() * .38 };
+    arms[side] = { upper, lower, hand, palmBasis, fingerAxis, palmAxis, restWrist: hand.quaternion.clone(), sign, knuckles,
+      palmLength: middle ? fingers.length() : forearm.length() * .38 };
   }
 
   function reset() {
@@ -57,8 +60,33 @@ export function createHandGestures(rig, model, findFinger) {
     }
   }
 
+  function danceHands(action, elapsed, strength) {
+    for (const { lower, hand, fingerAxis, palmAxis, restWrist, sign } of Object.values(arms)) {
+      const direction = worldDirection(lower, hand).normalize();
+      if (direction.lengthSq() < 1e-8 || fingerAxis.lengthSq() < 1e-8) continue;
+      const swing = Math.sin(elapsed * 4 + sign * .9);
+      // Roll the forearm with the palm so wide rotations do not collect at the cuff.
+      const parent = lower.parent.getWorldQuaternion(new Quaternion());
+      const axis = direction.clone().applyQuaternion(parent.invert());
+      lower.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, sign * .13 * swing * strength));
+      const wristParent = hand.parent.getWorldQuaternion(new Quaternion());
+      const neutral = wristParent.clone().multiply(restWrist);
+      const fingers = fingerAxis.clone().applyQuaternion(neutral);
+      const alignment = new Quaternion().setFromUnitVectors(fingers, direction);
+      const palm = palmAxis.clone().applyQuaternion(alignment.clone().multiply(neutral));
+      const hinge = new Vector3().crossVectors(direction, palm).normalize();
+      const flex = (action === 'dance-arm-wave' ? .22 : .12) * swing - .065;
+      const goal = new Quaternion().setFromAxisAngle(hinge, flex).multiply(alignment).multiply(neutral);
+      hand.quaternion.slerp(wristParent.invert().multiply(goal), strength);
+    }
+  }
+
   function apply(action, elapsed, strength) {
     reset();
+    if (strength && action.startsWith('dance')) {
+      danceHands(action, elapsed, strength);
+      return;
+    }
     if (!strength || (action !== 'wave' && action !== 'pose-heart') || !arms.right) return;
     const rotation = model.getWorldQuaternion(new Quaternion());
     const vector = (x, y, z) => new Vector3(x, y, z).applyQuaternion(rotation);
