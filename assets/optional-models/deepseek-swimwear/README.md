@@ -1,8 +1,8 @@
 # DeepSeek 泳装版
 
-<img src="preview.png" width="360" alt="VA 中挥手的 DeepSeek 蓝白比基尼泳装角色">
+<img src="preview.png" width="360" alt="VA 中挥手的海军蓝细吊带比基尼版 DeepSeek">
 
-这是 DeepSeek 鲸鱼娘的蓝白比基尼泳装版。沿用了原角色的脸、发型、鲸尾、人形骨骼和表情，重新制作了身体、两件式泳装和凉鞋。
+这是 DeepSeek 鲸鱼娘的海军蓝细吊带比基尼版。泳装沿用原服装的深蓝配色，胸前有白色蝴蝶结和金色扣饰。身体、泳装和凉鞋重新制作，保留原角色的脸、发型、鲸尾、人形骨骼和表情。
 
 下载 VRM 后，在「设置 → 模型库」点击「预览本机文件…」，选择 `DeepSeek-Swimwear.vrm`，然后点击「设为桌面角色」。此模型作为独立文件提供，手动选择后加载。[下载 VRM](DeepSeek-Swimwear.vrm?raw=true)
 
