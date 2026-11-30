@@ -5,6 +5,42 @@ const still = {
   x: 0, y: 0, yaw: 0,
 };
 
+const home = [0, 0, 0];
+const sideOut = sign => [sign * .19, 0, .018];
+const sideFollow = sign => [sign * .14, 0, -.012];
+const sideSteps = {
+  right: [home, sideOut(-1), sideOut(-1), sideOut(-1), home, home, sideFollow(1), home, home],
+  left: [home, home, sideFollow(-1), home, home, sideOut(1), sideOut(1), sideOut(1), home],
+};
+const kneeSteps = {
+  right: [home, [-.030, .23, .27], home, home, home],
+  left: [home, home, home, [.030, .23, .27], home],
+};
+const forwardTap = [0, 0, .22];
+const backTap = [0, 0, -.17];
+const tapSteps = {
+  right: [home, forwardTap, home, backTap, home, home, home, home, home],
+  left: [home, home, home, home, home, forwardTap, home, backTap, home],
+};
+
+function danceFeet(steps, beat, lift, strength) {
+  function sample(track) {
+    const phase = beat % (track.length - 1);
+    const index = Math.floor(phase);
+    const start = track[index];
+    const end = track[index + 1];
+    const t = phase - index;
+    const ease = t * t * (3 - 2 * t);
+    const arc = start === end ? 0 : Math.sin(t * Math.PI) ** 2;
+    const [x, y, z] = start.map((value, axis) => (value + (end[axis] - value) * ease) * strength);
+    return [x, y + arc * lift * strength, z, y * .85 + arc * .17 * strength];
+  }
+  const right = sample(steps.right);
+  const left = sample(steps.left);
+  return { right, left, shift: (right[0] + left[0]) * .5 + (right[1] - left[1]) * .42,
+    sink: (.027 + Math.max(right[1], left[1]) * .065) * strength };
+}
+
 function dancePose(sway, step, strength, travel, yaw, offsets) {
   return {
     ...still,
@@ -121,6 +157,55 @@ export function danceMotion(action, elapsed, strength) {
         rightWrist: [0, .20, .20 * step],
         leftWrist: [0, -.20, -.20 * step],
       });
+    }
+    case 'dance-step-touch': {
+      const beat = elapsed / .45;
+      const sweep = -Math.sin(beat * Math.PI / 4);
+      const accent = Math.sin(beat * Math.PI);
+      const pose = dancePose(sweep, 0, strength, 0, sweep * .13, {
+        hips: [0, -.08 * sweep, -.11 * sweep],
+        chest: [.045 * accent, .16 * sweep, .08 * sweep],
+        head: [0, -.12 * sweep, -.10 * sweep],
+        rightArm: [-.17 + .24 * sweep, -.31, -.35 - .24 * sweep],
+        leftArm: [-.17 - .24 * sweep, .31, .35 - .24 * sweep],
+        rightElbow: [0, .08, -.41 + .23 * sweep - .12 * accent],
+        leftElbow: [0, -.08, .41 + .23 * sweep + .12 * accent],
+        rightWrist: [0, .17, .18 * accent],
+        leftWrist: [0, -.17, -.18 * accent],
+      });
+      return { ...pose, feet: danceFeet(sideSteps, beat, .050, strength) };
+    }
+    case 'dance-knee-lift': {
+      const beat = elapsed / .40;
+      const swing = Math.sin(beat * Math.PI / 2);
+      const pose = dancePose(swing, 0, strength, 0, -.09 * swing, {
+        torso: [.065 * swing ** 2, .15 * swing, 0],
+        chest: [0, .10 * swing, .04 * swing],
+        head: [-.07 * swing ** 2, -.12 * swing, 0],
+        rightArm: [.29 * swing, -.18, -.20 + .12 * swing],
+        leftArm: [-.29 * swing, .18, .20 + .12 * swing],
+        rightElbow: [0, .15, -.48 + .27 * swing],
+        leftElbow: [0, -.15, .48 + .27 * swing],
+      });
+      return { ...pose, feet: danceFeet(kneeSteps, beat, .018, strength) };
+    }
+    case 'dance-front-back': {
+      const beat = elapsed / .45;
+      const switchSide = Math.sin(beat * Math.PI / 4);
+      const reach = Math.sin(beat * Math.PI / 2);
+      const pose = dancePose(switchSide, 0, strength, 0, .18 * switchSide, {
+        hips: [.08 * reach, -.12 * switchSide, 0],
+        torso: [-.085 * reach, .13 * switchSide, 0],
+        chest: [.035 * reach, -.16 * switchSide, .05 * switchSide],
+        head: [0, -.15 * switchSide, -.08 * reach],
+        rightArm: [-.19 - .20 * reach, -.22, -.40 + .14 * switchSide],
+        leftArm: [-.19 + .20 * reach, .22, .40 + .14 * switchSide],
+        rightElbow: [0, .12, -.35 - .21 * reach],
+        leftElbow: [0, -.12, .35 - .21 * reach],
+        rightWrist: [0, .15, -.16 * reach],
+        leftWrist: [0, -.15, -.16 * reach],
+      });
+      return { ...pose, feet: danceFeet(tapSteps, beat, .060, strength) };
     }
     default: return still;
   }

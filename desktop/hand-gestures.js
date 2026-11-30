@@ -1,13 +1,10 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { aimLimb, worldDirection } from './limb-ik.js';
 
 function basis(direction, normal) {
   const x = direction.clone().normalize();
   const y = new Vector3().crossVectors(normal, x).normalize();
   return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)));
-}
-
-function worldDirection(from, to) {
-  return to.getWorldPosition(new Vector3()).sub(from.getWorldPosition(new Vector3()));
 }
 
 export function armBindDrop(upper, lower) {
@@ -16,32 +13,8 @@ export function armBindDrop(upper, lower) {
   return Math.max(0, Math.atan2(-arm.y, Math.hypot(arm.x, arm.z)));
 }
 
-function bend(joint, child, direction, weight) {
-  const current = worldDirection(joint, child).normalize();
-  const parent = joint.parent.getWorldQuaternion(new Quaternion());
-  const delta = new Quaternion().setFromUnitVectors(current, direction.normalize());
-  const goal = parent.clone().invert().multiply(delta).multiply(parent).multiply(joint.quaternion);
-  joint.quaternion.slerp(goal, weight);
-  joint.updateWorldMatrix(true, true);
-}
-
 function aimArm({ upper, lower, hand, palmBasis }, wrist, elbowOut, fingers, palm, weight) {
-  const shoulder = upper.getWorldPosition(new Vector3());
-  const upperLength = worldDirection(upper, lower).length();
-  const lowerLength = worldDirection(lower, hand).length();
-  if (Math.min(upperLength, lowerLength) < 1e-5) return;
-  const reach = wrist.clone().sub(shoulder);
-  const span = reach.length();
-  if (span < 1e-5) return;
-  reach.divideScalar(span);
-  const distance = Math.max(Math.abs(upperLength - lowerLength) + 1e-6, Math.min(span, (upperLength + lowerLength) * .995));
-  const along = (upperLength ** 2 - lowerLength ** 2 + distance ** 2) / (2 * distance);
-  const height = Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2));
-  const pole = elbowOut.clone().addScaledVector(reach, -elbowOut.dot(reach)).normalize();
-  const elbow = shoulder.clone().addScaledVector(reach, along).addScaledVector(pole, height);
-  const target = shoulder.clone().addScaledVector(reach, distance);
-  bend(upper, lower, elbow.clone().sub(shoulder), weight);
-  bend(lower, hand, target.sub(elbow), weight);
+  if (!aimLimb(upper, lower, hand, wrist, elbowOut, weight)) return;
   const parent = hand.parent.getWorldQuaternion(new Quaternion());
   const facing = parent.invert().multiply(basis(fingers, palm)).multiply(palmBasis);
   hand.quaternion.slerp(facing, weight);
