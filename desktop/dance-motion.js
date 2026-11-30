@@ -5,6 +5,20 @@ const still = {
   x: 0, y: 0, yaw: 0,
 };
 
+function dancePose(sway, step, strength, travel, yaw, offsets) {
+  return {
+    ...still,
+    sway: sway * .18 * strength,
+    rightStep: stepLift(step) * .42 * strength,
+    leftStep: stepLift(-step) * .42 * strength,
+    x: sway * travel * strength,
+    y: (step * step - 1) * .10 * strength,
+    yaw: yaw * strength,
+    offsets: Object.fromEntries(Object.entries(offsets).map(([joint, rotation]) =>
+      [joint, rotation.map(angle => angle * strength)])),
+  };
+}
+
 export function danceMotion(action, elapsed, strength) {
   if (!strength) return still;
   switch (action) {
@@ -56,6 +70,57 @@ export function danceMotion(action, elapsed, strength) {
         leftLift: (.44 - swing * .27 + jump * .11) * strength,
         x: swing * .24 * strength, y: (jump * .27 - bend * .09) * strength, yaw: swing * .10 * strength,
       };
+    }
+    case 'dance-sway': {
+      const beat = elapsed * fullTurn * .52;
+      const sway = Math.sin(beat);
+      const step = Math.cos(beat);
+      const hip = Math.sin(beat - .38);
+      return dancePose(sway, step, strength, .34, .15 * sway, {
+        hips: [.065 * step, -.20 * hip, -.20 * sway],
+        torso: [.025 * step, .11 * hip, .07 * sway],
+        chest: [-.04 * step, .13 * hip, .08 * sway],
+        head: [.048 * step, -.12 * sway, -.08 * sway],
+        rightArm: [-.10 - .10 * step, -.12, -.04 - .22 * sway],
+        leftArm: [-.10 + .10 * step, .12, .04 - .22 * sway],
+        rightElbow: [0, .10, -.42 - .24 * sway],
+        leftElbow: [0, -.10, .42 - .24 * sway],
+        rightWrist: [.11 * step, .19, -.07 + .21 * sway],
+        leftWrist: [-.11 * step, -.19, .07 + .21 * sway],
+      });
+    }
+    case 'dance-arm-wave': {
+      const beat = elapsed * fullTurn * .42;
+      const wave = (phase = 0) => Math.sin(beat - phase);
+      return dancePose(wave(.8), Math.cos(beat), strength, .20, .13 * wave(.6), {
+        torso: [.025 * wave(), .10 * wave(.8), .05 * wave(.8)],
+        chest: [0, -.18 * wave(.8), .06 * wave(.8)],
+        head: [.03 * wave(), .15 * wave(1.35), -.12 * wave(.9)],
+        rightArm: [-.11, -.20, -.59 - .23 * wave(.55)],
+        leftArm: [-.11, .20, .59 + .23 * wave(1.75)],
+        rightElbow: [0, .08, -.37 - .33 * wave(.95)],
+        leftElbow: [0, -.08, .37 + .33 * wave(2.15)],
+        rightWrist: [.10, .09, -.44 * wave(1.35)],
+        leftWrist: [-.10, -.09, .44 * wave(2.55)],
+      });
+    }
+    case 'dance-twist': {
+      const beat = elapsed * fullTurn * .28;
+      const turn = Math.sin(beat);
+      const step = Math.cos(beat * 2);
+      const reach = Math.sin(beat - .45);
+      return dancePose(turn, step, strength, .52, 1.02 * turn, {
+        hips: [.08 * step, .14 * reach, -.10 * turn],
+        torso: [.04 * step, -.20 * reach, .05 * turn],
+        chest: [0, -.18 * reach, .06 * turn],
+        head: [.04, -.45 * reach, -.12 * turn],
+        rightArm: [-.16, -.24, -.31 - .33 * reach],
+        leftArm: [-.16, .24, .31 - .33 * reach],
+        rightElbow: [0, .12, -.54 - .25 * reach],
+        leftElbow: [0, -.12, .54 - .25 * reach],
+        rightWrist: [0, .20, .20 * step],
+        leftWrist: [0, -.20, -.20 * step],
+      });
     }
     default: return still;
   }

@@ -65,6 +65,10 @@ test('Windows spoken action matching respects negation and the selected model ca
   const actual = { actions: [{ id: 'dance-side' }, { id: 'dance-spin' }, { id: 'dance-bounce' }], expressions: [] };
   assert.equal(windowsCaptionAction('我来给你跳一段舞', actual)?.action, 'dance-side');
   assert.equal(windowsCaptionAction('我来转身亮相', actual)?.action, 'dance-spin');
+  const newDance = { actions: [{ id: 'dance-arm-wave' }] };
+  assert.equal(windowsCaptionAction('我来表演手臂波浪', newDance)?.action, 'dance-arm-wave');
+  assert.equal(windowsCaptionAction('我不想表演手臂波浪', newDance), undefined);
+  assert.equal(windowsCaptionAction('我来表演手臂波浪', actual), undefined);
   assert.equal(windowsCaptionAction('不要让我来给你跳一段舞', actual), undefined);
   assert.equal(windowsCaptionAction('他说：“我来跳舞”', actual), undefined);
   assert.equal(windowsCaptionAction('我来跳舞', { actions: [], expressions: [] }), undefined);
