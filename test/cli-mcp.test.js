@@ -69,6 +69,8 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   assert.ok(tools.some(tool => tool.name === 'va_actions' && tool.annotations?.readOnlyHint));
   assert.ok(tools.some(tool => tool.name === 'va_observe'));
   assert.ok(tools.some(tool => tool.name === 'va_camera' && tool.inputSchema.properties.question));
+  const selfie = tools.find(tool => tool.name === 'va_selfie').inputSchema.properties;
+  assert.ok(selfie.action && selfie.expression);
   for (const name of ['va_perform', 'va_selfie']) {
     assert.ok(!Object.hasOwn(tools.find(tool => tool.name === name).inputSchema.properties, 'speech'));
   }

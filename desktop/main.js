@@ -989,7 +989,8 @@ function performancePlan(action, selectedExpression) {
 async function perform(command, {
   selfie = false, source = 'manual', readAloud = true, speechPrepared = false, scope,
 } = {}) {
-  const { action = 'idle', expression, speech = '', wait = true } = command;
+  const { action = selfie ? 'pose' : 'idle', expression = selfie && command.action === undefined ? 'smile' : undefined,
+    speech = '', wait = true } = command;
   if (typeof action !== 'string' || (expression !== undefined && typeof expression !== 'string') ||
       typeof speech !== 'string' || speech.length > 300 || typeof wait !== 'boolean') {
     throw new ControlError('INVALID_REQUEST', '动作、表情或台词无效。台词最多 300 字。');
@@ -1002,6 +1003,15 @@ async function perform(command, {
       '角色正在表演。等表演结束，或使用 va stop。');
   }
   const plan = performancePlan(action, expression);
+  if (selfie && (command.action !== undefined || command.expression !== undefined)) {
+    const catalog = performanceSnapshot();
+    if (command.action !== undefined && !catalog.actions[action].supported) {
+      throw new ControlError('MODEL_ACTION', `当前模型不支持动作「${catalog.actions[action].label}」。`);
+    }
+    if (command.expression !== undefined && !catalog.supportedExpressions.includes(expression)) {
+      throw new ControlError('MODEL_ACTION', `当前模型不支持表情「${catalog.expressions[expression]}」。`);
+    }
+  }
   const style = speechActionStyles[plan.motion] ?? speakingStyle;
   const job = { id: ++nextId, action, speech: line, source, style, scope };
   if (line) activeSpeech = job;
@@ -1877,7 +1887,7 @@ async function handle(command) {
         if (!externalModes.includes(command.platform)) throw new ControlError('INTEGRATION_MODE', '请选择机器人平台。');
         requireMode(command.platform);
       }
-      return await perform({ ...command, action: 'pose', expression: command.expression ?? 'smile', wait: true },
+      return await perform({ ...command, wait: true },
         { selfie: true, source: command.bot === true ? 'bot-action' : 'manual' });
     case 'stop':
       clearInputDances();
