@@ -173,17 +173,20 @@ function render(settings) {
   musicDance.checked = settings.musicDance;
   document.getElementById('privacy').hidden = !settings.nativeSenses;
   if (settings.platform === 'win32') {
+    void import('./windows-settings.js').then(module => module.prepareWindowsSettings());
     document.getElementById('settings-shortcut').textContent = 'Ctrl+Alt+V';
-    document.getElementById('music-description').textContent = 'Windows 暂不支持系统音乐识别。可以在「动作」页手动播放舞步。';
+    document.getElementById('music-description').textContent = '在本机检测系统播放的音乐，识别到音乐后自动跳舞。开启即允许分析系统播放声音，不保存录音；角色隐藏时暂停。首次使用请在下方准备音乐检测模型。';
     document.getElementById('zipvoice-setup').textContent = '在 Windows 上请准备 Python、sherpa-onnx 和模型。可直接使用 24 kHz 单声道 16 位 PCM WAV，其他参考音频通过 PATH 中的 FFmpeg 转换。';
   }
   scale.disabled = clickThrough.disabled = false;
   musicDance.disabled = !settings.nativeSenses || settings.integrationMode === 'off';
+  if (settings.platform === 'win32') musicDance.disabled = !settings.musicDetection || settings.integrationMode === 'off';
   screenWatch.disabled = !settings.screenTarget && !settings.screenWatch;
   screenDestination.textContent = settings.screenTarget === 'local'
     ? '由当前选中的本地 Agent 识别截图。使用远端模型时，截图可能发给其模型服务。角色隐藏时暂停。'
     : '选用支持图片的本地 Agent 后可开启。';
   renderSenses(settings.senses);
+  if (settings.platform === 'win32' && settings.musicDetectionProblem) musicState.textContent = settings.musicDetectionProblem;
   if (settings.model) {
     const model = settings.model;
     const modes = { pmx: 'MMD 骨骼', vrm: 'VRM 人形', clips: '自带动画', static: '静态模型' };
@@ -295,6 +298,7 @@ function renderVoicePanel() {
 }
 
 function renderVoice(config) {
+  if (config.musicDetection) void import('./windows-settings.js').then(module => module.renderWindowsMusic(config.musicDetection));
   const previous = voiceConfig;
   voiceConfig = config;
   if (config.recognition?.engine === 'sensevoice' && JSON.stringify(config.recognition) !== JSON.stringify(previous?.recognition)) {

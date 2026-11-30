@@ -51,13 +51,14 @@ def main():
     parser.add_argument('model_directory', type=Path)
     parser.add_argument('--capture')
     parser.add_argument('--system-output', action='store_true')
+    parser.add_argument('--doubao', action='store_true')
     parser.add_argument('--microphone', action='store_true')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--test-wav', type=Path)
     args = parser.parse_args()
-    if args.system_output and args.microphone:
+    if sum((args.system_output, args.microphone, args.doubao)) > 1:
         raise ValueError('请选择一种音频输入。')
-    if not (args.check or args.test_wav) and not (args.system_output or args.microphone):
+    if not (args.check or args.test_wav) and not (args.system_output or args.microphone or args.doubao):
         raise ValueError('请先明确同意采集默认扬声器的混合声音。')
     import numpy as np
     recognizer, vad = load_models(args.model_directory)
@@ -82,7 +83,8 @@ def main():
     stopped = threading.Event()
     parent_closed = threading.Event()
     events = queue.Queue(maxsize=256)
-    child = subprocess.Popen([args.capture, '--microphone' if args.microphone else '--system-output', '--pcm-output'],
+    source = '--microphone' if args.microphone else '--doubao' if args.doubao else '--system-output'
+    child = subprocess.Popen([args.capture, source, '--pcm-output'],
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
@@ -122,7 +124,8 @@ def main():
                 continue
             if event.get('type') != 'pcm':
                 if event.get('type') == 'ready':
-                    event['message'] = 'SenseVoice 正在监听麦克风，说完后自动发送。' if args.microphone else 'SenseVoice 本机识别已就绪，停顿后显示字幕；采集默认扬声器混合声音。'
+                    event['message'] = 'SenseVoice 正在监听麦克风，说完后自动发送。' if args.microphone else (
+                        'SenseVoice 本机识别已就绪，仅采集豆包播放声音。' if args.doubao else 'SenseVoice 本机识别已就绪，停顿后显示字幕；采集默认扬声器混合声音。')
                 emit(event)
                 continue
             raw = base64.b64decode(event['data'], validate=True)

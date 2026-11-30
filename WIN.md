@@ -1,8 +1,45 @@
 # Windows 版本适配与本机测试
 
+## 2026-11-30 体验对齐
+
+- Windows 优先通过 `codex://threads/…` 打开 Codex 桌面会话，分发失败再回退终端。本机已核对 Codex 的协议注册并验证当前会话链接分发。
+- DeepSeek Harness 支持同步角色能力和从 VA 打开历史会话。独立 Windows 插件通过本机命名管道获取已绑定会话的角色提示词，通过桌面工作区确认导航后才更新绑定；本机插件已安装并验证桥接启动。
+- 豆包字幕增加「仅豆包声音」和「默认扬声器混音」选择，均需明确同意。较新 Windows 使用微软进程树回环接口；当前机器是 Windows 10 19045，接口不支持，因此只允许明确选择混音，不会把独立采音请求自动回退为全系统采音。接口要求见 [微软文档](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-activateaudiointerfaceasync)。Windows 11 的定向采音分支已编译、测试参数和生命周期，本机无法实测其音频隔离效果。
+- SenseVoice 支持字幕及独立麦克风动作输入；播放声音后的 1.2 秒内忽略麦克风识别结果以减少回声。停止字幕会释放两个输入。该监听只处理本机动作，不发送给豆包。
+- 移除设置窗口默认的英文菜单，修复后台启动后第一次打开设置不显示的问题；更新 Windows 的旧动作台词说明和生成的 CLI 提示词，保留自定义角色背景。
+
+### 跟随音乐自动跳舞
+
+在「屏幕与音乐」设置本机音乐分类模型，开启音乐检测后分析系统播放声音；角色隐藏时暂停，关闭开关后释放采集。识别使用官方 Zipformer Small INT8 音频分类模型，默认 Python 复用语音识别或 ZipVoice 环境，默认模型目录为启动目录下的 `build/audio-tagging`。
+
+```powershell
+powershell -File scripts/setup-windows-music.ps1 -Python "C:\path\to\python.exe"
+node bin/va.js config run music-detection-status --json
+```
+
+模型目录需有 `model.int8.onnx` 和 `class_labels_indices.csv`；`voice.musicDetection` 可分别覆盖 `python`、`modelDirectory`。CLI/MCP 的模型检查不采音，缺失时返回安装命令及下载地址。实际开启用 `config set desktop` 的 `musicDance: true`。只读检查或安装模型不会开启采音。
+
+本机模型通过官方离线样本验证：音乐得分约 0.794，笑声得分约 0.001。桌面测试覆盖音乐事件触发真实角色跳舞、隐藏暂停、设置页、DeepSeek 入口，以及虚拟摄像头拍照和问答。完整测试通过 153 项、跳过 2 项。未录制真实音频，未向真实模型发送测试照片或对话。Mac 继续使用原有平台分支，本机未做 Mac 实机验证。
+
+## 2026-11-30 同步与拍照互动
+
+已同步 11 月 29 日的代码。动作静默播放，回复单独朗读，两者可以同时进行；角色控制条的「停止朗读」只中止语音，保留正在播放的动作。豆包通话启动时会自动同步角色提示词，Windows 现也支持在输入框就绪的新对话中绑定，并在第一条消息发送后核对窗口和消息再采用正式会话地址。自然语言动作支持「我现在就用这个身体跳起来」「我让这个身体露出一个弯弯的笑眼」等新版表达。
+
+角色自拍与实体摄像头是两个入口，均支持 Windows。只有明确要求使用实体摄像头时才调用 `camera`；拍照后立即释放设备。照片问答支持 Codex、Claude Code、OMP 和自定义 Agent，可临时选择 Agent、模型，不改变原会话绑定。DeepSeek Harness 的 headless CLI 尚不接收图片，照片问答需选用其他支持图片的 Agent。
+
+```powershell
+node bin/va.js selfie --out .\avatar.png --json
+node bin/va.js camera --out .\camera.jpg --json
+node bin/va.js camera --ask "照片里有什么？" --agent codex --json
+```
+
+MCP 对应 `va_selfie`、`va_camera`；`va_camera` 不传问题时返回 JPEG，传入 `question` 时返回问答。摄像头无法使用时，检查 Windows「隐私和安全性 → 相机」是否允许桌面应用访问，以及设备是否被其他应用占用。
+
+本次完整测试通过 145 项、跳过 2 项；`npm run test:desktop` 新增 Windows 独立测试，使用真实 Electron、虚拟摄像头和本机模拟 Agent，验证 JPEG、图片问答、配置隔离、角色自拍及动作与语音的独立控制。不采集真实画面或音频，不向真实模型发送照片。macOS 仍使用原有分支，本机未进行 macOS 实机验证。
+
 ## 可选的 SenseVoice 中文字幕
 
-「语音 → 语音识别」提供统一的识别引擎选择，供本地智能体麦克风输入和豆包通话字幕共用：Windows 系统识别（默认、免下载）或 SenseVoice Small INT8（本机 CPU，支持普通话和中英混说）。SenseVoice 使用 Silero VAD 分句，通常在停顿后显示最终字幕；模型初始化和分句会增加延迟，具体准确度取决于音源。两种引擎都需明确勾选采集默认扬声器混合声音，不保存录音。SenseVoice 暂不支持麦克风动作监听；可选的字幕动作仍可使用。
+「语音 → 语音识别」提供统一的识别引擎选择，供本地智能体麦克风输入和豆包通话字幕共用：Windows 系统识别（默认、免下载）或 SenseVoice Small INT8（本机 CPU，支持普通话和中英混说）。SenseVoice 使用 Silero VAD 分句，通常在停顿后显示最终字幕；模型初始化和分句会增加延迟，具体准确度取决于音源。两种引擎都需明确同意所选音频来源，不保存录音。SenseVoice 也支持独立麦克风动作监听。
 
 先准备 Python 3.10–3.12 环境，再在仓库根目录运行安装脚本（也可以复用 ZipVoice 的 Python 环境）：
 
@@ -148,13 +185,13 @@ node bin/va.js settings
 - Windows 的 ZipVoice 默认 Python 路径是虚拟环境的 `Scripts/python.exe`。参考录音可使用 24 kHz 单声道 16 位 PCM WAV。其他 WAV、M4A 和 MP3 需要将 `ffmpeg.exe` 加入 PATH。
 - macOS 专用功能在 Windows 禁用或返回 `UNSUPPORTED_PLATFORM`，避免继续调用缺失的原生组件。设置页使用 Windows 快捷键文案。
 
-## 暂不支持的功能
+## Windows 系统集成差异
 
 | 功能 | Windows 当前行为 |
 | --- | --- |
-| 豆包语音通话的系统音频字幕 | 独立 Windows WASAPI + System.Speech 助手；需明确勾选采集默认扬声器混合声音，包含其他应用 |
-| 系统音乐检测后自动跳舞 | 不支持；仍可手动执行舞步。启用请求已实测返回明确错误 |
-| DeepSeek Harness 桌面导航及角色插件安装 | 不支持自动操作桌面端；需在其原生界面打开会话后回到 VA 绑定，文字 CLI 能力需另行配置验证 |
+| 豆包语音通话的系统音频字幕 | 支持的系统可采豆包进程树；旧版 Windows 仅在明确同意后采默认扬声器混音 |
+| 系统音乐检测后自动跳舞 | 使用本机 Zipformer 模型；需先安装模型并检查就绪 |
+| DeepSeek Harness 桌面导航及角色插件安装 | 支持独立 Windows 插件；安装更新后需重启 DeepSeek Harness |
 
 ## 尚未完成端到端验证
 

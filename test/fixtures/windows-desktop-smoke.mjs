@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { registerHooks } from 'node:module';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import { app, BrowserWindow, protocol, systemPreferences } from 'electron';
+
+const [, , root, profile] = process.argv;
+const data = join(profile, 'VA Desktop');
+app.commandLine.appendSwitch('use-fake-device-for-media-stream');
+app.commandLine.appendSwitch('mute-audio');
+// Windows can become ready while the isolated profile is being written.
+// Register the production scheme before that point, then verify main's registration.
+const schemes = [{ scheme: 'va-app', privileges: {
+  standard: true, secure: true, supportFetchAPI: true, corsEnabled: true,
+} }];
+protocol.registerSchemesAsPrivileged(schemes);
+protocol.registerSchemesAsPrivileged = value => assert.deepEqual(value, schemes);
+app.setPath('appData', profile);
+app.setPath('userData', data);
+app.setPath('documents', profile);
+app.setPath('downloads', profile);
+
+async function until(check, description) {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    const value = await check();
+    if (value) return value;
+    await delay(30);
+  }
+  throw new Error('Timed out waiting for ' + description);
+}
+
+async function verify() {
+  await mkdir(data, { recursive: true });
+  const cameraAgent = join(profile, 'camera-agent.cjs');
+  const received = join(profile, 'received.json');
+  await writeFile(cameraAgent, `
+    const fs = require('node:fs');
+    const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+    fs.writeFileSync(${JSON.stringify(received)}, JSON.stringify(input));
+    console.log(JSON.stringify({ reply: '收到：' + input.message }));
+  `);
+  await writeFile(join(data, 'agent.json'), JSON.stringify({ mode: 'off', localAgent: {
+    provider: 'claude', custom: { command: process.env.VA_TEST_NODE || 'node', args: [cameraAgent] },
+  } }));
+  const control = pathToFileURL(join(root, 'lib/control.js')).href;
+  const speech = pathToFileURL(join(root, 'desktop/speech.js')).href;
+  const music = pathToFileURL(join(root, 'desktop/windows-music.js')).href;
+  const controlStub = 'data:text/javascript,' + encodeURIComponent(`
+    export { ControlError } from ${JSON.stringify(control + '?original')};
+    export let handle;
+    export async function startControl(callback) { handle = callback; return { close() {} }; }
+    export async function request(command) { return handle(command); }
+  `);
+  // Exercise renderer playback without invoking SAPI, a microphone or a model service.
+  const speechStub = 'data:text/javascript,' + encodeURIComponent(`
+    export * from ${JSON.stringify(speech + '?original')};
+    export async function systemSpeech() {
+      const samples = 16000 * 10;
+      const wave = Buffer.alloc(44 + samples * 2);
+      wave.write('RIFF'); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8);
+      wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22);
+      wave.writeUInt32LE(16000, 24); wave.writeUInt32LE(32000, 28);
+      wave.writeUInt16LE(2, 32); wave.writeUInt16LE(16, 34);
+      wave.write('data', 36); wave.writeUInt32LE(samples * 2, 40);
+      return wave;
+    }
+  `);
+  const musicStub = 'data:text/javascript,' + encodeURIComponent(`
+    import * as original from ${JSON.stringify(music + '?original')};
+    export * from ${JSON.stringify(music + '?original')};
+    import { EventEmitter } from 'node:events';
+    import { PassThrough } from 'node:stream';
+    export let child;
+    export async function windowsMusicStatus(config, resources) {
+      return config.modelDirectory.endsWith('fixture-ready') ? { ready: true } : original.windowsMusicStatus(config, resources);
+    }
+    export function launchWindowsMusic() {
+      child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stdin: new PassThrough() });
+      const current = child;
+      current.kill = () => { current.killed = true; current.stdout.end(); current.emit('close', 0); };
+      return child;
+    }
+  `);
+  const hook = registerHooks({ resolve(specifier, context, next) {
+    const result = next(specifier, context);
+    const stub = result.url === control ? controlStub : result.url === speech ? speechStub : result.url === music ? musicStub : null;
+    return stub ? { url: stub, shortCircuit: true } : result;
+  } });
+  const channel = await import(controlStub);
+  const mediaStatus = systemPreferences.getMediaAccessStatus.bind(systemPreferences);
+  let cameraGranted = true;
+  systemPreferences.getMediaAccessStatus = kind => kind === 'camera'
+    ? cameraGranted ? 'granted' : 'denied' : mediaStatus(kind);
+  await import(pathToFileURL(join(root, 'desktop/main.js')).href);
+  const command = await until(() => channel.handle, 'control readiness');
+  await until(async () => {
+    const state = await command({ type: 'status' });
+    assert.notEqual(state.state, 'error', state.detail);
+    return state.state === 'ready';
+  }, 'the Windows renderer');
+  await command({ type: 'settings' });
+  const firstSettings = await until(() => BrowserWindow.getAllWindows().find(window =>
+    window.webContents.getURL() === 'va-app://desktop/settings.html'), 'first settings window');
+  await until(() => firstSettings.isVisible(), 'settings visible on the first open');
+  firstSettings.close();
+  await until(() => firstSettings.isDestroyed(), 'settings closed');
+
+  cameraGranted = false;
+  await assert.rejects(command({ type: 'camera' }), { code: 'CAMERA_PERMISSION' });
+  cameraGranted = true;
+  const photo = await command({ type: 'camera' });
+  assert.equal(photo.mime, 'image/jpeg');
+  assert.equal(Buffer.from(photo.data, 'base64').readUInt16BE(), 0xffd8);
+  assert.ok(photo.width > 1 && photo.height > 1 && Math.max(photo.width, photo.height) <= 1280);
+  assert.equal(BrowserWindow.getAllWindows().some(window =>
+    window.webContents.getURL() === 'va-app://desktop/camera.html'), false);
+
+  const configBefore = await readFile(join(data, 'agent.json'), 'utf8');
+  const answer = await command({ type: 'camera', agent: 'custom', question: '照片是什么？', includeImage: true });
+  assert.equal(answer.reply, '收到：照片是什么？');
+  assert.ok(answer.data);
+  const input = JSON.parse(await readFile(received, 'utf8'));
+  assert.equal(input.sessionId, null);
+  assert.equal(input.image.mime, 'image/jpeg');
+  assert.equal(Buffer.from(input.image.data, 'base64').readUInt16BE(), 0xffd8);
+  assert.equal(await readFile(join(data, 'agent.json'), 'utf8'), configBefore);
+  const textOnly = await command({ type: 'camera', agent: 'custom', question: '再看看？' });
+  assert.equal(textOnly.reply, '收到：再看看？');
+  assert.equal(textOnly.data, undefined);
+  await assert.rejects(command({ type: 'camera', agent: 'custom', model: 'invalid', question: '测试' }), { code: 'INVALID_ARGUMENTS' });
+
+  const selfie = await command({ type: 'selfie' });
+  assert.ok(selfie.png);
+  assert.equal(Buffer.from(selfie.png, 'base64').subarray(1, 4).toString(), 'PNG');
+
+  const spoken = await command({ type: 'perform', speech: '测试朗读和跳舞可以同时进行。', wait: false });
+  await until(async () => (await command({ type: 'status' })).speechPerformance?.id === spoken.id, 'speech playback');
+  const dance = await command({ type: 'perform', action: 'dance-side', speech: '旧版附带台词' });
+  assert.equal(dance.speech, '');
+  const acting = await command({ type: 'status' });
+  assert.equal(acting.performance.id, dance.id);
+  assert.equal(acting.speechPerformance.id, spoken.id);
+  const controls = await until(() => BrowserWindow.getAllWindows().find(window =>
+    window.webContents.getURL() === 'va-app://desktop/controls.html'), 'controls');
+  // Fractional Windows display scaling may round a DIP by one pixel.
+  assert.ok(Math.abs(controls.getBounds().height - 60) <= 1);
+  await controls.webContents.executeJavaScript("document.getElementById('stop-speaking').click()");
+  await until(async () => {
+    const state = await command({ type: 'status' });
+    assert.equal(state.performance?.id, dance.id);
+    return !state.speechPerformance;
+  }, 'stopping speech without interrupting motion');
+  await command({ type: 'stop' });
+  assert.equal((await command({ type: 'status' })).performance, null);
+
+  // Exercise the Windows model settings and real dance/pause lifecycle with
+  // classification events; audio stays synthetic and no hardware is opened.
+  await command({ type: 'configuration', operation: 'set', target: 'agent', value: { mode: 'astrbot' } });
+  await assert.rejects(command({ type: 'configuration', operation: 'set', target: 'desktop', value: { musicDance: true } }), { code: 'MUSIC_SETUP' });
+  await command({ type: 'configuration', operation: 'set', target: 'voice', value: {
+    musicDetection: { python: process.env.VA_TEST_NODE, modelDirectory: join(profile, 'fixture-ready') },
+  } });
+  await command({ type: 'show' });
+  await command({ type: 'configuration', operation: 'set', target: 'desktop', value: { musicDance: true } });
+  const musicModule = await import(musicStub);
+  assert.ok(musicModule.child);
+  for (const event of [{ type: 'ready' }, { type: 'score', music: 0.9 }, { type: 'score', music: 0.9 }]) {
+    musicModule.child.stdout.write(JSON.stringify(event) + '\n');
+  }
+  await until(async () => (await command({ type: 'status' })).performance?.source === 'music', 'automatic music dance');
+  const playing = musicModule.child;
+  await command({ type: 'hide' });
+  assert.equal(playing.killed, true);
+  assert.equal((await command({ type: 'senses' })).music.state, 'paused');
+  await command({ type: 'configuration', operation: 'set', target: 'desktop', value: { musicDance: false } });
+  await command({ type: 'stop' });
+
+  await command({ type: 'chat' });
+  const settings = await until(() => BrowserWindow.getAllWindows().find(window =>
+    window.webContents.getURL() === 'va-app://desktop/settings.html'), 'Windows settings');
+  assert.equal(settings.isMenuBarVisible(), false);
+  const evaluate = code => settings.webContents.executeJavaScript(code);
+  await until(() => evaluate("!!document.getElementById('windows-music-form')"), 'music model settings');
+  assert.equal(await evaluate("document.getElementById('character').hidden"), true);
+  await command({ type: 'configuration', operation: 'set', target: 'agent', value: {
+    mode: 'local', localAgent: { provider: 'deepseekharness' },
+  } });
+  await until(() => evaluate("!document.getElementById('deepseek-role').hidden"), 'DeepSeek role controls on Windows');
+  await command({ type: 'configuration', operation: 'set', target: 'agent', value: { mode: 'doubao-client' } });
+  await command({ type: 'configuration', operation: 'set', target: 'voice', value: { recognition: { engine: 'sensevoice' } } });
+  await until(() => evaluate("!!document.getElementById('doubao-audio-source')"), 'audio source selector');
+  assert.equal(await evaluate("document.getElementById('doubao-system-output').checked"), false);
+  await until(() => evaluate("!document.getElementById('doubao-listen-actions').disabled"), 'SenseVoice microphone action controls');
+  hook.deregister();
+  await writeFile(join(profile, 'result.json'), JSON.stringify({ camera: true, photoQuestion: true,
+    isolatedAgent: true, selfie: true, independentPlayback: true, stopSpeaking: true,
+    musicDance: true, pauseWhenHidden: true, windowsSettings: true, deepseekRole: true, captionSources: true }));
+}
+
+let failed = false;
+function fail(error) {
+  if (failed) return;
+  failed = true;
+  void writeFile(join(profile, 'result.json'), JSON.stringify({ error: error?.stack ?? String(error) }))
+    .finally(() => app.exit(1));
+}
+process.on('uncaughtException', fail);
+process.on('unhandledRejection', fail);
+void verify().then(() => app.exit(0), fail);

@@ -38,12 +38,12 @@ function errorText(error) {
 function renderCaptions(state) {
   const running = state.phase !== 'idle';
   captionStart.disabled = captionActions.disabled = listenActions.disabled = running;
-  if (current?.platform === 'win32' && current.recognitionEngine === 'sensevoice') listenActions.disabled = true;
   const systemOutput = byId('doubao-system-output');
   if (systemOutput) {
     systemOutput.disabled = running;
     captionStart.disabled ||= !systemOutput.checked;
   }
+  if (current?.platform === 'win32' && byId('doubao-audio-source')) byId('doubao-audio-source').disabled = running;
   captionStop.disabled = !running;
   captionStatus.textContent = state.message;
   byId('doubao-caption-text').textContent = state.text;
@@ -62,8 +62,30 @@ function controls() {
     doubao.textContent = '豆包客户端';
     if (current.integration.mode === 'doubao-client') {
       const description = byId('doubao-captions-panel').querySelector('p');
-      if (current.recognitionEngine === 'sensevoice') { listenActions.checked = false; listenActions.disabled = true; }
       description.textContent = '实验性字幕：在豆包客户端开始通话或朗读，再开启字幕。Windows 在本机识别默认扬声器的所有播放声音，不保存录音。转写可能有错字，中英文指令的识别效果较差。请暂停其他应用的声音；切换输出设备后需重新开始。通话保留豆包原声，VA 跟随口型。';
+      description.textContent = '在豆包客户端开始通话或朗读，再开启字幕。全程本机识别，不保存录音。通话保留豆包原声，VA 跟随口型。'
+        + (current.audioCapabilities?.detail ?? '选择豆包独立采音可避免其他应用声音混入字幕。');
+      if (!byId('doubao-audio-source')) {
+        const label = document.createElement('label');
+        label.textContent = '字幕音频来源';
+        const select = document.createElement('select');
+        select.id = 'doubao-audio-source';
+        for (const [value, text] of [['doubao', '仅豆包声音'], ['system', '默认扬声器混音（包含其他应用）']]) {
+          const option = new Option(text, value);
+          option.disabled = value === 'doubao' && !current.audioCapabilities?.processLoopback;
+          select.append(option);
+        }
+        select.value = current.audioSource ?? 'system';
+        select.addEventListener('change', () => {
+          const consent = byId('doubao-system-output');
+          consent.checked = false;
+          consent.parentElement.lastChild.textContent = select.value === 'doubao'
+            ? ' 允许采集豆包播放声音（不包含其他应用）' : ' 允许采集默认扬声器的所有播放声音（包含其他应用）';
+          captionStart.disabled = true;
+        });
+        label.append(select);
+        description.after(label);
+      }
       if (!byId('doubao-system-output')) {
         const label = document.createElement('label');
         label.className = 'toggle';
@@ -73,8 +95,9 @@ function controls() {
         input.checked = current.captions?.phase !== 'idle';
         input.disabled = current.captions?.phase !== 'idle';
         input.addEventListener('change', () => { captionStart.disabled = !input.checked; });
-        label.append(input, ' 允许采集默认扬声器的所有播放声音（包含其他应用）');
-        description.after(label);
+        label.append(input, byId('doubao-audio-source').value === 'doubao'
+          ? ' 允许采集豆包播放声音（不包含其他应用）' : ' 允许采集默认扬声器的所有播放声音（包含其他应用）');
+        byId('doubao-audio-source').closest('label').after(label);
         const actionLabel = captionActions.closest('label');
         actionLabel.lastChild.textContent = ' 根据语音中明确的动作词执行动作';
       }
@@ -200,6 +223,7 @@ function render(state, syncFields = false) {
   byId('local-panel').hidden = byId('session-panel').hidden = !local;
   byId('agent-voice-panel').hidden = !local;
   deepSeekRole.hidden = state.platform === 'win32' || !local || state.provider !== 'deepseekharness';
+  if (state.platform === 'win32') deepSeekRole.hidden = !local || state.provider !== 'deepseekharness';
   byId('doubao-client-panel').hidden = byId('doubao-captions-panel').hidden = !client;
   routeConfiguration.hidden = !route;
   byId('openclaw-fields').hidden = mode !== 'openclaw';
@@ -331,7 +355,8 @@ captionStart.addEventListener('click', async () => {
   captionStart.disabled = captionActions.disabled = listenActions.disabled = true;
   try {
     renderCaptions(await call('doubao-caption-start', { autoActions: captionActions.checked, listen: listenActions.checked,
-      ...(current?.platform === 'win32' ? { systemOutput: byId('doubao-system-output')?.checked === true } : {}) }));
+      ...(current?.platform === 'win32' ? { systemOutput: byId('doubao-system-output')?.checked === true,
+        audioSource: byId('doubao-audio-source')?.value } : {}) }));
   } catch (error) {
     renderCaptions({ phase: 'idle', message: errorText(error), text: '' });
   }

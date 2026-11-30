@@ -362,13 +362,6 @@ test('DeepSeek Harness binds a recorded session after desktop navigation succeed
   });
   const saved = await agent.bind(target);
   const record = saved.sessionHistory[0];
-  if (process.platform === 'win32') {
-    assert.equal(record.canOpen, false);
-    await agent.bind(previous);
-    await assert.rejects(agent.openSession(record.ref, { bind: true }), { code: 'UNSUPPORTED_PLATFORM' });
-    assert.equal((await agent.status()).sessionId, previous);
-    return;
-  }
   assert.equal(record.canOpen, true);
   await agent.bind(previous);
   await assert.rejects(agent.openSession(record.ref, { bind: true }), /Desktop did not open the session/);

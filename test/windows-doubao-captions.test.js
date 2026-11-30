@@ -96,11 +96,48 @@ test('SenseVoice selection persists and launches an isolated local worker after 
   t.after(() => { controller.stop(); child.stdout.end(); child.stdin.end(); });
   assert.throws(() => controller.start(selection), { code: 'AUDIO_CAPTURE_CONSENT' });
   assert.throws(() => controller.start({ recognitionEngine: 'sensevoice', systemOutput: true }), { code: 'ASR_SETUP' });
-  assert.throws(() => controller.start({ ...selection, systemOutput: true, listen: true }), { code: 'ASR_SETUP' });
   assert.equal(launched, false);
   controller.start({ ...selection, systemOutput: true });
   child.stdout.write(JSON.stringify({ type: 'caption', text: '你好，这是中文识别。', final: true }) + '\n');
   assert.deepEqual(captions.at(-1), ['你好，这是中文识别。', true]);
   child.stdout.write(JSON.stringify({ type: 'error', message: 'model missing' }) + '\n');
   assert.equal(controller.running(), false); assert.equal(killed, true);
+});
+
+test('SenseVoice supports separate microphone action input and releases both workers on stop', async t => {
+  const children = [], inputs = [], launches = [];
+  const controller = createWindowsDoubaoCaptions({ binary: 'capture.exe', senseVoiceScript: 'worker.py',
+    launch: (program, args) => {
+      launches.push([program, args]);
+      const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), exitCode: null, signalCode: null });
+      child.kill = () => { child.exitCode = 0; child.emit('exit', 0); };
+      children.push(child); return child;
+    }, onState: () => {}, onCaption: () => false, onLevel: () => {}, onAction: () => {},
+    onInput: text => inputs.push(text), getCandidates: () => ({ actions: [], expressions: [] }),
+  });
+  t.after(() => { controller.stop(); for (const child of children) { child.stdin.end(); child.stdout.end(); } });
+  controller.start({ recognitionEngine: 'sensevoice', recognitionPython: 'python.exe', recognitionModelDirectory: 'models', systemOutput: true, listen: true });
+  assert.equal(children.length, 2);
+  assert.ok(launches[0][1].includes('--system-output'));
+  assert.ok(launches[1][1].includes('--microphone'));
+  children[1].stdout.write(JSON.stringify({ type: 'user-input', text: '挥手' }) + '\n');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(inputs, ['挥手']);
+  assert.equal(children[1].exitCode, 0);
+  controller.stop();
+  assert.equal(children[0].exitCode, 0);
+});
+
+test('process audio capture uses the Doubao flag with no system-wide fallback', t => {
+  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), exitCode: null, signalCode: null });
+  child.kill = () => { child.exitCode = 0; child.emit('exit', 0); };
+  const controller = createWindowsDoubaoCaptions({ binary: 'capture.exe', audioCapabilities: { processLoopback: true, defaultSource: 'doubao' },
+    launch: (_binary, args) => { assert.ok(args.includes('--doubao')); assert.ok(!args.includes('--system-output')); return child; },
+    onState: () => {}, onCaption: () => false, onLevel: () => {}, getCandidates: () => ({ actions: [], expressions: [] }), onAction: () => {}, onInput: () => {},
+  });
+  t.after(() => { controller.stop(); child.stdin.end(); child.stdout.end(); });
+  controller.start({ systemOutput: true, audioSource: 'doubao' });
+  assert.equal(controller.state().captureScope, 'doubao-process-tree');
+  child.stdout.write(JSON.stringify({ type: 'caption', text: '只来自豆包', final: true }) + '\n');
+  assert.doesNotMatch(controller.state().message, /默认扬声器/);
 });

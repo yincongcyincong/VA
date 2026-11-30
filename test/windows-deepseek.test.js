@@ -73,6 +73,9 @@ test('DeepSeek bridge installer preserves user configuration and is idempotent',
   const installed = await readFile(path, 'utf8');
   assert.ok(installed.startsWith(original));
   assert.match(installed, /va-windows-bridge/);
+  const clientPackage = JSON.parse(await readFile(join(profile, 'va-harness', 'package.json'), 'utf8'));
+  assert.equal(clientPackage.dsh.client.platform, 'web');
+  assert.match(await readFile(join(profile, 'va-harness', 'client.js'), 'utf8'), /openSession/);
   assert.deepEqual(await installWindowsDeepSeekBridge({ home, endpoint }), { restart: false });
   assert.equal(await readFile(path, 'utf8'), installed);
 });

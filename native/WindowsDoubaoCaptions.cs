@@ -11,8 +11,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-// Windows 10 compatible endpoint loopback. This captures the DEFAULT SPEAKER
-// MIX, not an individual application. The UI and launch flag require opt-in.
+// Explicit endpoint mixing or supported Windows process-tree loopback.
 static class WindowsDoubaoCaptions {
     static readonly object outputLock = new object();
     static readonly ManualResetEvent done = new ManualResetEvent(false);
@@ -46,15 +45,22 @@ static class WindowsDoubaoCaptions {
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Contains("--self-test")) return PcmConverter.SelfTest();
         try {
+            bool doubao = args.Contains("--doubao");
+            if (args.Contains("--audio-capabilities")) {
+                Emit(new { type = "capabilities", processLoopback = WindowsProcessAudio.Supported }); return 0;
+            }
+            if ((doubao ? 1 : 0) + (args.Contains("--system-output") ? 1 : 0) + (args.Contains("--microphone") ? 1 : 0) > 1)
+                throw new InvalidOperationException("请选择一种音频输入。");
+            if (doubao && !WindowsProcessAudio.Supported) throw new InvalidOperationException("此系统不支持豆包独立采音，请升级 Windows 11，或明确选择扬声器混音。");
             if (args.Contains("--pcm-output")) {
                 bool microphoneInput = args.Contains("--microphone");
-                if (!args.Contains("--system-output") && !microphoneInput) throw new InvalidOperationException("请先明确同意采集默认扬声器的混合声音。");
+                if (!args.Contains("--system-output") && !microphoneInput && !doubao) throw new InvalidOperationException("请先选择要采集的音频。");
                 if (args.Contains("--system-output") && microphoneInput) throw new InvalidOperationException("请选择一种音频输入。");
-                if (args.Contains("--listen")) throw new InvalidOperationException("SenseVoice 字幕暂不支持麦克风动作监听。");
+                if (args.Contains("--listen")) throw new InvalidOperationException("PCM 采集每次仅接收一个音频源；麦克风动作监听由独立输入处理。");
                 var parent = new Thread(() => { while (Console.ReadLine() != null) {} done.Set(); });
                 parent.IsBackground = true; parent.Start();
                 using (var pcm = new PcmStream(bytes => Emit(new { type = "pcm", data = Convert.ToBase64String(bytes) })))
-                    Capture(pcm, "SenseVoice", microphoneInput);
+                    Capture(pcm, "SenseVoice", microphoneInput, doubao);
                 return 0;
             }
             var info = Preferred();
@@ -63,8 +69,8 @@ static class WindowsDoubaoCaptions {
                 Emit(new { type = "probe", scope = "default-output-mix", language = info.Culture.Name });
                 return 0;
             }
-            if (!args.Contains("--system-output")) throw new InvalidOperationException("请先明确同意采集默认扬声器的混合声音。");
-            Emit(new { type = "loading", message = "正在启动 Windows 扬声器转写（所有播放声音，本机识别，不保存录音）…" });
+            if (!args.Contains("--system-output") && !doubao) throw new InvalidOperationException("请先明确选择要采集的音频。");
+            Emit(new { type = "loading", message = doubao ? "正在连接豆包播放声音（仅豆包，本机识别）…" : "正在启动 Windows 扬声器转写（所有播放声音，本机识别，不保存录音）…" });
             // Parent pipe closure always releases capture, including a crashed VA.
             var lifetime = new Thread(() => { while (Console.ReadLine() != null) {} done.Set(); });
             lifetime.IsBackground = true; lifetime.Start();
@@ -97,7 +103,7 @@ static class WindowsDoubaoCaptions {
                     }
                     engine.RecognizeAsync(RecognizeMode.Multiple);
                     var capture = new Thread(() => {
-                        try { Capture(stream, info.Culture.Name); } catch (Exception error) { Error(error); }
+                        try { Capture(stream, info.Culture.Name, false, doubao); } catch (Exception error) { Error(error); }
                         finally { stream.Finish(); }
                     });
                     capture.IsBackground = true; capture.SetApartmentState(ApartmentState.MTA); capture.Start();
@@ -147,26 +153,36 @@ static class WindowsDoubaoCaptions {
         }
     }
     static void Release(object value) { if (value != null && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value); }
-    static void Capture(PcmStream stream, string language, bool microphoneInput = false) {
+    static void Capture(PcmStream stream, string language, bool microphoneInput = false, bool doubao = false) {
         IMMDeviceEnumerator enumerator = null; IMMDevice device = null;
+        System.Diagnostics.Process target = null;
         IAudioClient client = null; IAudioCaptureClient capture = null; IntPtr format = IntPtr.Zero;
+        object obj;
         try {
+            if (doubao) {
+                target = WindowsProcessAudio.Doubao();
+                client = WindowsProcessAudio.Activate((uint)target.Id);
+                format = WindowsProcessAudio.Format();
+            } else {
             enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
             // eRender / eMultimedia: follows the default playback device at start.
             Check(enumerator.GetDefaultAudioEndpoint(microphoneInput ? 1 : 0, 1, out device));
-            var clientId = typeof(IAudioClient).GUID; object obj;
+            var clientId = typeof(IAudioClient).GUID;
             Check(device.Activate(ref clientId, 23, IntPtr.Zero, out obj)); client = (IAudioClient)obj;
             Check(client.GetMixFormat(out format));
+            }
             var converter = new PcmConverter(format);
-            Check(client.Initialize(0, microphoneInput ? 0u : 0x00020000u, 1000000, 0, format, IntPtr.Zero));
+            Check(client.Initialize(0, doubao ? 0x80020000u : microphoneInput ? 0u : 0x00020000u, 1000000, 0, format, IntPtr.Zero));
             var captureId = typeof(IAudioCaptureClient).GUID;
             Check(client.GetService(ref captureId, out obj)); capture = (IAudioCaptureClient)obj;
             Check(client.Start());
             Emit(new { type = "ready", actions = false, message = microphoneInput ? "正在监听默认麦克风（SenseVoice），说完后会自动发送。"
+                : doubao ? "正在监听豆包播放声音（" + language + "），不会采集其他应用。"
                 : "正在监听默认扬声器的所有声音（" + language + "）；请在豆包播放声音，切换输出设备后需重新开始。" });
             bool heard = false; var lastLevel = DateTime.UtcNow; var lastPacket = DateTime.UtcNow;
             double levelPeak = 0;
             while (!done.WaitOne(10)) {
+                if (target != null && target.HasExited) throw new InvalidOperationException("豆包已退出，请重新打开后启动字幕。");
                 uint size; Check(capture.GetNextPacketSize(out size));
                 double peak = 0;
                 while (size > 0) {
@@ -194,6 +210,7 @@ static class WindowsDoubaoCaptions {
         } finally {
             if (format != IntPtr.Zero) Marshal.FreeCoTaskMem(format);
             Release(capture); Release(client); Release(device); Release(enumerator);
+            if (target != null) target.Dispose();
         }
     }
 }
