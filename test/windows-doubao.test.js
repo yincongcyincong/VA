@@ -38,7 +38,7 @@ test('Windows Doubao snapshot selects the newest completed reply and keeps the s
   assert.equal(parseWindowsDoubaoSnapshot(contentEditable).composer.key, 'node-16');
 });
 
-test('Windows Doubao refuses login and new-chat pages instead of binding an unstable conversation', () => {
+test('Windows Doubao refuses login and unrelated pages', () => {
   const login = snapshot();
   login.url = '';
   login.nodes.push({ kind: 'Button', name: '登录' });
@@ -46,6 +46,40 @@ test('Windows Doubao refuses login and new-chat pages instead of binding an unst
   login.nodes.pop();
   assert.throws(() => parseWindowsDoubaoSnapshot(login), { code: 'CLIENT_ROUTE' });
   assert.throws(() => parseWindowsDoubaoSnapshot({}), { code: 'CLIENT_HELPER' });
+});
+
+test('Windows Doubao binds a ready new chat and adopts only its verified first-message route', async () => {
+  let current = snapshot();
+  current.url = 'chrome://doubao-chat/chat';
+  current.route = '10:20:' + current.url;
+  current.nodes = [current.nodes[0], current.nodes[1], current.nodes[16]];
+  const calls = [];
+  const request = createWindowsDoubaoRequest('fixture', { request: async command => {
+    calls.push(command);
+    return current;
+  } });
+  const initial = await request({ op: 'inspect' });
+  assert.equal(initial.provisional, true);
+  assert.equal(initial.title, '豆包 · 新对话');
+  await request({ op: 'send', route: initial.route, text: '第一条\n完整提示词' });
+  assert.equal(calls.at(-1).op, 'send');
+  current.url += '/456';
+  current.route = '10:20:' + current.url;
+  current.nodes.push({ id: 20, parent: 1, kind: 'Text', name: '第一条 完整提示词' });
+  const adopted = await request({ op: 'inspect', route: initial.route, text: '第一条\n完整提示词' });
+  assert.equal(adopted.route, current.route);
+  assert.equal(adopted.provisional, false);
+  assert.deepEqual(calls.at(-1), { op: 'snapshot', route: initial.route, text: '第一条\n完整提示词' });
+  await assert.rejects(request({ op: 'inspect', route: initial.route }), { code: 'CLIENT_ROUTE' });
+  await assert.rejects(request({ op: 'inspect', route: initial.route, text: '其他消息' }), { code: 'CLIENT_ROUTE' });
+  current.route = '10:21:' + current.url;
+  await assert.rejects(request({ op: 'inspect', route: initial.route, text: '第一条 完整提示词' }), { code: 'CLIENT_ROUTE' });
+  current = snapshot();
+  current.nodes.push({ kind: 'Text', name: '第一条 完整提示词' });
+  await assert.rejects(request({ op: 'inspect', route: initial.route, text: '第一条 完整提示词' }), { code: 'CLIENT_ROUTE' });
+  current.url = 'chrome://doubao-chat/chat';
+  current.nodes = current.nodes.filter(node => node.kind !== 'Edit');
+  assert.throws(() => parseWindowsDoubaoSnapshot(current), { code: 'CLIENT_INPUT' });
 });
 
 test('Windows flattened chat trees exclude earlier answers and user prompts while a new turn is pending', () => {

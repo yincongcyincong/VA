@@ -26,8 +26,9 @@ export async function installWindowsDeepSeekBridge({
   if (previous.includes(row) && !previous.includes(registration)) {
     throw new ControlError('DEEPSEEK_PROFILE', 'DeepSeek 的 VA 桥接配置已被修改，请检查 desktop/cordis.patch.yml。');
   }
-  const source = await readFile(new URL('./windows-deepseek-plugin.js', import.meta.url));
-  const old = await readFile(plugin).catch(() => undefined);
+  let updated = false;
+  const sources = [['windows-bridge.mjs', 'windows-deepseek-plugin.js'],
+    ['client.js', 'deepseek-client.js'], ['package.json', 'deepseek-client-package.json']];
   const configured = previous.includes(registration);
   await mkdir(join(profile, 'va-harness'), { recursive: true });
   async function replace(path, data) {
@@ -35,12 +36,17 @@ export async function installWindowsDeepSeekBridge({
     try { await writeFile(temporary, data, { mode: 0o600 }); await rename(temporary, path); }
     finally { await rm(temporary, { force: true }); }
   }
-  if (!old?.equals(source)) await replace(plugin, source);
+  for (const [name, file] of sources) {
+    const source = await readFile(new URL('./' + file, import.meta.url));
+    const target = join(profile, 'va-harness', name);
+    const old = await readFile(target).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    if (!old?.equals(source)) { await replace(target, source); updated = true; }
+  }
   if (!configured) {
     if (await readFile(patch, 'utf8') !== previous) throw new ControlError('DEEPSEEK_PROFILE', 'DeepSeek 配置刚刚变更，请重试。');
     await replace(patch, previous + (previous.endsWith('\n') ? '' : '\n') + registration);
   }
-  return { restart: !configured || !old?.equals(source) };
+  return { restart: !configured || updated };
 }
 
 export async function runWindowsDeepSeek(agent, input, signal, { endpoint = windowsDeepSeekEndpoint() } = {}) {

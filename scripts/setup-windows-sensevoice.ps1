@@ -1,8 +1,9 @@
 param(
     [Parameter(Mandatory=$true)][string]$Python,
-    [string]$Destination = (Join-Path $PSScriptRoot '../build/sensevoice')
+    [string]$Destination = ''
 )
 $ErrorActionPreference = 'Stop'
+if (!$Destination) { $Destination = Join-Path $PSScriptRoot '../build/sensevoice' }
 if ([Environment]::OSVersion.Platform -ne 'Win32NT') { throw 'Windows only' }
 $Destination = [IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Path $Destination -Force | Out-Null

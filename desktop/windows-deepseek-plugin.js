@@ -1,12 +1,63 @@
 // Installed as a standalone .mjs in DeepSeek's desktop profile on Windows.
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
-import { dirname } from 'node:path';
+import { createConnection, createServer } from 'node:net';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export const name = 'va-windows-bridge';
 export const inject = ['sessionController'];
+
+// Standalone Windows role/navigation plugin: use VA's random named pipe,
+// keeping all system prompt and UI navigation data on this machine.
+export async function requestWindowsVA(command, { signal, endpoint = process.env.APPDATA &&
+  join(process.env.APPDATA, 'VA Desktop', 'control.endpoint') } = {}) {
+  if (!endpoint || signal?.aborted) return;
+  const id = await readFile(endpoint, 'utf8').catch(() => '');
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(id) || signal?.aborted) return;
+  return new Promise(resolve => {
+    const socket = createConnection({ path: '\\\\.\\pipe\\va-desktop-' + id, signal });
+    let buffer = '';
+    const finish = result => { clearTimeout(timer); socket.destroy(); resolve(result); };
+    const timer = setTimeout(finish, 1500);
+    socket.setEncoding('utf8');
+    socket.once('error', () => finish());
+    socket.once('close', () => finish());
+    socket.once('connect', () => socket.write(JSON.stringify(command) + '\n'));
+    socket.on('data', chunk => {
+      buffer += chunk;
+      if (buffer.length > 1024 * 1024) return finish();
+      const end = buffer.indexOf('\n');
+      if (end < 0) return;
+      try { const result = JSON.parse(buffer.slice(0, end)); finish(result.ok ? result : undefined); }
+      catch { finish(); }
+    });
+  });
+}
+
+export function registerWindowsRole(ctx, request = requestWindowsVA) {
+  ctx.inject(['systemPrompt'], host => {
+    host.systemPrompt.section({ name, order: 1000, text: '', interpolate: false });
+    host.on('system-prompt/assemble', async (_assembly, context, next) => {
+      const assembly = await next();
+      const session = context.agent?.session ?? context.session;
+      if (!/^session-[a-f0-9-]{36}$/iu.test(session?.id ?? '') || session.header?.origin === 'subagent') return assembly;
+      const role = await request({ type: 'deepseek-context', sessionId: session.id }, { signal: context.signal });
+      return { ...assembly, sections: assembly.sections.map(entry => entry.name === name
+        ? { ...entry, text: role?.prompt ?? '' } : entry) };
+    });
+  });
+  ctx.inject(['connection'], host => host.connection.fetch.register({
+    path: '/api/va-desktop-navigation', methods: ['GET'], requestBody: 'buffered',
+    async fetch(requestObject) {
+      if (!requestObject.headers.has('x-va-navigation')) return new Response(null, { status: 403 });
+      const done = new URL(requestObject.url).searchParams.get('done');
+      const result = await request({ type: 'deepseek-navigation', done });
+      const headers = { 'Cache-Control': 'no-store' };
+      return result?.navigation ? Response.json(result.navigation, { headers }) : new Response(null, { status: 204, headers });
+    },
+  }));
+}
 
 export async function bridgeTurn(controller, input, requestId, signal) {
   const { sessionId, prompt, message } = input;
@@ -97,6 +148,7 @@ export async function startWindowsDeepSeekBridge(controller, endpoint) {
 
 export async function apply(ctx, config) {
   if (process.platform !== 'win32') return;
+  registerWindowsRole(ctx);
   const close = await startWindowsDeepSeekBridge(ctx.sessionController, config.endpoint);
   ctx.on('dispose', close);
 }

@@ -8,6 +8,17 @@ import { ControlError } from '../lib/control.js';
 const system32 = join(process.env.SystemRoot || 'C:\\Windows', 'System32');
 const taskkill = join(system32, 'taskkill.exe');
 
+export async function openWindowsCodexDesktop(id, cwd, { openExternal } = {}) {
+  if (id != null && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(id)) return false;
+  const url = new URL(`codex://threads/${id ?? 'new'}`);
+  if (cwd) url.searchParams.set('path', cwd);
+  try {
+    const open = openExternal ?? (await import('electron')).shell.openExternal;
+    await open(url.href);
+    return true;
+  } catch { return false; }
+}
+
 // Wait for the normal close so the process releases its working directory. A
 // descendant can keep the inherited pipes open after the parent has exited.
 export function stopWindowsAgent(child, killTree = execFile) {
