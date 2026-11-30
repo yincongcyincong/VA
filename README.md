@@ -63,6 +63,8 @@ VA 快速使用
 
 DeepSeek 另有彩虹渐变细带泳装版，可以单独下载并手动导入 VA。[泳装版预览与下载](assets/optional-models/deepseek-swimwear/)
 
+DeepSeek 珍珠白蕾丝版配有白色过膝袜和吊袜带，也可单独下载并手动导入。[珍珠白蕾丝版预览与下载](assets/optional-models/deepseek-pearl-lace/)
+
 ## 启动
 
 在发布页下载对应平台的文件。macOS 13 或更新版本的 Apple 芯片 Mac 使用 DMG，把 `VA.app` 拖到「应用程序」。豆包实时通话字幕需要 macOS 26 和可用的本机中文语音识别。Windows x64 使用便携 ZIP，完整解压后运行 `VA-win32-x64/VA.exe`。[GitHub Releases](https://github.com/yincongcyincong/VA/releases/latest)
