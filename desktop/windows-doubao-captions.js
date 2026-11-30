@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { ControlError } from '../lib/control.js';
+import { actions as builtInActions, danceActions } from './actions.js';
 import { createDoubaoCaptions } from './doubao-captions.js';
 import { windowsAudioSource } from './windows-audio.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
@@ -18,20 +19,24 @@ export function windowsCaptionRecognition(config = {}) {
 
 // Conservative local phrase matching. Only select actions present in this
 // model's supported catalog; no cloud classifier or transcript upload.
+const danceLabels = danceActions.map(id => [id, builtInActions[id].label]);
+const declinedAction = new RegExp('(?:不要|不能|不想|不会|别|不必|无法).{0,20}(?:挥手|点头|鞠躬|跳.{0,4}舞|飞吻|摆姿势|'
+  + danceLabels.map(([, label]) => label).join('|') + ')', 'u');
+const danceCaptionRules = danceLabels.map(([id, label]) => [id, new RegExp('(?:我来|我给你|给你).{0,5}' + label, 'u')]);
+
 export function windowsCaptionAction(text, { actions = [], expressions = [] } = {}) {
-  if (/[“”「」『』"'`]/u.test(text) || /(?:不要|不能|不想|不会|别|不必|无法).{0,20}(?:挥手|点头|鞠躬|跳.{0,4}舞|飞吻|摆姿势|侧步摇摆|转身亮相|弹跳挥手)/u.test(text)) return undefined;
+  if (/[“”「」『』"'`]/u.test(text) || declinedAction.test(text)) return undefined;
+  const available = new Set(actions.map(action => action.id));
   const rules = [
     ['wave', /(?:我来|我向你|我朝你|给你|向你|朝你).{0,5}挥(?:挥)?手/u],
     ['nod', /(?:我|向你).{0,4}点(?:点)?头/u],
     ['bow', /(?:我|向你|给你).{0,5}鞠(?:个|一)?躬/u],
-    ['dance-side', /(?:我来|我给你|给你).{0,5}侧步摇摆/u],
-    ['dance-spin', /(?:我来|我给你|给你).{0,5}转身亮相/u],
-    ['dance-bounce', /(?:我来|我给你|给你).{0,5}弹跳挥手/u],
-    [(['dance-side', 'dance-spin', 'dance-bounce', 'dance'].find(id => actions.some(item => item.id === id))), /(?:我来|我给你|给你).{0,5}跳(?:一支|个|一段)?舞/u],
+    ...danceCaptionRules,
+    [[...danceActions, 'dance'].find(id => available.has(id)), /(?:我来|我给你|给你).{0,5}跳(?:一支|个|一段)?舞/u],
     ['kiss', /(?:给你|送你).{0,4}飞吻/u],
     ['pose', /(?:我来|我给你).{0,4}摆(?:个|一个)?姿势/u],
   ];
-  const action = rules.find(([id, pattern]) => actions.some(item => item.id === id) && pattern.test(text))?.[0];
+  const action = rules.find(([id, pattern]) => available.has(id) && pattern.test(text))?.[0];
   const expression = expressions.some(item => item.id === 'smile') && /我微笑/u.test(text) ? 'smile' : undefined;
   return action || expression ? { action, expression } : undefined;
 }

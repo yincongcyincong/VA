@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actions } from '../desktop/actions.js';
+import { actions, danceActions } from '../desktop/actions.js';
 import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
 import { danceMotion } from '../desktop/dance-motion.js';
 import { compilePerformance, describePerformance } from '../desktop/performance-config.js';
@@ -8,9 +8,12 @@ import { createSpeechMotion, smoothMouthWeight, textSpeechDuration } from '../de
 
 const model = { mode: 'vrm', clips: [], bones: ['head'], motions: Object.keys(actions), morphs: ['happy'] };
 
-test('built-in catalog has three visible dance and speaking actions', () => {
+test('built-in catalog exposes all six dance actions and three choices in other categories', () => {
   const catalog = describePerformance(compilePerformance({}), model);
-  for (const category of ['dance', 'speech', 'greeting', 'interaction', 'emotion', 'pose', 'idle']) {
+  assert.deepEqual(Object.entries(catalog.actions).filter(([, action]) => action.category === 'dance' && !action.alternate)
+    .map(([id]) => id), danceActions);
+  assert.equal(danceActions.length, 6);
+  for (const category of ['speech', 'greeting', 'interaction', 'emotion', 'pose', 'idle']) {
     assert.equal(Object.values(catalog.actions).filter(action => action.category === category && !action.alternate).length, 3);
   }
   assert.equal(catalog.actions.dance.alternate, true);
@@ -34,6 +37,11 @@ test('the current character and supported catalog drive input and reply actions'
   const catalog = describePerformance(compilePerformance({}), model);
   assert.deepEqual(requestedPerformance('请星神，跳三段舞吧', '星神', catalog), { dance: { action: undefined, count: 3 } });
   assert.equal(requestedPerformance('别跳舞', '星神', catalog), undefined);
+  assert.equal(requestedPerformance('别跳摆胯律动', '星神', catalog), undefined);
+  assert.deepEqual(requestedPerformance('跳一段妖娆的舞', '星神', catalog), { dance: { action: 'dance-sway', count: 1 } });
+  assert.deepEqual(requestedPerformance('给我表演两段手臂波浪', '星神', catalog), { dance: { action: 'dance-arm-wave', count: 2 } });
+  assert.deepEqual(doubaoReplyPerformance('我现在跳一段回眸转身。', '星神', catalog), { action: 'dance-twist' });
+  assert.deepEqual(replyPerformance('我来手臂波浪。', catalog), { speech: '我来手臂波浪。', action: 'dance-arm-wave' });
   assert.deepEqual(requestedPerformance('挥手', '星神', catalog), { action: 'wave' });
   assert.deepEqual(replyPerformance('嗨！\n[[va action=wave expression=smile]]', catalog),
     { speech: '嗨！', action: 'wave', expression: 'smile' });
@@ -156,15 +164,25 @@ test('sound peaks change the mouth while body gestures keep their own rhythm', (
 
 test('dance steps have bounded lift and movement while the spin still completes a full turn', () => {
   const dt = .01;
-  for (const action of ['dance', 'dance-side', 'dance-spin', 'dance-bounce']) {
+  for (const action of ['dance', ...danceActions]) {
     for (let time = dt; time < actions[action].seconds; time += dt) {
       const pose = danceMotion(action, time, 1);
       const previous = danceMotion(action, time - dt, 1);
       assert.ok(Math.abs(pose.x - previous.x) / dt < 3, action);
       assert.ok(Math.abs(pose.y - previous.y) / dt < 1.6, action);
       assert.ok(Math.abs(pose.yaw - previous.yaw) / dt < 2.2, action);
+      for (const [joint, axes] of Object.entries(pose.offsets ?? {})) {
+        for (const [axis, angle] of axes.entries()) {
+          assert.ok(Math.abs(angle) <= 1, `${action} ${joint}`);
+          assert.ok(Math.abs(angle - previous.offsets[joint][axis]) / dt < 2, `${action} ${joint}`);
+        }
+      }
     }
   }
   assert.ok(danceMotion('dance-bounce', .25, 1).y > .22);
   assert.equal(danceMotion('dance-spin', actions['dance-spin'].seconds, 1).yaw, Math.PI * 2);
+  assert.ok(Math.abs(danceMotion('dance-sway', .5, 1).offsets.hips[2]) > .15);
+  const armWave = danceMotion('dance-arm-wave', .5, 1);
+  assert.ok(Math.abs(armWave.offsets.rightWrist[2] + armWave.offsets.leftWrist[2]) > .2);
+  assert.ok(Math.abs(danceMotion('dance-twist', 1, 1).yaw) > .9);
 });
