@@ -64,3 +64,13 @@ export function smoothMouthWeight(current, target, dt) {
   const response = target > current ? 16 : 11;
   return current + (target - current) * (1 - Math.exp(-dt * response));
 }
+
+export function blendMouthMotion(talking, laugh, chuckle, smiling) {
+  const overlap = smiling ? smooth(talking.open / .52) : 0;
+  const lipSync = 1 - .23 * overlap;
+  return {
+    open: Math.max(talking.open * lipSync, laugh * .105 + chuckle * .028),
+    round: talking.round * lipSync,
+    smile: 1 - .52 * overlap,
+  };
+}

@@ -240,6 +240,8 @@ PMX 和 VRM 的内置动作取决于模型的骨骼和表情。GLB、glTF 和 FB
 
 ### 自定义动作
 
+角色空闲时会在原有呼吸和眨眼之间穿插待机动作。VA 每隔约 18–32 秒从当前模型支持的「待机」动作里选一个，例如左右观察、伸懒腰或放松站姿，连续两次会尽量选不同动作。待机动作保持静默，收到对白或动作指令时会让位。
+
 在「设置 → 动作」打开 `performance.json`。编辑并保存后点「重新加载配置」，也可执行 `va actions --reload`。配置出错时，VA 会保留上一份可用配置。配置路径可用 `VA_PERFORMANCE_CONFIG` 指定。
 
 ![动作设置中的类别、舞步预览和重新加载配置按钮](docs/screenshots/actions.png)
@@ -471,6 +473,14 @@ MCP 的 `va_camera` 可以把 JPEG 交给当前调用的 Agent。传入 `questio
 在 macOS 26 或更新版本中，打开「设置 → 语音 → 系统音频字幕」，选择视频或会议使用的语言，再打开开关。首次使用时，按系统提示允许 VA 在「屏幕与系统音频录制」中录制系统音频。VA 会转写各应用播放的声音，字幕显示在角色旁和设置里。关闭设置窗口后仍可使用，关闭开关或退出 VA 会停止采集。在系统音频字幕与豆包通话字幕之间切换时，先关闭当前字幕。
 
 字幕在本机生成，首次使用某种语言时可能需要下载语音识别模型。系统音频字幕仅实时处理播放声音。想显示译文，可以在开启字幕前选择目标语言，并在 macOS「通用 → 语言与地区 → 翻译语言」下载对应的语言包。设置页只显示与当前原文对应的译文。翻译未完成或语言包缺失时，可以先看原文。
+
+```bash
+va config run system-captions-status --json
+va config run system-captions-start '{"language":"en-US","translateTo":"zh-CN"}' --json
+va config run system-captions-stop --json
+```
+
+状态查询返回支持的语言和当前字幕。省略 `translateTo` 时只显示原文。MCP 使用 `va_config_run` 的同名操作，启动时把语言放进 `parameters`。 [va-desktop Skill](skills/va-desktop/SKILL.md)
 
 ## 语音和口型
 

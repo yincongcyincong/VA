@@ -655,6 +655,11 @@ async function prepareSystemCaptions() {
   function render(next) {
     state = next;
     const running = state.phase !== 'idle';
+    if (running) {
+      source.value = state.language;
+      target.value = state.translateTo ?? '';
+      updateTranslationChoices();
+    }
     toggle.checked = running;
     toggle.disabled = pending;
     source.disabled = target.disabled = pending || running;

@@ -301,7 +301,7 @@ def face_features(mesh, rig, vrm, landmarks, center_height):
     material.use_nodes = True
     material.node_tree.nodes.clear()
     emission = material.node_tree.nodes.new('ShaderNodeEmission')
-    emission.inputs['Color'].default_value = (.018, .0018, .004, 1)
+    emission.inputs['Color'].default_value = (.075, .015, .028, 1)
     output = material.node_tree.nodes.new('ShaderNodeOutputMaterial')
     material.node_tree.links.new(emission.outputs[0], output.inputs['Surface'])
     geometry.materials.append(material)
