@@ -14,11 +14,11 @@ def emit(event):
     print(json.dumps(event, ensure_ascii=False), flush=True)
 
 
-def load_models(folder):
+def load_models(folder, language='auto'):
     import sherpa_onnx
     recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
         model=str(folder / 'model.int8.onnx'), tokens=str(folder / 'tokens.txt'),
-        language='auto', use_itn=True, num_threads=2, provider='cpu')
+        language=language, use_itn=True, num_threads=2, provider='cpu')
     config = sherpa_onnx.VadModelConfig()
     config.sample_rate = 16000
     config.silero_vad.model = str(folder / 'silero_vad.onnx')
@@ -82,6 +82,7 @@ def main():
     parser.add_argument('--doubao', action='store_true')
     parser.add_argument('--microphone', action='store_true')
     parser.add_argument('--agent-pcm', action='store_true')
+    parser.add_argument('--language', choices=['zh-CN', 'en-US', 'ja-JP', 'ko-KR'])
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--test-wav', type=Path)
     args = parser.parse_args()
@@ -90,7 +91,8 @@ def main():
     if not (args.check or args.test_wav) and not (args.system_output or args.microphone or args.doubao or args.agent_pcm):
         raise ValueError('请先明确同意采集默认扬声器的混合声音。')
     import numpy as np
-    recognizer, vad = load_models(args.model_directory)
+    language = {'zh-CN': 'zh', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'ko'}.get(args.language, 'auto')
+    recognizer, vad = load_models(args.model_directory, language)
     if args.check:
         emit({'type': 'check', 'ok': True, 'engine': 'sensevoice'})
         return

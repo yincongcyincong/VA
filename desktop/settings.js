@@ -362,6 +362,10 @@ function renderVoice(settings) {
   }
   recognitionForm.hidden = !config.recognition;
   if (config.recognition) {
+    if (recognitionForm.elements.language &&
+        recognitionForm.elements.language.value === (previousRecognition?.language ?? '')) {
+      recognitionForm.elements.language.value = config.recognition.language ?? '';
+    }
     for (const [key, value] of Object.entries(config.recognition)) {
       const field = recognitionForm.elements[key];
       if (!previousRecognition || field.value === previousRecognition[key]) field.value = value;
@@ -545,6 +549,7 @@ async function updateVoice(change) {
   const model = voiceScope === 'model' && change !== undefined ? voiceSettings.modelVoice.model : undefined;
   try {
     const config = model ? await window.va.modelVoiceConfig({ model, voice: change }) : await window.va.voiceConfig(change);
+    if (config.recognition) (await import('./windows-settings.js')).prepareWindowsRecognition(config.recognition);
     if (request === voiceRequest) {
       renderVoice(config);
       if (voiceEditorKey === editor && change !== undefined) {
@@ -654,6 +659,7 @@ document.getElementById('voice-config').addEventListener('click', async () => {
 
 async function prepareSystemCaptions() {
   const initial = await window.va.systemCaptions();
+  if (initial.platform === 'win32') return (await import('./windows-settings.js')).prepareWindowsSystemCaptions(initial);
   if (initial.platform !== 'darwin') return;
   const element = name => document.getElementById('system-captions-' + name);
   const source = element('language');
@@ -774,6 +780,7 @@ recognitionForm.addEventListener('submit', async event => {
   button.disabled = true;
   try {
     const recognition = Object.fromEntries(['engine', 'python', 'modelDirectory'].map(key => [key, recognitionForm.elements[key].value]));
+    if (voiceSettings?.recognition && recognitionForm.elements.language) recognition.language = recognitionForm.elements.language.value;
     renderVoice(await window.va.voiceConfig({ recognition }));
     setText(feedback, '已保存，智能体语音输入和豆包字幕共用此引擎。');
   } catch (error) { setText(feedback, error.message); }

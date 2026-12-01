@@ -114,7 +114,8 @@ test('3D model gallery searches built-in and imported names', async () => {
     { label: 'VA 封面角色', builtIn: true, size: 20 },
   ];
   const source = await readFile(new URL('../desktop/model-gallery.js', import.meta.url), 'utf8');
-  runInNewContext(source.replace(/^import .+;\n/gm, ''), {
+  const normalized = process.platform === 'win32' ? source.replaceAll('\r\n', '\n') : source;
+  runInNewContext(normalized.replace(/^import .+;\n/gm, ''), {
     document, translate, setText, t, MutationObserver: class { observe() {} },
     window: { va: { modelLibrary: async () => models, onModelPreview: () => {} } },
   });

@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { registerHooks } from 'node:module';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, protocol, systemPreferences } from 'electron';
 
 const [, , root, profile] = process.argv;
+if (root.endsWith('.asar')) {
+  Object.defineProperty(app, 'isPackaged', { value: true });
+  Object.defineProperty(process, 'resourcesPath', { value: dirname(root) });
+}
 const data = join(profile, 'VA Desktop');
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 app.commandLine.appendSwitch('mute-audio');
@@ -48,6 +52,7 @@ async function verify() {
   const control = pathToFileURL(join(root, 'lib/control.js')).href;
   const speech = pathToFileURL(join(root, 'desktop/speech.js')).href;
   const music = pathToFileURL(join(root, 'desktop/windows-music.js')).href;
+  const captions = pathToFileURL(join(root, 'desktop/windows-system-captions.js')).href;
   const controlStub = 'data:text/javascript,' + encodeURIComponent(`
     export { ControlError } from ${JSON.stringify(control + '?original')};
     export let handle;
@@ -84,9 +89,25 @@ async function verify() {
       return child;
     }
   `);
+  const captionsStub = 'data:text/javascript,' + encodeURIComponent(`
+    import { createWindowsSystemCaptions as create } from ${JSON.stringify(captions + '?original')};
+    import { EventEmitter } from 'node:events';
+    import { PassThrough } from 'node:stream';
+    export let child;
+    export function createWindowsSystemCaptions(options) {
+      return create({ ...options, launch(binary, args, settings) {
+        if (!args.includes('--system-output') || args.includes('--listen') || !settings.windowsHide) throw Error('Unexpected capture scope');
+        child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stdin: new PassThrough(), exitCode: null, signalCode: null });
+        const current = child;
+        current.kill = () => { current.signalCode = 'SIGTERM'; current.stdout.end(); current.emit('exit'); };
+        return child;
+      } });
+    }
+  `);
   const hook = registerHooks({ resolve(specifier, context, next) {
     const result = next(specifier, context);
-    const stub = result.url === control ? controlStub : result.url === speech ? speechStub : result.url === music ? musicStub : null;
+    const stub = result.url === control ? controlStub : result.url === speech ? speechStub : result.url === music ? musicStub
+      : result.url === captions ? captionsStub : null;
     return stub ? { url: stub, shortCircuit: true } : result;
   } });
   const channel = await import(controlStub);
@@ -183,6 +204,27 @@ async function verify() {
     window.webContents.getURL() === 'va-app://desktop/settings.html'), 'Windows settings');
   assert.equal(settings.isMenuBarVisible(), false);
   const evaluate = code => settings.webContents.executeJavaScript(code);
+  const configRun = (target, value) => command({ type: 'configuration', operation: 'run', target, value });
+  const diagnostics = await configRun('doctor');
+  assert.equal(diagnostics.platform, 'win32');
+  assert.ok(diagnostics.checks.some(item => item.id === 'desktop' && item.status === 'ok'));
+  const captionStatus = await configRun('system-captions-status');
+  assert.equal(captionStatus.supported, true);
+  assert.equal(captionStatus.translationSupported, false);
+  await until(() => evaluate("!document.getElementById('system-captions-panel').hidden"), 'Windows system captions panel');
+  assert.equal(await evaluate("document.getElementById('system-captions-target').closest('label').hidden"), true);
+  await assert.rejects(configRun('system-captions-start', { language: 'en-US', translateTo: 'zh-CN' }), { code: 'CAPTION_TRANSLATION_UNSUPPORTED' });
+  const system = await import(captionsStub);
+  assert.equal(system.child, undefined);
+  await configRun('system-captions-start', { language: 'en-US', translateTo: '' });
+  system.child.stdout.write('{"type":"ready","message":"ready"}\n');
+  system.child.stdout.write('{"type":"caption","text":"Windows test captions","final":true}\n');
+  assert.equal((await configRun('system-captions-status')).text, 'Windows test captions');
+  await until(() => evaluate("document.getElementById('system-captions-text').textContent === 'Windows test captions'"), 'Windows caption text');
+  await command({ type: 'configuration', operation: 'set', target: 'voice', value: { recognition: { language: 'en-US' } } });
+  assert.equal(system.child.signalCode, 'SIGTERM');
+  assert.equal((await configRun('system-captions-status')).phase, 'idle');
+  await until(() => evaluate("document.querySelector('#speech-recognition-form [name=language]')?.value === 'en-US'"), 'Windows recognition language setting');
   await until(() => evaluate("!!document.getElementById('windows-music-form')"), 'music model settings');
   assert.equal(await evaluate("document.getElementById('character').hidden"), true);
   await command({ type: 'configuration', operation: 'set', target: 'agent', value: {
@@ -203,7 +245,8 @@ async function verify() {
   hook.deregister();
   await writeFile(join(profile, 'result.json'), JSON.stringify({ camera: true, photoQuestion: true,
     isolatedAgent: true, selfie: true, independentPlayback: true, stopSpeaking: true,
-    musicDance: true, pauseWhenHidden: true, windowsSettings: true, deepseekRole: true, captionSources: true }));
+    musicDance: true, pauseWhenHidden: true, windowsSettings: true, deepseekRole: true, captionSources: true,
+    systemCaptions: true, recognitionLanguage: true }));
 }
 
 let failed = false;

@@ -1,5 +1,26 @@
 # Windows 版本适配与本机测试
 
+## 2026-12-01 更新对齐
+
+核对本日 6 个提交（`7c5797a..ce4bc40`）：舞步与手势、待机和服装物理使用共用渲染模块，Windows 自动使用新版实现；参考录音 TTS、Antigravity 的 JSON 流会话与 ACP 绑定检查、中英文界面、交互诊断及安装包内的 CLI 已有 Windows 路径。
+
+补齐以下 Windows 独立逻辑：
+
+- 「语音 → 系统音频字幕」使用 Windows 系统识别或已配置的 SenseVoice，为默认扬声器的全部播放声音生成字幕。开启开关即同意此来源；默认关闭，不保存录音，不向 Agent 发送字幕。与豆包字幕互斥，停止、切换识别设置或退出时释放采集，取消尚未完成的启动。
+- Windows 暂无对应的本机翻译实现，设置页明确说明并隐藏翻译选项，CLI/MCP 的 `translateTo` 必须为空；非空请求会明确拒绝。不会把字幕转交云端翻译。
+- 「语音 → 语音识别」增加识别语言，保存到 `voice.recognition.language`；空值沿用自动／系统默认。系统引擎使用已安装的对应语音组件，缺失时明确报错；SenseVoice 支持中文、英文、日文、韩文和自动识别。选择会同时作用于 Agent 的回声消除 PCM 输入、备用麦克风输入及豆包字幕。修改后需重新开启监听。
+- 修复 Windows 检出 CRLF 文件时，模型库测试未正确移除 ES 模块导入的问题。
+
+```powershell
+node bin/va.js config set voice '{"recognition":{"language":"en-US"}}' --json
+node bin/va.js config run system-captions-status --json
+# 只有用户明确要求转写系统声音时才启动：
+node bin/va.js config run system-captions-start '{"language":"zh-CN","translateTo":""}' --json
+node bin/va.js config run system-captions-stop --json
+```
+
+完整单测 181 项通过、2 项跳过；Windows 源码及打包 ASAR 的桌面冒烟测试通过，x64 打包、安装目录 `va.cmd --help`、原生音频自检和识别语言探测通过。新增测试使用模拟字幕和虚拟媒体设备，覆盖启动前拒绝不支持的翻译／语言、选定引擎和语言、停止释放、丢弃过期结果、设置同步及打包后的实际 ASAR。macOS 保留原有入口和实现，本机未进行 macOS 实机验证。
+
 ## 2026-11-30 体验对齐
 
 - Windows 优先通过 `codex://threads/…` 打开 Codex 桌面会话，分发失败再回退终端。本机已核对 Codex 的协议注册并验证当前会话链接分发。

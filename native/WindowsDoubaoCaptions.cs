@@ -25,8 +25,19 @@ static class WindowsDoubaoCaptions {
             Emit(new { type = "error", message = "Windows 通话字幕失败：" + error.Message });
         done.Set();
     }
-    static RecognizerInfo Preferred() {
+    static string Language(string[] args) {
+        int index = Array.IndexOf(args, "--language");
+        if (index < 0) return null;
+        if (index + 1 >= args.Length) throw new ArgumentException("请选择有效的识别语言。");
+        return args[index + 1];
+    }
+    static RecognizerInfo Preferred(string language = null) {
         var all = SpeechRecognitionEngine.InstalledRecognizers();
+        if (!String.IsNullOrEmpty(language)) {
+            var selected = all.FirstOrDefault(x => String.Equals(x.Culture.Name, language, StringComparison.OrdinalIgnoreCase));
+            if (selected == null) throw new InvalidOperationException("未安装 Windows 语音识别语言 " + language + "，请在系统语言设置中安装对应语音组件。");
+            return selected;
+        }
         var info = all.FirstOrDefault(x => x.Culture.Name == "zh-CN")
             ?? all.FirstOrDefault(x => x.Culture.Name == CultureInfo.CurrentUICulture.Name) ?? all.FirstOrDefault();
         if (info == null) throw new InvalidOperationException("请在 Windows 语言选项安装本机语音识别组件。");
@@ -44,7 +55,7 @@ static class WindowsDoubaoCaptions {
     static int Main(string[] args) {
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Contains("--self-test")) return PcmConverter.SelfTest();
-        if (args.Contains("--agent-pcm")) return AgentPCM();
+        if (args.Contains("--agent-pcm")) return AgentPCM(args);
         try {
             bool doubao = args.Contains("--doubao");
             if (args.Contains("--audio-capabilities")) {
@@ -64,10 +75,11 @@ static class WindowsDoubaoCaptions {
                     Capture(pcm, "SenseVoice", microphoneInput, doubao);
                 return 0;
             }
-            var info = Preferred();
+            var info = Preferred(Language(args));
             if (args.Contains("--recognition-test")) return RecognitionTest(info);
             if (args.Contains("--probe")) {
-                Emit(new { type = "probe", scope = "default-output-mix", language = info.Culture.Name });
+                Emit(new { type = "probe", scope = "default-output-mix", language = info.Culture.Name,
+                    languages = SpeechRecognitionEngine.InstalledRecognizers().Select(x => x.Culture.Name).ToArray() });
                 return 0;
             }
             if (!args.Contains("--system-output") && !doubao) throw new InvalidOperationException("请先明确选择要采集的音频。");
@@ -122,9 +134,9 @@ static class WindowsDoubaoCaptions {
         }
         return failed == 0 ? 0 : 1;
     }
-    static int AgentPCM() {
+    static int AgentPCM(string[] args) {
         try {
-            var info = Preferred();
+            var info = Preferred(Language(args));
             using (var stream = new PcmStream())
             using (var engine = Recognizer(info)) {
                 engine.SetInputToAudioStream(stream, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
