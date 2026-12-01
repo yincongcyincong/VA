@@ -24,10 +24,12 @@ test('the VA CLI exposes the configuration catalog and validates requests withou
   t.after(() => rm(fixtures, { recursive: true, force: true }));
   const catalog = execute(['config', 'list']);
   assert.ok(catalog.sections.character);
+  assert.ok(catalog.sections.agent.input.properties.localAgent.properties.provider.enum.includes('antigravity'));
   assert.ok(catalog.operations['chat-clear-sessions']);
   assert.ok(catalog.sections.desktop.input.properties.windowPosition);
   assert.ok(catalog.operations['model-preview']);
   assert.ok(catalog.operations['agent-voice-start']);
+  assert.ok(catalog.operations.doctor);
   assert.ok(catalog.operations['system-captions-start'].input.properties.language);
   if (process.platform === 'win32') {
     assert.ok(catalog.operations['voice-recognition-status']);
@@ -70,6 +72,7 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   const { tools } = await client.listTools();
   assert.ok(tools.some(tool => tool.name === 'va_actions' && tool.annotations?.readOnlyHint));
   assert.ok(tools.some(tool => tool.name === 'va_observe'));
+  assert.ok(tools.some(tool => tool.name === 'va_doctor' && tool.annotations?.readOnlyHint));
   assert.ok(tools.some(tool => tool.name === 'va_camera' && tool.inputSchema.properties.question));
   const selfie = tools.find(tool => tool.name === 'va_selfie').inputSchema.properties;
   assert.ok(selfie.action && selfie.expression);
@@ -80,6 +83,7 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   const call = async (name, args) => client.callTool({ name, arguments: args });
   const config = await call('va_config_list', {});
   const catalog = JSON.parse(config.content[0].text);
+  assert.ok(catalog.sections.agent.input.properties.localAgent.properties.antigravity.properties.command);
   assert.equal(catalog.operations['chat-sessions'].description.includes('Agent'), true);
   for (const operation of ['chat-bind-current', 'agent-voice-status', 'agent-voice-start', 'agent-voice-stop', 'deepseek-install-role',
     'model-preview', 'doubao-client-open', 'doubao-client-read', 'permissions-status', 'permissions-open',

@@ -2,6 +2,9 @@ import { ControlError } from '../lib/control.js';
 import { actionCategories, danceActions, performanceId } from './actions.js';
 import { defaultRoleBackground } from './config.js';
 import { danceIntent } from './dance-intent.js';
+import { translate } from './i18n.js';
+import { defaultLanguage } from './preferences.js';
+import { responseLanguage } from './prompt-language.js';
 
 const actionWords = {
   wave: ['挥挥手', '打个招呼'], nod: ['点点头'], bow: ['鞠个躬'], laugh: ['哈哈大笑', '笑'],
@@ -15,23 +18,41 @@ const quotes = /[“”「」『』"'‘’`]/u;
 const normalize = value => value.normalize('NFKC').trim().toLowerCase();
 const fillName = (text, name) => text?.replaceAll('{{name}}', () => name);
 
+const roleTools = [
+  '用 CLI 操作桌面角色',
+  '能在 VA 所在的电脑执行命令时，先用 `va actions --supported --json` 确认可用动作和表情。按用户请求挑选实际支持的编号。在项目目录也可以用 `./bin/va.js` 运行相同命令。',
+  '- 用 `va act wave` 挥手、`va act pose-heart` 比心、`va act kiss` 飞吻。',
+  '- 用 `va act dance-side` 跳侧步摇摆、`va act dance-sway` 跳摆胯律动，其他舞步见当前模型的可用清单。',
+  '- 用 `va act wave --expression smile` 同时挥手和微笑。',
+  '- 用 `va express smile` 换表情，用 `va say "你好呀！"` 朗读。',
+  '- 用 `va stop` 停止当前动作，用 `va selfie --out /tmp/va-selfie.png --action pose-heart --expression smile --json` 比心自拍。',
+  '- 用户明确要求使用实体摄像头时，用 `va camera --out /tmp/va-camera.jpg` 拍一张照片，或用 `va camera --ask "照片里有什么？"` 发起照片问答。',
+  '执行成功后直接回应用户，避免通过回复重复触发同一个动作。',
+];
+const shippedRoleLines = [defaultRoleBackground, ...roleTools,
+  '- 动作静默播放。用 `va say "你好呀！"` 单独朗读，动作和朗读可以同时进行。',
+  '用户明确要求使用实体摄像头时，用 `va camera --out ./va-camera.jpg` 拍照，或用 `va camera --ask "照片里有什么？" --agent codex` 发起照片问答。'];
+const roleTranslations = new Map(shippedRoleLines.flatMap(source => {
+  const english = translate('en', source);
+  const variants = [[source, english]];
+  if (source.includes('/tmp/va-selfie.png')) {
+    variants.push([source.replace('/tmp/va-selfie.png', './va-selfie.png'), english.replace('/tmp/va-selfie.png', './va-selfie.png')]);
+  }
+  return variants.flatMap(([chinese, english]) => [[chinese, { 'zh-CN': chinese, en: english }],
+    [english, { 'zh-CN': chinese, en: english }]]);
+}));
+
+export function localizeRolePrompt(prompt, language) {
+  return prompt?.replace(/^[^\r\n]+$/gmu, line => roleTranslations.get(line)?.[language] ?? line);
+}
+
 export function createRolePrompt(background, previousInstructions = '', previousName = 'VA') {
   const knownNames = [previousName, 'VA', '阿哈', '星神', 'Gemini', 'Gemini 娘'];
   const legacyDefault = knownNames.some(name => fillName(defaultRoleBackground, name) === background);
   return [
     previousInstructions.trim(),
     !background || legacyDefault ? defaultRoleBackground : background,
-    [
-      '用 CLI 操作桌面角色',
-      '能在 VA 所在的电脑执行命令时，先用 `va actions --supported --json` 确认可用动作和表情。按用户请求挑选实际支持的编号。在项目目录也可以用 `./bin/va.js` 运行相同命令。',
-      '- 用 `va act wave` 挥手、`va act pose-heart` 比心、`va act kiss` 飞吻。',
-      '- 用 `va act dance-side` 跳侧步摇摆、`va act dance-sway` 跳摆胯律动，其他舞步见当前模型的可用清单。',
-      '- 用 `va act wave --expression smile` 同时挥手和微笑。',
-      '- 用 `va express smile` 换表情，用 `va say "你好呀！"` 朗读。',
-      '- 用 `va stop` 停止当前动作，用 `va selfie --out /tmp/va-selfie.png --action pose-heart --expression smile --json` 比心自拍。',
-      '- 用户明确要求使用实体摄像头时，用 `va camera --out /tmp/va-camera.jpg` 拍一张照片，或用 `va camera --ask "照片里有什么？"` 发起照片问答。',
-      '执行成功后直接回应用户，避免通过回复重复触发同一个动作。',
-    ].join('\n'),
+    roleTools.join('\n'),
     '{{actionCommands}}',
   ].filter(Boolean).join('\n\n');
 }
@@ -49,71 +70,95 @@ export function requestsSelfie(text, name) {
     || /^(?:please\s+)?send(?:\s+me)?\s+(?:a|your)\s+selfie[.!?]*$/iu.test(text.trim());
 }
 
-export function characterPerformancePrompt(character, catalog, { style = 'text', dance = true } = {}) {
+export function characterPerformancePrompt(character, catalog, { style = 'text', dance = true, language = defaultLanguage } = {}) {
+  const copy = (source, ...values) => translate(language, source, ...values);
   const actions = Object.entries(catalog.actions).filter(([, action]) => action.supported);
+  const describeAction = ([id, action]) => copy('- {0}（{1}） · va act {0}', id, copy(action.label));
   const actionList = Object.entries(actionCategories).flatMap(([category, label]) => {
     const group = actions.filter(([, action]) => !action.alternate && (action.category ?? 'custom') === category);
-    return group.length ? [label, ...group.map(([id, action]) => `- ${id}（${action.label}） · va act ${id}`)] : [];
+    return group.length ? [copy(label), ...group.map(describeAction)] : [];
   });
   const alternate = actions.filter(([, action]) => action.alternate);
-  if (alternate.length) actionList.push('用户指定时可调用的兼容动作',
-    ...alternate.map(([id, action]) => `- ${id}（${action.label}） · va act ${id}`));
-  const expressions = catalog.supportedExpressions.map(id => `- ${id}（${catalog.expressions[id]}） · va express ${id}`);
-  const commands = `当前模型可用动作\n${actionList.join('\n') || '暂无'}\n\n当前模型可用表情\n${expressions.join('\n') || '暂无'}`;
+  if (alternate.length) actionList.push(copy('用户指定时可调用的兼容动作'), ...alternate.map(describeAction));
+  const expressions = catalog.supportedExpressions.map(id => copy('- {0}（{1}） · va express {0}', id, copy(catalog.expressions[id])));
+  const commands = [copy('当前模型可用动作'), actionList.join('\n') || copy('暂无'), '',
+    copy('当前模型可用表情'), expressions.join('\n') || copy('暂无')].join('\n');
   const hasCommandSlot = character.prompt?.includes('{{actionCommands}}');
-  const role = fillName(character.prompt, character.name)
+  const role = fillName(localizeRolePrompt(character.prompt, language), character.name)
     ?.replace(/^- (?:每个动作都可以用 `--say`|用 `va act talk-natural --say\b)[^\r\n]*(?:\r?\n|$)/gmu, '')
     .replaceAll('{{actionCommands}}', () => commands);
   return [
-    `你的 VA 桌面角色名是 ${JSON.stringify(character.name)}。这条身份说明优先于会话里的旧角色设定。平时用「我」自称，需要自报姓名时使用当前角色名。默认用「你」称呼用户，用户明确要求使用某个称呼时按其要求称呼。历史角色名和模型文件名只用于理解之前的内容。`,
+    copy('你的 VA 桌面角色名是 {0}。这条身份说明优先于会话里的旧角色设定。平时用「我」自称，需要自报姓名时使用当前角色名。默认用「你」称呼用户，用户明确要求使用某个称呼时按其要求称呼。历史角色名和模型文件名只用于理解之前的内容。', JSON.stringify(character.name)),
     role,
-    '根据用户的请求和你即将说出的回复选择动作和表情。问好时挥手，同意时点头，正式感谢时鞠躬，遇到趣事时大笑。可以用喜悦、惊讶或难过回应当下情绪，也可以在合适的庆祝场合主动表演。平常聊天用自然语气即可。',
-    '动作和自拍工具静默执行。需要说的话只写进最终回复正文，由已开启的自动朗读播放。这条规则优先于历史提示词里的动作对白要求。',
-    '用户明确要求的动作优先。VA 可直接响应明确请求。若本轮已经收到 VA 的动作安排反馈，正常回应即可。一次回复最多主动选择一个动作和一个表情。提到、引用或否定某个动作时保持原状。',
-    dance ? '想主动跳舞时，选一种可用舞步。' : '本接入已关闭主动跳舞，用户明确要求时仍可由 VA 处理。',
-    '用户要求在某个动作或表情下自拍时，直接给自拍工具传入当前模型支持的 action 和 expression 编号。CLI 对应 `va selfie --action <动作> --expression <表情>`。两个参数均可省略。由有附件能力的频道或自拍工具发送图片。自拍成功后只交付图片。拍摄或发送失败时说明原因。',
-    '只有用户明确要求使用实体摄像头时，才调用 `va_camera` 或 `va camera` 拍照。用户询问照片内容时，读取照片或用照片问答，按用户问题回复。',
+    copy('根据用户的请求和你即将说出的回复选择动作和表情。问好时挥手，同意时点头，正式感谢时鞠躬，遇到趣事时大笑。可以用喜悦、惊讶或难过回应当下情绪，也可以在合适的庆祝场合主动表演。平常聊天用自然语气即可。'),
+    copy('动作和自拍工具静默执行。需要说的话只写进最终回复正文，由已开启的自动朗读播放。这条规则优先于历史提示词里的动作对白要求。'),
+    copy('用户明确要求的动作优先。VA 可直接响应明确请求。若本轮已经收到 VA 的动作安排反馈，正常回应即可。一次回复最多主动选择一个动作和一个表情。提到、引用或否定某个动作时保持原状。'),
+    copy(dance ? '想主动跳舞时，选一种可用舞步。' : '本接入已关闭主动跳舞，用户明确要求时仍可由 VA 处理。'),
+    copy('用户要求在某个动作或表情下自拍时，直接给自拍工具传入当前模型支持的 action 和 expression 编号。CLI 对应 `va selfie --action <动作> --expression <表情>`。两个参数均可省略。由有附件能力的频道或自拍工具发送图片。自拍成功后只交付图片。拍摄或发送失败时说明原因。'),
+    copy('只有用户明确要求使用实体摄像头时，才调用 `va_camera` 或 `va camera` 拍照。用户询问照片内容时，读取照片或用照片问答，按用户问题回复。'),
     !hasCommandSlot && commands,
-    style === 'text'
+    copy(style === 'text'
       ? '本地文本会话的动作必须通过工具执行，此规则取代历史提示词中通过回复触发动作的要求。普通聊天直接回复正文。需要表演时调用 `va_perform`，传入当前模型支持的 `action` 或 `expression`，也可以同时传入两者。若没有 MCP 工具但可以执行本机命令，就通过终端实际调用 `va perform`。动作在后台播放，工具返回任务 ID 后即可回复。用户可见的回复只写自然语言正文，禁止输出 VA 动作标记、命令或工具参数来触发动作。工具不可用且 VA 未安排表演时，继续正常回复，用户明确要求表演时说明本轮无法执行。'
-      : '用自然语言表达本轮主动表演的意图。将「我来挥手」「我来侧步摇摆」或「我露出微笑」这类第一人称短句单独说完，名称使用上面列出的动作或表情。正常聊天时直接说话。',
+      : '用自然语言表达本轮主动表演的意图。将「我来挥手」「我来侧步摇摆」或「我露出微笑」这类第一人称短句单独说完，名称使用上面列出的动作或表情。正常聊天时直接说话。'),
+    responseLanguage(language),
   ].filter(Boolean).join('\n\n');
 }
 
-export function chatPerformancePrompt(character, catalog, extra = '', style = 'text') {
-  return [fillName(extra, character.name), characterPerformancePrompt(character, catalog, { style })].filter(Boolean).join('\n\n');
+export function chatPerformancePrompt(character, catalog, extra = '', style = 'text', language = defaultLanguage) {
+  return [fillName(extra, character.name), characterPerformancePrompt(character, catalog, { style, language })].filter(Boolean).join('\n\n');
 }
 
-export function doubaoVoicePrompt(character, catalog) {
+export function doubaoVoicePrompt(character, catalog, language = defaultLanguage) {
+  const copy = (source, ...values) => translate(language, source, ...values);
   const supported = Object.values(catalog.actions).filter(action => action.supported);
-  const dances = supported.filter(action => action.category === 'dance').map(action => action.label);
+  const dances = supported.filter(action => action.category === 'dance');
   const gestures = supported.filter(action => !action.alternate && !['dance', 'idle', 'speech'].includes(action.category))
     .map(action => action.label);
   const faces = catalog.supportedExpressions.map(id => catalog.expressions[id]).filter(Boolean);
   const examples = [
-    dances.length > 0 && `「我现在跳一段${dances.find(label => label !== catalog.actions.dance?.label) ?? dances[0]}」`,
-    catalog.supportedExpressions.includes('smile') && '「我露出一个微笑」',
+    dances.length > 0 && copy('「我现在跳一段{0}」', copy((dances.find(action => action.label !== catalog.actions.dance?.label) ?? dances[0]).label)),
+    catalog.supportedExpressions.includes('smile') && copy('「我露出一个微笑」'),
   ].filter(Boolean);
+  const list = names => names.map(name => copy(name)).join(copy('、'));
   return [
-    `你在我的桌面上有一个叫「${character.name}」的身体。VA 会根据你在通话中的回复调整桌面角色的动作和表情。`,
-    dances.length > 0 && `可以跳的舞步有${dances.join('、')}。`,
-    gestures.length > 0 && `可以做的动作有${gestures.join('、')}。`,
-    faces.length > 0 && `可以做的表情有${faces.join('、')}。`,
-    examples.length > 0 && `如果你想现在表演，可以像${examples.join('或')}这样自然地说。`,
-    '你照常聊天就好。',
-  ].filter(Boolean).join('');
+    copy('你在我的桌面上有一个叫「{0}」的身体。VA 会根据你在通话中的回复调整桌面角色的动作和表情。', character.name),
+    dances.length > 0 && copy('可以跳的舞步有{0}。', list(dances.map(action => action.label))),
+    gestures.length > 0 && copy('可以做的动作有{0}。', list(gestures)),
+    faces.length > 0 && copy('可以做的表情有{0}。', list(faces)),
+    examples.length > 0 && copy('如果你想现在表演，可以像{0}这样自然地说。', examples.join(copy('或'))),
+    copy('你照常聊天就好。'),
+    responseLanguage(language),
+  ].filter(Boolean).join(language === 'en' ? ' ' : '');
+}
+
+function matchesPerformance(text, id, label, synonyms = []) {
+  return [id, label, translate('en', label), ...synonyms].some(word => word && normalize(word) === text);
 }
 
 function findPerformance(text, catalog, expressionOnly = false) {
   if (!expressionOnly) {
     const action = Object.entries(catalog.actions).find(([id, entry]) => entry.supported &&
-      [id, entry.label, ...(Object.hasOwn(actionWords, id) ? actionWords[id] : [])].some(word => normalize(word) === text));
+      matchesPerformance(text, id, entry.label, Object.hasOwn(actionWords, id) ? actionWords[id] : []));
     if (action) return { action: action[0] };
   }
   const expression = catalog.supportedExpressions.find(id =>
-    [id, catalog.expressions[id], ...(expressionWords[id] ?? [])].some(word => normalize(word) === text));
+    matchesPerformance(text, id, catalog.expressions[id], expressionWords[id]));
   if (expression) return { expression };
 }
+
+function englishPerformance(text, catalog) {
+  const expression = /^(?:show|make|put on) (?:a |an |the )?(.+?)(?: expression)?$/u.exec(text);
+  if (expression) return findPerformance(expression[1], catalog, true);
+  const action = text.replace(/^(?:do|perform) (?:the |a )?/u, '').replace(/ for (?:me|us|you)$/u, '');
+  const namedDance = action.replace(/ dance$/u, '');
+  if (action === 'dance') {
+    const supportedDance = danceActions.find(id => catalog.actions[id]?.supported);
+    if (supportedDance) return { action: supportedDance };
+  }
+  return findPerformance(action, catalog) ?? (namedDance !== action ? findPerformance(namedDance, catalog) : undefined);
+}
+
+const unquote = text => text.replace(/```[\s\S]*?```|「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"|‘[^’]*’|(?<![\p{L}])'[^']*'(?![\p{L}])|`[^`]*`/gu, ' ');
 
 export function doubaoReplyPerformance(reply, characterName, catalog) {
   const name = normalize(characterName);
@@ -123,7 +168,7 @@ export function doubaoReplyPerformance(reply, characterName, catalog) {
       spoken = spoken.replaceAll(open + name + close, () => name);
     }
   }
-  spoken = spoken.replace(/```[\s\S]*?```|「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"|'[^']*'|`[^`]*`/gu, ' ');
+  spoken = unquote(spoken);
   const compactName = name.replace(/\s+/gu, '');
   const bodies = [
     ...(compactName ? [compactName + '的身体', compactName + '身体', compactName] : []),
@@ -183,7 +228,9 @@ export function requestedPerformance(input, name, catalog) {
   if (/^(?:露出|做出|做个|切换到?|换成|表情)/u.test(request)) {
     return findPerformance(request.replace(/^(?:露出|做出|做个|切换到?|换成|表情)\s*/u, '').replace(/表情$/u, ''), catalog, true);
   }
-  return findPerformance(request, catalog);
+  const english = text.replace(/^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?/u, '')
+    .replace(/(?: please)?[.!?]*$/u, '');
+  return findPerformance(request, catalog) || englishPerformance(english, catalog);
 }
 
 export function replyPerformance(reply, catalog) {
@@ -200,10 +247,19 @@ export function replyPerformance(reply, catalog) {
     return { speech, action: Object.hasOwn(catalog.actions, action) && catalog.actions[action].supported ? action : undefined,
       expression: catalog.supportedExpressions.includes(expression) ? expression : undefined };
   }
-  const spoken = text.replace(/```[\s\S]*?```|「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"|`[^`]*`/gu, ' ');
-  for (const sentence of spoken.split(/[\n。！？!?，,]/u)) {
-    if (quotes.test(sentence)) continue;
+  const spoken = unquote(text);
+  for (const [, sentence, punctuation] of spoken.matchAll(/([^。！？.!?]+)([。！？.!?]|$)/gu)) {
+    if (punctuation === '?' || punctuation === '？') continue;
+    const line = normalize(sentence).replace(/\s+/gu, ' ');
+    const english = /^(?:(?:sure|okay|ok|all right|of course),\s*)?i(?:(?:['’]ll| will)|(?:['’]m| am) going to)\s+(.+)$/u.exec(line);
+    if (english) {
+      const effect = englishPerformance(english[1].replace(/^(?:now |go ahead and )/u, ''), catalog);
+      if (effect) return { speech: text, ...effect };
+    }
+  }
+  for (const sentence of spoken.split(/[\n。！？.!?，,]/u)) {
     const line = normalize(sentence);
+    if (quotes.test(sentence)) continue;
     const face = /^(?:我(?:露出|换上|做出)|看我的)\s*(.+?)(?:表情)?$/u.exec(line);
     const act = /^(?:那)?(?:我来|我这就|我给你|让我来|看我)(?:表演)?\s*(.+)$/u.exec(line);
     const actionText = act?.[1].replace(/(?:给你看|吧|啦)$/u, '');

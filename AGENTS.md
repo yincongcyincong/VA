@@ -9,10 +9,13 @@ VA 是 macOS 上的 3D 桌面角色。Agent 可以通过本机 CLI 或 MCP 查�
 ```bash
 ./bin/va.js status --json
 ./bin/va.js start --json
+./bin/va.js doctor --json
 ./bin/va.js model --json
 ./bin/va.js actions --supported --json
 ./bin/va.js prompt
 ```
+
+新版安装包的 CLI 位于 macOS 的 `/Applications/VA.app/Contents/Resources/va` 或 Windows 解压目录中的 `VA-win32-x64\resources\va.cmd`。使用 `va doctor --json` 或 MCP `va_doctor` 检查当前接入、会话及最近交互阶段。
 
 `start` 使用已有的打包应用。从源码开发时，先运行 `npm ci`，再运行 `make dev`。收到 `NOT_RUNNING` 时先启动 VA。若沙箱阻止访问本机 Unix socket，使用具备本机 IPC 权限的运行环境。
 
@@ -65,6 +68,8 @@ Windows 的智能体麦克风与豆包字幕共用 `voice.recognition`，包含 
 Windows 音乐检测使用 `voice.musicDetection`，先用 `config run music-detection-status --json` 检查 Python 和模型，缺失时展示安装命令。用户要求跟随音乐时再开启 `desktop.musicDance`。Windows 豆包字幕可选择 `audioSource: "doubao"` 或 `"system"`，需用户同意所选来源；旧版系统不支持进程采音时不得自动改为全系统混音。
 
 `chat-sessions` 返回绑定记录及其 `ref`。可用 `chat-open-session` 打开记录、用 `chat-unbind-session` 解除绑定，或用 `chat-clear-sessions` 按 `ref` 或 `provider` 清理 VA 的记录。绑定和清理前核对会话所属的 Agent。AstrBot 和 OpenClaw 的部署、频道配对和 Docker 桥接见 [机器人接入指南](integrations/README.md)。
+
+绑定 Antigravity 时，先用 `agy conversations list` 确认用户指定的 CLI 会话完整 ID。用 `va integration local` 和 `va chat-use antigravity` 选择接入，再用 `va chat-bind <完整ID>` 绑定。MCP 对应 `va_config_set` 的 `agent` 配置组和 `va_config_run` 的 `chat-bind`。发消息前退出终端中打开的同一会话。App 导入、文字和语音接入见 [Antigravity 接入指南](README.md#接入-google-antigravity)。
 
 ## 开发与打包
 

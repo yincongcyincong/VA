@@ -1,3 +1,5 @@
+import { setText } from './ui-language.js';
+
 export function choiceValue(group) {
   return group.querySelector('[aria-selected="true"], [aria-pressed="true"]')?.dataset.choice;
 }
@@ -17,7 +19,7 @@ export function choices(group, entries) {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.choice = value;
-    button.textContent = label;
+    setText(button, label);
     button.setAttribute('aria-pressed', 'false');
     group.append(button);
   }

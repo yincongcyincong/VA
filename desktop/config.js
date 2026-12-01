@@ -1,14 +1,14 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { ControlError } from '../lib/control.js';
 import { defaultSpeakingStyle, isSpeakingStyle } from './speech-motion.js';
-import { defaultScreenInterval, normalizeScreenInterval, themes } from './preferences.js';
+import { defaultLanguage, defaultScreenInterval, languages, normalizeScreenInterval, themes } from './preferences.js';
 
 export const defaultScale = 68;
 export const minScale = 40;
 export const maxScale = 110;
 export const rolePromptLimit = 32_000;
 export const defaultRoleBackground = '你是住在用户桌面上的{{name}}。你喜欢热闹和玩笑，语气俏皮又友好。用简短、口语化的中文说话，回应用户当下的请求。台词控制在一两句话，直接说出口，不写括号里的舞台说明。';
-const defaultSettings = { theme: 'default', speakingStyle: defaultSpeakingStyle, scale: defaultScale, view: 'full', modelPath: null, clickThrough: false, screenWatch: false,
+const defaultSettings = { language: defaultLanguage, theme: 'default', speakingStyle: defaultSpeakingStyle, scale: defaultScale, view: 'full', modelPath: null, clickThrough: false, screenWatch: false,
   screenInterval: defaultScreenInterval, musicDance: false };
 
 export function isScale(value) {
@@ -35,6 +35,7 @@ export async function readSettings(path) {
   try {
     const settings = JSON.parse(await readFile(path, 'utf8'));
     return {
+      language: languages.includes(settings?.language) ? settings.language : defaultLanguage,
       theme: themes.includes(settings?.theme) ? settings.theme : 'default',
       speakingStyle: isSpeakingStyle(settings?.speakingStyle) ? settings.speakingStyle : defaultSpeakingStyle,
       scale: isScale(settings?.scale) ? settings.scale : defaultScale,

@@ -8,22 +8,26 @@ import { promisify } from 'node:util';
 import crossSpawn from 'cross-spawn';
 import { ControlError } from '../lib/control.js';
 import { readConfig, settingsWriter } from './config.js';
+import { translate } from './i18n.js';
+import { defaultLanguage } from './preferences.js';
+import { promptWithMessage } from './prompt-language.js';
 import { createSessionReplies, findSessionFile, replySessionKey, supportsSessionReplies } from './session-replies.js';
 import { createSessionTitles, sessionPreview } from './session-titles.js';
 import { navigateDeepSeek } from './deepseek-navigation.js';
 import { deepSeekArchives, deepSeekSessionId } from './deepseek-sessions.js';
 import { requestDeepSeekDesktopTurn } from './deepseek-desktop-bridge.mjs';
-import { launchWindowsTerminal, openWindowsCodexDesktop, openWindowsDeepSeekDesktop, stopWindowsAgent } from './windows-agent.js';
+import { findWindowsAgentCommand, launchWindowsTerminal, openWindowsCodexDesktop, openWindowsDeepSeekDesktop, stopWindowsAgent } from './windows-agent.js';
 import { deepSeekPresetUnsupported, runWindowsDeepSeek } from './windows-deepseek.js';
 
-const providers = { codex: 'Codex', claude: 'Claude Code', deepseekharness: 'DeepSeek Harness', omp: 'OMP', custom: '自定义 Agent' };
-const defaultCommands = { deepseekharness: 'dsh', custom: '' };
+const providers = { codex: 'Codex', claude: 'Claude Code', deepseekharness: 'DeepSeek Harness',
+  omp: 'OMP', antigravity: 'Antigravity', custom: '自定义 Agent' };
+const defaultCommands = { deepseekharness: 'dsh', antigravity: 'agy', custom: '' };
 const timeout = 75_000;
 const maxOutput = 8 * 1024 * 1024;
 const maxReply = 20_000;
 const sessionPattern = /^[a-z0-9][a-z0-9_.:-]{0,159}$/i;
 const uuidPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-const nativeResume = new Set(['codex', 'claude']);
+const nativeResume = new Set(['codex', 'claude', 'antigravity']);
 const exec = promisify(execFile);
 const deepSeekApps = ['/Applications/DeepSeek Harness.app', join(homedir(), 'Applications/DeepSeek Harness.app')];
 const deepSeekCliDirectory = 'Contents/Resources/runtime/cli/bin';
@@ -84,8 +88,9 @@ export async function patchLocalAgentConfig(current, patch, launchDirectory) {
   return { ...config, ...settings };
 }
 
-function agentPath() {
+function agentPath(provider) {
   if (windows) return [process.env.PATH, join(homedir(), '.local', 'bin'), join(homedir(), '.bun', 'bin'),
+    provider === 'antigravity' && process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'agy', 'bin'),
     process.env.APPDATA && join(process.env.APPDATA, 'npm')].filter(Boolean).join(delimiter);
   return [process.env.PATH, join(homedir(), '.local/bin'), join(homedir(), '.bun/bin'),
     '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin',
@@ -98,7 +103,7 @@ function runAgent(agent, signal, build) {
     const launch = windows ? crossSpawn : spawn;
     const child = launch(agent.command, agent.args, {
       cwd: agent.cwd, detached: !windows, windowsHide: windows, stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...process.env, PATH: agentPath() },
+      env: { ...process.env, PATH: agentPath(agent.provider) },
     });
     const send = value => child.stdin.write(JSON.stringify(value) + '\n');
     let stderr = '';
@@ -146,25 +151,86 @@ function runAgent(agent, signal, build) {
       try {
         if (code === 0 && stream.end) return finish(null, stream.end());
         const detail = stderr.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').trim();
-        throw failure(detail.slice(-600) || `${agent.label} 未返回完整回复（退出码 ${code}）。`);
+        throw failure(detail.slice(-600) || `${agent.label} 未返回完整回复（退出码 ${code}）。`, agent.provider);
       } catch (error) { finish(error); }
     });
   });
 }
 
-function failure(message) {
-  if (typeof message === 'string' && /already has an active writer|(?:conversation|thread) is open in another app/i.test(message)) {
+function failure(message, provider) {
+  if (provider === 'codex' && typeof message === 'string' &&
+      /already has an active writer|(?:conversation|thread) is open in another app/i.test(message)) {
     return new ControlError('CODEX_SESSION_IN_USE', '这条 Codex 会话正由另一个窗口使用。可在原窗口继续聊天，或关闭那里打开的会话后在 VA 重试。');
   }
   return new ControlError('AGENT_FAILED', typeof message === 'string' && message.trim()
     ? message.slice(0, 650) : 'Agent 未完成本轮对话。');
 }
 
+function readJsonLines(onMessage) {
+  let pending = '';
+  return chunk => {
+    pending += chunk;
+    let newline;
+    while ((newline = pending.indexOf('\n')) !== -1) {
+      const line = pending.slice(0, newline).trim();
+      pending = pending.slice(newline + 1);
+      if (!line) continue;
+      let message;
+      try { message = JSON.parse(line); } catch { continue; }
+      onMessage(message);
+    }
+  };
+}
+
+// Check an existing conversation through ACP without adding a chat turn.
+async function verifyAntigravitySession(agent, sessionId, signal) {
+  const limit = AbortSignal.timeout(15_000);
+  const unavailable = detail => new ControlError('AGENT_SESSION',
+    typeof detail === 'string' && detail ? detail.slice(0, 650) : 'Antigravity 无法续接此会话。请确认已登录，并退出打开同一会话的窗口。');
+  try {
+    await runAgent({ ...agent, args: ['acp'] }, AbortSignal.any([signal, limit]), ({ send, stdin }) => {
+      let phase = 1;
+      let canClose;
+      const request = (id, method, params) => send({ jsonrpc: '2.0', id, method, params });
+      request(1, 'initialize', { protocolVersion: 1, clientInfo: { name: 'va-desktop', version: '1.0.0' } });
+      return {
+        data: readJsonLines(message => {
+          if (message?.jsonrpc !== '2.0') return;
+          if (message.method && message.id !== undefined) {
+            send({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'VA only checks session availability.' } });
+            return;
+          }
+          if (!phase || message.id !== phase) return;
+          if (message.error || !message.result) throw unavailable(message.error?.message);
+          if (phase === 1) {
+            const capabilities = message.result.agentCapabilities?.sessionCapabilities;
+            if (message.result.protocolVersion !== 1 || !capabilities?.resume) {
+              throw unavailable('Antigravity CLI 不支持 ACP 会话续接，请更新 agy。');
+            }
+            canClose = Boolean(capabilities.close);
+            phase = 2;
+            request(2, 'session/resume', { sessionId, cwd: agent.cwd, mcpServers: [] });
+          } else if (phase === 2 && canClose) {
+            phase = 3;
+            request(3, 'session/close', { sessionId });
+          } else {
+            phase = 0;
+            stdin.end();
+          }
+        }),
+        end() { if (phase) throw unavailable(); },
+      };
+    });
+  } catch (error) {
+    if (!signal.aborted && limit.aborted) throw unavailable('Antigravity 会话检查超时，请确认已登录后重试。');
+    throw error;
+  }
+}
+
 function runCodex(agent, input, signal) {
   return runAgent({ ...agent, args: ['app-server', '--listen', 'stdio://', '-c', 'mcp_servers={}',
     ...(input.image ? ['-c', 'features.shell_tool=false'] : [])] }, signal,
     ({ send, finish }) => {
-      let pending = '';
       let threadId;
       let turnId;
       let lastReply;
@@ -186,7 +252,7 @@ function runCodex(agent, input, signal) {
           send({ id, error: { code: -32601, message: 'This VA chat does not grant tool approvals.' } });
           return;
         }
-        if (id !== undefined && error) throw failure(error.message);
+        if (id !== undefined && error) throw failure(error.message, agent.provider);
         if (id === 1) {
           send({ method: 'initialized' });
           request(2, input.sessionId ? 'thread/resume' : 'thread/start', {
@@ -204,7 +270,7 @@ function runCodex(agent, input, signal) {
             // Resumed threads keep their original instruction context.
             request(4, 'thread/inject_items', { threadId, items: [{
               type: 'message', role: 'developer', content: [{ type: 'input_text',
-                text: '以下是本轮最新的 VA 提示词，替换此前的 VA 提示词。\n\n' + input.prompt }],
+                text: translate(input.language, '以下是本轮最新的 VA 提示词，替换此前的 VA 提示词。') + '\n\n' + input.prompt }],
             }] });
           } else startTurn();
         } else if (id === 4) {
@@ -220,29 +286,18 @@ function runCodex(agent, input, signal) {
             lastReply = params.item.text;
           }
           if (method === 'turn/completed' && params.turn?.id === turnId) {
-            if (params.turn.status !== 'completed') throw failure(params.turn.error?.message);
+            if (params.turn.status !== 'completed') throw failure(params.turn.error?.message, agent.provider);
             const finalItem = params.turn.items?.findLast(item => item.type === 'agentMessage' && item.phase !== 'commentary');
             finish(null, { reply: finalItem?.text ?? lastReply, sessionId: threadId });
           }
         }
       }
 
-      return { data(chunk) {
-        pending += chunk;
-        let newline;
-        while ((newline = pending.indexOf('\n')) !== -1) {
-          const line = pending.slice(0, newline).trim();
-          pending = pending.slice(newline + 1);
-          if (!line) continue;
-          let json;
-          try { json = JSON.parse(line); } catch { continue; }
-          event(json);
-        }
-      } };
+      return { data: readJsonLines(event) };
     });
 }
 
-function runJsonAgent(agent, input, signal) {
+function runJsonAgent(agent, { language: _language, ...input }, signal) {
   const claude = agent.provider === 'claude';
   const multimodal = claude && input.image;
   const command = claude ? { ...agent, args: [
@@ -313,10 +368,23 @@ async function runOmp(agent, input, signal) {
 function dispatch(agent, input, signal, runDeepSeekDesktop = requestDeepSeekDesktopTurn) {
   if (agent.provider === 'codex') return runCodex(agent, input, signal);
   if (agent.provider === 'omp') return runOmp(agent, input, signal);
+  if (agent.provider === 'antigravity') {
+    const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'default',
+      ...(agent.model ? ['--model', agent.model] : []),
+      ...(input.sessionId ? ['--conversation', input.sessionId] : []),
+    ];
+    const content = promptWithMessage(input.prompt, input.message, input.language);
+    const prompt = JSON.stringify({ event: 'user', message: { content } }) + '\n';
+    return runEventAgent(agent, args, prompt, signal, rows => {
+      const result = rows.findLast(row => row?.event === 'result')?.result;
+      if (result?.status !== 'SUCCESS') throw failure(result?.error || 'Antigravity 未返回完整回复。');
+      return { reply: result.response, sessionId: result.conversation_id };
+    });
+  }
   if (agent.provider === 'deepseekharness') {
     const args = ['--profile', 'headless', '--json', '--permission-mode', 'read-only',
       ...(input.sessionId ? ['--session-id', input.sessionId] : [])];
-    const run = runEventAgent(agent, args, input.prompt + '\n\n用户消息：\n' + input.message, signal, rows => {
+    const run = runEventAgent(agent, args, promptWithMessage(input.prompt, input.message, input.language), signal, rows => {
       const final = rows.findLast(event => event.type === 'final');
       if (!final?.text) throw failure(rows.findLast(event => event.type === 'error')?.message);
       return { reply: final.text, sessionId: final.sessionId };
@@ -379,19 +447,21 @@ function boundKey(record, bindings) {
 
 const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
 
-async function launchTerminal(agent, args, { freshOmp = false } = {}) {
-  const path = agentPath();
-  if (windows) return launchWindowsTerminal(agent, args, path, { freshOmp });
+async function findMacAgentCommand(agent, path) {
   const candidates = isAbsolute(agent.command) ? [agent.command]
     : path.split(delimiter).map(directory => resolve(agent.cwd, directory, agent.command));
-  let executable;
   for (const candidate of candidates) {
     if ((await stat(candidate).catch(() => undefined))?.isFile() &&
         await access(candidate, constants.X_OK).then(() => true, () => false)) {
-      executable = candidate;
-      break;
+      return candidate;
     }
   }
+}
+
+async function launchTerminal(agent, args, { freshOmp = false } = {}) {
+  const path = agentPath(agent.provider);
+  if (windows) return launchWindowsTerminal(agent, args, path, { freshOmp });
+  const executable = await findMacAgentCommand(agent, path);
   if (!executable) throw new ControlError('AGENT_LAUNCH', `找不到可执行的 ${agent.label}。请安装它或检查 Agent 命令路径。`);
 
   const folder = await mkdtemp(join(tmpdir(), 'va-agent-session-'));
@@ -435,7 +505,7 @@ async function openDeepSeekDesktop(command) {
   return false;
 }
 
-export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseReply, sessionPath, launchDirectory = process.cwd(),
+export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLanguage = () => defaultLanguage, parseReply, sessionPath, launchDirectory = process.cwd(),
   presentReply, onReplySessionsRemoved = () => {}, onChange = () => {}, onReplyError = () => {},
   openTerminal = launchTerminal, openCodex = openCodexDesktop,
   openDeepSeek = openDeepSeekDesktop, openDeepSeekSession = navigateDeepSeek,
@@ -595,6 +665,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
       }
       const next = { ...config, provider: record.provider, cwd: record.cwd };
       const agent = await runtime(next, launchDirectory);
+      if (record.provider === 'antigravity') await verifyAntigravitySession(agent, record.id, signal);
       signal.throwIfAborted();
       addBinding(sessions, agent, record.id);
       await saveSessions(sessions);
@@ -662,12 +733,21 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
     if (agent.provider === 'deepseekharness') {
       throw new ControlError('AGENT_IMAGE_UNSUPPORTED', 'DeepSeek Harness 的 headless CLI 不接收图片，请选择支持图片输入的 Agent。');
     }
+    if (agent.provider === 'antigravity') {
+      throw new ControlError('AGENT_IMAGE_UNSUPPORTED', 'Antigravity CLI 的流式输入仅支持文本，请选择支持图片输入的 Agent。');
+    }
     if (!agent.command) throw new ControlError('AGENT_CONFIG', '请先配置自定义 Agent 的可执行文件。');
     return agent;
   }
 
   return {
     status: () => snapshot(),
+    async commandReady() {
+      const agent = await runtime(await getConfig(), launchDirectory);
+      if (!agent.command) return false;
+      const find = windows ? findWindowsAgentCommand : findMacAgentCommand;
+      return Boolean(await find(agent, agentPath(agent.provider)));
+    },
     async voiceTarget() {
       const agent = await runtime(await getConfig(), launchDirectory);
       const sessions = await getSessions(agent);
@@ -683,9 +763,9 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
     },
     async prepareObservation(options) {
       const agent = await pictureAgent(options);
-      return async ({ frame, message, prompt, signal }) => {
+      return async ({ frame, message, prompt, signal, language = getLanguage() }) => {
         const limit = AbortSignal.timeout(timeout);
-        const result = await dispatch(agent, { message, prompt, sessionId: null, image: frame }, AbortSignal.any([signal, limit]))
+        const result = await dispatch(agent, { message, prompt, sessionId: null, image: frame, language }, AbortSignal.any([signal, limit]))
           .catch(error => {
             if (limit.aborted && !signal.aborted) throw new ControlError('AGENT_TIMEOUT', '本地 Agent 观察超时，请重试。');
             throw error;
@@ -705,7 +785,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
         await updateConfig(async previous => {
           const next = preference({ ...previous, ...value });
           const config = { ...previous, ...next };
-          if (['codex', 'claude', 'omp'].includes(next.provider) && typeof value?.model === 'string') {
+          if (['codex', 'claude', 'omp', 'antigravity'].includes(next.provider) && typeof value?.model === 'string') {
             config[next.provider] = { ...previous?.[next.provider], model: field(value.model, 200, '模型名') };
           }
           await runtime(config, launchDirectory);
@@ -723,6 +803,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
         const id = value === null ? null : field(value, 160, '会话 ID');
         if (id !== null && !validSession(agent.provider, id)) throw new ControlError('AGENT_SESSION', '会话 ID 格式无效。');
         const normalized = id && nativeResume.has(agent.provider) ? id.toLowerCase() : id;
+        if (normalized && agent.provider === 'antigravity') await verifyAntigravitySession(agent, normalized, signal);
         const sessions = await saveBinding(agent, normalized, signal);
         if (quiet && normalized) await replies.muteBindingTurn(agent.provider, normalized);
         const result = await snapshot(agent, sessions);
@@ -770,8 +851,9 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
           throw new ControlError('AGENT_SESSION', '此操作用于同步已记录的 Codex 会话。');
         }
         const agent = await runtime({ ...config, provider: record.provider, cwd: record.cwd }, launchDirectory);
-        const prompt = await getPrompt();
-        return runCodex(agent, { sessionId: record.id, prompt, syncRole: true }, signal);
+        const language = getLanguage();
+        const prompt = await getPrompt(language);
+        return runCodex(agent, { sessionId: record.id, prompt, language, syncRole: true }, signal);
       });
     },
     async openSession(ref, { bind = false } = {}) {
@@ -813,17 +895,23 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
           return signal ? launch(signal) : exclusive(launch);
         }
         if (!nativeResume.has(record.provider)) {
-          throw new ControlError('AGENT_SESSION', '当前支持打开 Codex 和 Claude Code 会话。');
+          throw new ControlError('AGENT_SESSION', '此 Agent 不支持从 VA 打开已绑定的会话。');
+        }
+        if (bind && record.provider === 'antigravity') {
+          throw new ControlError('AGENT_SESSION', 'Antigravity 请分别使用「在终端打开」和「设为发送目标」。');
         }
         signal?.throwIfAborted();
         const openedInCodex = record.provider === 'codex' && await openCodex(record.id);
         if (!openedInCodex) {
           const agent = await runtime({ ...config, provider: record.provider, cwd: record.cwd }, launchDirectory);
-          const prompt = await getPrompt();
           const model = agent.model ? ['--model', agent.model] : [];
-          const args = record.provider === 'codex'
-            ? ['resume', '--config', 'developer_instructions=' + JSON.stringify(prompt), ...model, record.id]
-            : ['--resume', record.id, '--append-system-prompt', prompt, ...model];
+          let args = ['--conversation', record.id, ...model];
+          if (record.provider !== 'antigravity') {
+            const prompt = await getPrompt();
+            args = record.provider === 'codex'
+              ? ['resume', '--config', 'developer_instructions=' + JSON.stringify(prompt), ...model, record.id]
+              : ['--resume', record.id, '--append-system-prompt', prompt, ...model];
+          }
           signal?.throwIfAborted();
           await openTerminal(agent, args);
         }
@@ -852,6 +940,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
         if (provider === 'codex') args = ['--config', 'developer_instructions=' + JSON.stringify(await getPrompt()), ...modelArgs];
         if (provider === 'claude') args = ['--session-id', id, '--append-system-prompt', await getPrompt(), ...modelArgs];
         if (provider === 'omp') args = ['--allow-home', '--append-system-prompt', await getPrompt(), ...modelArgs];
+        if (provider === 'antigravity') args = modelArgs;
         if (provider === 'deepseekharness') args = ['web'];
         signal.throwIfAborted();
         await openTerminal(agent, args, { freshOmp: provider === 'omp' });
@@ -884,13 +973,15 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
             !validSession(agent.provider, sessionId)) {
           throw new ControlError('AGENT_SESSION', '请先创建会话或绑定一个有效的 Agent 会话。');
         }
-        const role = await getPrompt();
+        const language = getLanguage();
+        const role = await getPrompt(language);
         const prompt = options.requestedEffect
-          ? role + '\n\nVA 已接管用户本轮明确请求的桌面动作。请把要说的话只写在最终回复正文里，省去重复的工具调用。'
+          ? role + '\n\n' + translate(language, 'VA 已接管用户本轮明确请求的桌面动作。请把要说的话只写在最终回复正文里，省去重复的工具调用。')
           : role;
         if (prompt.length > 45000) throw new ControlError('AGENT_INPUT', '角色与 Agent 的 Prompt 合计太长。');
-        const input = { message, prompt, sessionId };
+        const input = { message, prompt, sessionId, language };
         pendingReply = sessionId ? replySessionKey(agent.provider, sessionId) : undefined;
+        options.onDispatch?.();
         const result = await dispatch(agent, input, signal, runDeepSeekDesktop);
         signal.throwIfAborted();
         const fullReply = typeof result?.reply === 'string' ? result.reply.trim() : '';
@@ -910,7 +1001,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, parseRepl
         history.set(agent.key, [...(history.get(agent.key) ?? []), { message, reply }].slice(-20));
         const readAloud = options.speak ?? agent.speakReplies;
         const scope = replySessionKey(agent.provider, result.sessionId);
-        const bubbleQueued = presentReply(reply, readAloud, effect, scope);
+        const bubbleQueued = presentReply(reply, readAloud, effect, scope, ...(options.trace ? [options.trace] : []));
         if (bubbleQueued && raw && replyMonitorEnabled) {
           forwardedReplies = [...forwardedReplies.slice(-9), { scope, text: fullReply, until: Date.now() + 15_000 }];
         }

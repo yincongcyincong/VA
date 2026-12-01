@@ -39,6 +39,12 @@ test('DeepSeek busy sessions reject before admitting a prompt', async t => {
   assert.equal(api.cancel.mock.callCount(), 0);
 });
 
+test('DeepSeek desktop follows the requested prompt language and preserves the user message', async t => {
+  const api = controller(t);
+  await bridgeTurn(api, { ...input, language: 'en', prompt: 'Reply in English.' }, randomUUID(), new AbortController().signal);
+  assert.equal(api.prompt.mock.calls[0].arguments[0].content[0].text, 'Reply in English.\n\nUser message:\n你好');
+});
+
 test('DeepSeek waits through timeouts and does not replay an accepted turn after failure', async t => {
   const api = controller(t);
   api.wait.mock.mockImplementationOnce(async () => ({ reason: 'timeout' }));

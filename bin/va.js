@@ -9,11 +9,13 @@ import { cameraQuestion } from '../lib/camera.js';
 import { configCatalog, maxConfigBytes, parseConfigCommand } from '../lib/configuration.js';
 import { bindCurrentCodex } from '../lib/current-codex.js';
 import { bindCurrentDeepSeek } from '../lib/current-deepseek.js';
+import { diagnoseDesktop } from '../lib/doctor.js';
 
 const usage = `VA · 桌面角色
 
   va start                              启动或显示角色
   va status [--json]                    查看桌面状态
+  va doctor [--json]                    检查 Agent 接入、语音和最近交互
   va actions [--category <类别>] [--supported] [--reload] [--config-path] [--json]
   va act <动作编号或名称> [--expression <表情>] [--wait]
   va <动作编号>                         直接播放动作，内置命令名优先
@@ -32,7 +34,7 @@ const usage = `VA · 桌面角色
   va chat-context                        向已绑定的豆包对话同步 VA 角色能力
   va chat-bind <会话ID|current>           绑定 Agent 会话，或绑定豆包当前对话
   va chat-bind-current [--provider <codex|deepseekharness>] [--id <会话ID>]
-  va chat-use <codex|claude|deepseekharness|omp|custom|none>
+  va chat-use <codex|claude|deepseekharness|omp|antigravity|custom|none>
   va integration [off|local|doubao-client|astrbot|openclaw]
   va model [文件|default]                查看、选择模型或恢复默认模型
   va model-check <文件>                  检测模型、骨骼、表情和内置动画
@@ -102,6 +104,7 @@ async function configuration() {
   if (operation === 'run' && target === 'chat-bind-current') {
     return parsed.value?.provider === 'deepseekharness' ? bindCurrentDeepSeek(parsed.value) : bindCurrentCodex(parsed.value);
   }
+  if (operation === 'run' && target === 'doctor') return diagnoseDesktop();
   return request({ type: 'configuration', ...parsed });
 }
 
@@ -196,6 +199,10 @@ async function execute() {
   if (command === 'start') {
     count(options().positionals, 0);
     return await startDesktop();
+  }
+  if (command === 'doctor') {
+    count(options().positionals, 0);
+    return diagnoseDesktop();
   }
   if (command === 'chat') {
     const { positionals, values } = options({ speak: { type: 'boolean' } });

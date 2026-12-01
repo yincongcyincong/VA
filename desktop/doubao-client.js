@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { ControlError } from '../lib/control.js';
 import { errorCode } from '../lib/logger.js';
+import { translate } from './i18n.js';
 
 export function callDoubaoClient(binary, command) {
   return new Promise((resolve, reject) => {
@@ -74,8 +75,9 @@ export function createDoubaoClient({ request, onChange, onReply, onInput }) {
         if (message.reply && message.reply !== bound.lastReply && (!pending || pending.delivered)) {
           bound.lastReply = message.reply;
           history = [...history, { message: pending?.message, reply: message.reply }].slice(-20);
+          const trace = pending?.trace;
           finish(null, { reply: message.reply });
-          onReply(message.reply);
+          onReply(message.reply, ...(trace ? [trace] : []));
           onChange();
         } else if (changed) onChange();
       } catch (error) {
@@ -127,28 +129,31 @@ export function createDoubaoClient({ request, onChange, onReply, onInput }) {
       if (!binding) throw new ControlError('CLIENT_ROUTE', '请先绑定豆包对话。');
       await request({ op: 'read', route: binding.route });
     },
-    async send(text, { context, sync } = {}) {
+    async send(text, { context, sync, trace, onDelivered, language } = {}) {
       const bound = binding;
       if (!bound) throw new ControlError('CLIENT_ROUTE', '请先绑定豆包对话。');
       if (!sync && (typeof text !== 'string' || !text.trim() || text.length > 2200)) {
         throw new ControlError('INVALID_REQUEST', '请输入 1–2200 字的消息。');
       }
       if (pending) throw new ControlError('BUSY', '还在等豆包回复。');
+      const copy = (source, ...values) => translate(language, source, ...values);
       const voiceSync = sync === 'voice';
-      const message = voiceSync ? '同步豆包通话提示词' : sync ? '同步 VA 角色能力' : text.trim();
+      const message = voiceSync ? copy('同步豆包通话提示词') : sync ? copy('同步 VA 角色能力') : text.trim();
       const includeContext = context && (sync || context !== bound.context);
       const notice = voiceSync ? undefined : bound.danceNotice;
       const detail = notice
-        ? `【VA 动作反馈】VA 已收到上一条跳舞请求，并在本机安排 ${notice.count} 段${notice.label ? '「' + notice.label + '」' : '舞蹈'}。`
+        ? copy('【VA 动作反馈】VA 已收到上一条跳舞请求，并在本机安排 {0} 段{1}。', notice.count,
+          notice.label ? copy('「{0}」', copy(notice.label)) : copy('舞蹈'))
         : '';
-      const userText = sync ? '请用当前角色名简单确认你了解 VA 的动作和表情。' : message;
+      const userText = sync ? copy('请用当前角色名简单确认你了解 VA 的动作和表情。') : message;
       const wireText = voiceSync
         ? context
         : includeContext || detail
-          ? [includeContext && '【VA 角色能力】' + context, detail, '【本轮消息】' + userText].filter(Boolean).join('\n\n')
+          ? [includeContext && copy('【VA 角色能力】') + (language === 'en' ? '\n' : '') + context, detail,
+            copy('【本轮消息】') + (language === 'en' ? '\n' : '') + userText].filter(Boolean).join('\n\n')
           : userText;
       const result = Promise.withResolvers();
-      const job = { message, wireText, ...result, timeout: setTimeout(() => {
+      const job = { message, wireText, trace, ...result, timeout: setTimeout(() => {
         finish(new ControlError('TIMEOUT', '还没读到新回复。请检查豆包对话中消息是否已发送。'));
       }, 65_000) };
       pending = job;
@@ -159,6 +164,7 @@ export function createDoubaoClient({ request, onChange, onReply, onInput }) {
         if (pending === job) {
           if (voiceSync) return finish(null, { sent: true });
           job.delivered = true;
+          onDelivered?.();
         }
         onChange();
       }).catch(error => {

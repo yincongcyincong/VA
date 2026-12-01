@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { configCatalog, mergeConfigEntries, parseConfigCommand } from '../lib/configuration.js';
 import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig,
   removeLegacyAgentPrompts } from '../desktop/agent-settings.js';
 import { compilePerformance } from '../desktop/performance-config.js';
 import { modelVoiceKey, modelVoiceProfile, voiceForModel } from '../desktop/model-voice.js';
+import { readSettings, settingsWriter } from '../desktop/config.js';
+import { translate } from '../desktop/i18n.js';
 
 test('CLI and MCP catalog examples validate with the shared configuration schema', () => {
   const { sections, operations } = configCatalog();
@@ -25,6 +30,10 @@ test('CLI and MCP catalog examples validate with the shared configuration schema
   assert.throws(() => parseConfigCommand({ operation: 'run', target: 'voice-reference' }), { code: 'CONFIG_COMMAND' });
   assert.throws(() => parseConfigCommand({ operation: 'set', target: 'desktop', value: { scale: 39 } }), { code: 'CONFIG_VALUE' });
   assert.throws(() => parseConfigCommand({ operation: 'set', target: 'desktop', value: { modelPath: 'x' } }), { code: 'CONFIG_VALUE' });
+  const micLanguage = agentMicLanguage => parseConfigCommand({ operation: 'set', target: 'voice', value: { agentMicLanguage } });
+  if (process.platform === 'darwin') assert.equal(micLanguage('en-US').value.agentMicLanguage, 'en-US');
+  else assert.throws(() => micLanguage('en-US'), { code: 'CONFIG_VALUE' });
+  assert.throws(() => micLanguage('unknown'), { code: 'CONFIG_VALUE' });
   assert.throws(() => parseConfigCommand({ operation: 'set', target: 'constructor', value: {} }), { code: 'CONFIG_COMMAND' });
 });
 
@@ -36,6 +45,27 @@ test('actions patches preserve existing options and remove specified overrides',
   assert.equal(result.actions.wave.label, '挥挥手');
   assert.equal(Object.hasOwn(result.actions, 'quick-bow'), false);
   assert.equal(before['quick-bow'].seconds, 2);
+});
+
+test('interface language is validated and round-trips without losing other desktop settings', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'va-language-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, 'settings.json');
+  const parse = language => parseConfigCommand({ operation: 'set', target: 'desktop', value: { language } }).value;
+  const save = settingsWriter(path);
+  assert.equal((await readSettings(path)).language, 'zh-CN');
+  await writeFile(path, '{"scale":83,"rolePrompt":"保留角色人设"}');
+  const original = await readSettings(path);
+  assert.equal(original.language, 'zh-CN');
+  for (const language of ['en', 'zh-CN']) {
+    await save({ ...original, ...parse(language) });
+    assert.deepEqual(await readSettings(path), { ...original, language });
+  }
+  assert.throws(() => parse('en-US'), { code: 'CONFIG_VALUE' });
+  await save({ ...original, language: 'unknown' });
+  assert.equal((await readSettings(path)).language, 'zh-CN');
+  assert.equal(translate('en', '当前会话：{0}', '设置'), 'Current session: 设置');
+  assert.equal(translate('zh-CN', '当前会话：{0}', '设置'), '当前会话：设置');
 });
 
 test('desktop coordinates support multiple displays and model preview accepts exactly one source', () => {

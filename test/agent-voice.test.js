@@ -77,6 +77,20 @@ test('barge-in filters echoed text, stops on a partial and only sends the final 
   assert.deepEqual(capture.stop.mock.calls[0].arguments, [id]);
 });
 
+test('a selected microphone language is passed to both macOS capture paths', async t => {
+  const capture = { start: async () => false, stop() {} };
+  const { voice, children } = fixture(t, async () => {}, { capture });
+  const target = { sessionId: 'bound' };
+  voice.start(target, { language: 'en-US' });
+  assert.deepEqual(children[0].args, ['--agent-pcm', '--language', 'en-US']);
+  children[0].emitLine({ type: 'ready' });
+  await setTimeout(0);
+  assert.deepEqual(children[1].args, ['--agent-microphone', '--language', 'en-US']);
+  voice.stop();
+  voice.start(target, { language: 'zh-CN' });
+  assert.deepEqual(children[2].args, ['--agent-pcm', '--language', 'zh-CN']);
+});
+
 test('barge-in without a final transcript clears the hold without sending a message', async t => {
   const capture = { start: async () => true, stop() {} };
   const { voice, children } = fixture(t, () => assert.fail('must not send a partial'),

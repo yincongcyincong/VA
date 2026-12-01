@@ -48,22 +48,22 @@ body { margin: 0; }
 .workspace { max-width: 980px; margin: auto; padding: 24px 28px 32px; }
 .window-header, .section-head, .row, .toggle { display: flex; align-items: center; gap: 10px; }
 .window-header { margin-bottom: 18px; gap: 12px; }
-.window-header > button { margin-inline-start: auto; }
+.window-actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: flex-end; }
 .brand { display: block; width: 40px; height: 40px; flex: none; }
 h1, h2, p, ol, ul { margin: 0; }
 h1 { font-size: 24px; letter-spacing: -.04em; }
 h2 { font-size: 15px; }
 p { color: var(--muted); overflow-wrap: anywhere; }
-button, textarea, input, .caption-languages select { font: inherit; color: inherit; }
-button, .caption-languages select {
+button, textarea, input, :is(.caption-languages, .language-picker) select { font: inherit; color: inherit; }
+button, :is(.caption-languages, .language-picker) select {
   background: var(--surface); border: 1px solid var(--line); padding: 7px 12px; border-radius: 8px;
   font-weight: 600; white-space: nowrap;
 }
-button:enabled, .caption-languages select:enabled { cursor: pointer; }
-button:enabled:hover, .caption-languages select:enabled:hover { background: var(--subtle); }
-button:disabled, .caption-languages select:disabled { opacity: .52; }
+button:enabled, :is(.caption-languages, .language-picker) select:enabled { cursor: pointer; }
+button:enabled:hover, :is(.caption-languages, .language-picker) select:enabled:hover { background: var(--subtle); }
+button:disabled, :is(.caption-languages, .language-picker) select:disabled { opacity: .52; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible,
-.caption-languages select:focus-visible {
+:is(.caption-languages, .language-picker) select:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 button.primary { background: var(--fill); color: var(--fill-text); border-color: transparent; }
@@ -90,6 +90,10 @@ button.danger { color: var(--danger); }
 .section-head > button { flex-shrink: 0; }
 .section-head p { margin-top: 3px; }
 .agent-head { padding-inline: 2px; }
+.diagnostic-checks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.diagnostic-checks li { padding: 6px 9px; border-radius: 6px; background: var(--bg); overflow-wrap: anywhere; }
+.diagnostic-checks li[data-status="error"] { color: var(--danger); }
+.diagnostic-checks li[data-status="notice"] { color: var(--muted); }
 .settings-grid, .form-grid { display: grid; gap: 10px; }
 .form-grid { grid-template-columns: 1fr 1fr; align-items: end; }
 #configuration.windows-agent-form {
@@ -111,24 +115,26 @@ input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); }
 input[type=checkbox] { margin: 0; accent-color: var(--accent); }
 textarea { resize: vertical; }
 label:not(.toggle, .section-head) { display: grid; gap: 4px; }
+label.language-picker { display: flex; align-items: center; gap: 8px; }
 legend, label { font-weight: 600; }
 .caption-languages { flex-wrap: wrap; }
 .caption-languages > label { flex: 0 1 190px; min-width: 0; }
 .caption-languages select { min-width: 0; width: 100%; }
 @supports (appearance: base-select) and selector(select::picker(select)) {
-  .caption-languages select, .caption-languages select::picker(select) { appearance: base-select; }
-  .caption-languages select { gap: 8px; }
-  .caption-languages select::picker-icon { color: var(--muted); }
-  .caption-languages select::picker(select) {
+  :is(.caption-languages, .language-picker) select,
+  :is(.caption-languages, .language-picker) select::picker(select) { appearance: base-select; }
+  :is(.caption-languages, .language-picker) select { gap: 8px; }
+  :is(.caption-languages, .language-picker) select::picker-icon { color: var(--muted); }
+  :is(.caption-languages, .language-picker) select::picker(select) {
     background: var(--surface); color: var(--text); border: 1px solid var(--line);
     border-radius: 8px; margin-block: 4px; padding: 4px; max-height: min(288px, 50vh);
     overflow-y: auto; box-shadow: 0 10px 30px #170b1529;
   }
-  .caption-languages option { padding: 6px 8px; border-radius: 5px; }
-  .caption-languages option:enabled:is(:hover, :focus, :checked) { background: var(--subtle); }
-  .caption-languages option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .caption-languages option:checked { color: var(--accent); }
-  .caption-languages option:disabled { opacity: .52; }
+  :is(.caption-languages, .language-picker) option { padding: 6px 8px; border-radius: 5px; }
+  :is(.caption-languages, .language-picker) option:enabled:is(:hover, :focus, :checked) { background: var(--subtle); }
+  :is(.caption-languages, .language-picker) option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  :is(.caption-languages, .language-picker) option:checked { color: var(--accent); }
+  :is(.caption-languages, .language-picker) option:disabled { opacity: .52; }
 }
 fieldset.plain { padding: 0; margin: 0; border: 0; min-width: 0; }
 legend { margin-bottom: 6px; }

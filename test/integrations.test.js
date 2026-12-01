@@ -104,6 +104,108 @@ test('local agent uses the selected executable, injects the prompt and resumes i
   await assert.rejects(agent.prepareObservation(), { code: 'AGENT_IMAGE_UNSUPPORTED' });
 });
 
+test('Antigravity creates and resumes text conversations through the official JSON stream', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'va-antigravity-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const id = '7e48ca9a-bd60-41fc-a9ac-bf45085fbfe8';
+  const otherId = 'e8d4c328-22fc-4878-b43e-707ce96c9c3e';
+  const script = join(directory, 'agy');
+  const command = process.platform === 'win32' ? script + '.cmd' : script;
+  await writeFile(script, `#!${process.execPath}\n` + [
+    "const args = process.argv.slice(2);",
+    "const emit = value => console.log(JSON.stringify(value));",
+    "if (args[0] === 'acp') {",
+    "  const fs = require('node:fs');",
+    "  const lines = require('node:readline').createInterface({ input: process.stdin });",
+    "  lines.on('line', line => {",
+    "    const { id: request, method, params } = JSON.parse(line);",
+    "    const ok = result => emit({ jsonrpc: '2.0', id: request, result });",
+    "    if (method === 'initialize') ok({ protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {}, close: {} } } });",
+    "    else if (method === 'session/resume') {",
+    `      if (params.sessionId === '${id}' || (params.sessionId === '${otherId}' && fs.existsSync('second-session'))) ok({});`,
+    "      else emit({ jsonrpc: '2.0', id: request, error: { code: -32002, message: 'Session unavailable' } });",
+    "    } else if (method === 'session/close') ok({});",
+    "    else process.exit(1);",
+    "  });",
+    "  return;",
+    "}",
+    "const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));",
+    "const resumed = args.includes('--conversation') ? args[args.indexOf('--conversation') + 1] : null;",
+    "emit({ event: 'step_update', step_update: { text_delta: '中间输出' } });",
+    `const conversation_id = input.message.content.endsWith('错误会话') ? '${otherId}' : (resumed ?? '${id}');`,
+    "if (input.message.content.endsWith('CLI 错误')) {",
+    "  emit({ event: 'result', result: { conversation_id, status: 'ERROR', error: '需要登录' } });",
+    "} else {",
+    String.raw`  const expected = '星神\n' + '角色设定'.repeat(9000) + '\n\n用户消息：\n';`,
+    "  const response = JSON.stringify({ args, event: input.event, message: input.message.content.replace(expected, '') });",
+    "  emit({ event: 'result', result: { conversation_id, status: 'SUCCESS', response } });",
+    "}",
+  ].join('\n'), { mode: 0o700 });
+  if (process.platform === 'win32') await writeFile(command, `@"${process.execPath}" "%~dp0agy" %*\r\n`);
+
+  const opened = [];
+  const presented = [];
+  const turns = [];
+  const role = '星神\n' + '角色设定'.repeat(9_000);
+  let localConfig = { provider: 'antigravity', speakReplies: true, antigravity: { command, model: 'test-model' } };
+  const agent = createLocalAgent({
+    getConfig: async () => localConfig,
+    updateConfig: async edit => { localConfig = await edit(localConfig); },
+    getPrompt: async () => role,
+    parseReply: output => {
+      turns.push(JSON.parse(output));
+      return { speech: '收到', action: 'wave' };
+    },
+    presentReply: (speech, speak, effect) => { presented.push({ speech, speak, effect }); return true; },
+    sessionPath: join(directory, 'sessions.json'),
+    launchDirectory: directory,
+    openTerminal: async (target, args) => opened.push({ command: target.command, args }),
+  });
+  assert.equal(await agent.commandReady(), true);
+  await assert.rejects(agent.send('你好'), { code: 'AGENT_SESSION' });
+  await assert.rejects(agent.bind('not-a-uuid'), { code: 'AGENT_SESSION' });
+  await assert.rejects(agent.prepareObservation(), { code: 'AGENT_IMAGE_UNSUPPORTED' });
+  await agent.openNewSession();
+  assert.deepEqual(opened.pop(), { command, args: ['--model', 'test-model'] });
+  assert.equal((await agent.status()).sessionId, null);
+
+  const result = await agent.send('创建会话', { newSession: true });
+  assert.equal(result.sessionId, id);
+  assert.equal(result.bubbleQueued, true);
+  assert.equal(result.spoken, true);
+  const baseArgs = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'default', '--model', 'test-model'];
+  assert.deepEqual(turns.shift(), { args: baseArgs, event: 'user', message: '创建会话' });
+  assert.deepEqual(presented, [{ speech: '收到', speak: true, effect: { speech: '收到', action: 'wave' } }]);
+  const [entry] = (await agent.status()).sessionHistory;
+  assert.equal(entry.canOpen, true);
+  assert.equal(entry.title, '创建会话');
+  await assert.rejects(agent.openSession(entry.ref, { bind: true }), { code: 'AGENT_SESSION' });
+  assert.deepEqual(opened, []);
+  await agent.openSession(entry.ref);
+  assert.deepEqual(opened.pop(), { command, args: ['--conversation', id, '--model', 'test-model'] });
+
+  assert.equal((await agent.bind(id.toUpperCase())).sessionId, id);
+  assert.equal((await agent.send('继续聊')).sessionId, id);
+  assert.deepEqual(turns.shift(), { args: [...baseArgs, '--conversation', id], event: 'user', message: '继续聊' });
+  await assert.rejects(agent.send('CLI 错误'), { code: 'AGENT_FAILED', message: '需要登录' });
+  await assert.rejects(agent.send('错误会话'), { code: 'AGENT_FAILED', message: /会话 ID/u });
+  assert.equal((await agent.status()).sessionId, id);
+  assert.equal(presented.length, 2);
+
+  await writeFile(join(directory, 'second-session'), '');
+  await agent.bind(otherId);
+  const [second] = (await agent.status()).sessionHistory;
+  await agent.restoreSession(entry.ref);
+  await rm(join(directory, 'second-session'));
+  const previousBindings = await readFile(join(directory, 'sessions.json'), 'utf8');
+  await assert.rejects(agent.bind(otherId), { code: 'AGENT_SESSION', message: 'Session unavailable' });
+  await assert.rejects(agent.restoreSession(second.ref), { code: 'AGENT_SESSION', message: 'Session unavailable' });
+  await agent.openSession(second.ref);
+  assert.deepEqual(opened.pop(), { command, args: ['--conversation', otherId, '--model', 'test-model'] });
+  assert.equal((await agent.status()).sessionId, id);
+  assert.equal(await readFile(join(directory, 'sessions.json'), 'utf8'), previousBindings);
+});
+
 test('binding the current Codex session uses its recorded working directory and retains other bindings', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'va-current-codex-'));
   t.after(() => rm(folder, { recursive: true, force: true }));

@@ -75,6 +75,7 @@ async function prepare() {
   let doubaoCaptionHelper;
   let systemCaptionHelper;
   let systemCaptionFlags;
+  let microphoneFlags;
   childProcess.spawn = (command, args, options) => {
     const systemAudio = args?.includes('--system-audio');
     if (basename(command) === 'va-doubao-captions' && (systemAudio || args?.includes('--actions'))) {
@@ -95,6 +96,7 @@ async function prepare() {
       return captions;
     }
     if (args?.[0] !== '--agent-pcm') return spawn(command, args, options);
+    microphoneFlags = args;
     return microphone;
   };
   childProcess.execFile = (binary, ...args) => {
@@ -267,8 +269,22 @@ async function prepare() {
       `window.va.localChat(${JSON.stringify(operation)}, ${JSON.stringify(value)})`);
     await chat('bind', history);
     assert.equal((await chat('bind', bound)).sessionId, bound);
+    const diagnostics = await command({ type: 'doctor' });
+    assert.equal(diagnostics.target.sessionId, bound);
+    assert.equal(diagnostics.ready, false);
+    assert.ok(diagnostics.checks.some(check => check.id === 'agent' && check.code === 'AGENT_LAUNCH'));
     const saved = await readFile(sessionsPath, 'utf8');
+    await waitFor(() => settings.webContents.executeJavaScript("!document.getElementById('agent-mic-language-panel').hidden"),
+      'the macOS microphone language selector');
+    await settings.webContents.executeJavaScript(`{
+      const select = document.getElementById('agent-mic-language');
+      select.value = 'en-US';
+      select.dispatchEvent(new Event('change'));
+    }`);
+    await waitFor(async () => (await command({ type: 'configuration', operation: 'get', target: 'voice' })).agentMicLanguage === 'en-US',
+      'the saved English microphone language');
     assert.equal((await chat('agent-voice-start')).enabled, true);
+    assert.deepEqual(microphoneFlags, ['--agent-pcm', '--language', 'en-US']);
     let capturedBytes = 0;
     microphone.stdin.on('data', bytes => { capturedBytes += bytes.length; });
     const microphoneEvent = (type, text) => microphone.stdout.write(JSON.stringify({ type, text }) + '\n');
@@ -293,6 +309,12 @@ async function prepare() {
     assert.equal((await chat('status')).voiceInput.interrupting, true);
     microphoneEvent('user-input', '等等，换个话题');
     await waitFor(async () => (await chat('status')).voiceInput.text === '等等，换个话题', 'final user transcript');
+    const failed = await waitFor(async () => {
+      const latest = (await command({ type: 'doctor' })).lastInteraction;
+      return latest?.stage === 'failed' && latest;
+    }, 'diagnostic sending failure');
+    assert.deepEqual(failed.events.map(event => event.stage), ['recognized', 'waiting', 'failed']);
+    assert.equal(failed.code, 'AGENT_LAUNCH');
     await command({ type: 'stop' });
 
     const evaluate = code => settings.webContents.executeJavaScript(code);
@@ -326,6 +348,13 @@ async function prepare() {
     const presented = await command({ type: 'bot-present', platform: 'astrbot', origin: { target: 'fixture-room' },
       text: reply + '\n[[va action=wave]]' });
     assert.equal(presented.queued, true);
+    const botDiagnostics = await command({ type: 'doctor' });
+    assert.equal(botDiagnostics.ready, true);
+    assert.equal(botDiagnostics.replyNarration, false);
+    assert.equal(botDiagnostics.target.title, 'fixture-room');
+    assert.ok(botDiagnostics.lastInteraction.events.some(event => event.stage === 'reply'));
+    assert.ok(botDiagnostics.lastInteraction.events.some(event => event.stage === 'subtitle'));
+    assert.ok(!JSON.stringify(botDiagnostics.lastInteraction).includes(reply));
     const animation = await command({ type: 'status' });
     assert.equal(animation.performance?.action, 'wave');
     assert.equal(animation.performance.hasSpeech, false);
@@ -614,6 +643,91 @@ async function prepare() {
       globalThis.fetch = fixtureFetch;
       await config('set', 'voice', { provider: 'system' });
     }
+
+    const agy = join(profile, 'agy');
+    const agyId = '7e48ca9a-bd60-41fc-a9ac-bf45085fbfe8';
+    const agyReply = '你好，我是你的桌面搭档。';
+    await writeFile(agy, [
+      '#!/bin/sh',
+      'if [ "$1" = acp ]; then',
+      '  IFS= read -r init || exit 1',
+      `  printf '%s\\n' '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":{"resume":{},"close":{}}}}}'`,
+      '  IFS= read -r resume || exit 1',
+      `  case "$resume" in *'${agyId}'*) ;; *) exit 1 ;; esac`,
+      `  printf '%s\\n' '{"jsonrpc":"2.0","id":2,"result":{}}'`,
+      '  IFS= read -r close || exit 1',
+      `  printf '%s\\n' '{"jsonrpc":"2.0","id":3,"result":{}}'`,
+      '  exit 0',
+      'fi',
+      'cat > antigravity-input.json',
+      `test "$*" = '--input-format stream-json --output-format stream-json --mode default --conversation ${agyId}' || exit 1`,
+      `printf '%s\\n' '${JSON.stringify({ event: 'result', result: {
+        conversation_id: agyId, status: 'SUCCESS', response: agyReply + '\n[[va action=wave]]',
+      } })}'`,
+    ].join('\n'), { mode: 0o700 });
+    await config('set', 'agent', { localAgent: { cwd: profile, antigravity: { command: agy } } });
+    await evaluate(`document.getElementById('tab-agent').click();
+      document.querySelector('#providers [data-choice="antigravity"]').click();`);
+    await waitFor(async () => (await chat('status')).provider === 'antigravity', 'selecting Antigravity in settings');
+    await waitFor(() => evaluate("!document.getElementById('antigravity-binding-help').hidden"), 'the Antigravity binding help');
+    assert.equal((await config('get', 'agent')).localAgent.antigravity.command, agy);
+    assert.equal((await config('run', 'chat-bind', { id: agyId })).sessionId, agyId);
+    await waitFor(() => evaluate("Array.from(document.querySelectorAll('#session-history button')).some(button => button.textContent === '在终端打开')"),
+      'a separate Antigravity open button');
+    const antigravityCheck = await command({ type: 'doctor' });
+    assert.equal(antigravityCheck.target.sessionId, agyId);
+    assert.ok(antigravityCheck.checks.some(check => check.id === 'agent' && check.status === 'ok'));
+    const agyTurn = await command({ type: 'chat', message: '打个招呼吧', speak: true });
+    assert.equal(agyTurn.reply, agyReply);
+    assert.equal(agyTurn.sessionId, agyId);
+    assert.equal(agyTurn.spoken, true);
+    await waitFor(async () => {
+      const state = await command({ type: 'status' });
+      return state.speech === agyReply && state.performance?.action === 'wave';
+    }, 'the Antigravity reply and action');
+    await waitFor(() => synthesisRequests.includes(agyReply), 'speech synthesis for Antigravity');
+    const agyInput = JSON.parse(await readFile(join(profile, 'antigravity-input.json'), 'utf8'));
+    assert.equal(agyInput.event, 'user');
+    assert.match(agyInput.message.content, /\n\n用户消息：\n打个招呼吧$/u);
+    await command({ type: 'stop' });
+
+    await evaluate("document.getElementById('tab-avatar').click(); document.getElementById('role-prompt').value = '尚未保存的人设';");
+    await evaluate(`{
+      const select = document.getElementById('interface-language');
+      select.value = 'en';
+      select.dispatchEvent(new Event('change'));
+    }`);
+    await waitFor(() => evaluate("document.documentElement.lang === 'en' && document.title === 'VA Settings'"), 'the English settings');
+    assert.equal(await evaluate("document.getElementById('role-prompt').value"), '尚未保存的人设');
+    assert.equal(await evaluate("document.getElementById('tab-models').textContent"), 'Model Library');
+    assert.equal(await evaluate("document.querySelector('[data-reference-voice] textarea').placeholder"), 'Enter the exact words in the recording');
+    await waitFor(() => controls.webContents.executeJavaScript(
+      "document.getElementById('stop-speaking').getAttribute('aria-label') === 'Stop narration'"), 'the English avatar controls');
+    await waitFor(async () => JSON.parse(await readFile(join(data, 'settings.json'), 'utf8')).language === 'en',
+      'the saved interface language');
+    const englishPrompt = (await command({ type: 'prompt' })).prompt;
+    assert.match(englishPrompt, /Reply in English for this turn/u);
+    assert.match(englishPrompt, /Actions supported by the current model/u);
+    await command({ type: 'chat', message: 'Keep the same session.', speak: false });
+    const englishInput = JSON.parse(await readFile(join(profile, 'antigravity-input.json'), 'utf8'));
+    assert.match(englishInput.message.content, /Reply in English for this turn[^\n]+\n\nUser message:\nKeep the same session\.$/u);
+    assert.doesNotMatch(englishInput.message.content, /尚未保存的人设|用简短、口语化的中文/u);
+    await evaluate("document.getElementById('tab-agent').click(); document.getElementById('check-connection').click()");
+    await waitFor(() => evaluate("document.getElementById('diagnostic-checks').textContent.includes('Found the Antigravity command.')"),
+      'the English connection diagnostics');
+    await config('set', 'desktop', { language: 'zh-CN' });
+    await waitFor(() => evaluate("document.documentElement.lang === 'zh-CN' && document.title === 'VA 设置'"), 'switching back to Chinese');
+    assert.equal(await evaluate("document.getElementById('role-prompt').value"), '尚未保存的人设');
+    assert.equal(await evaluate("document.getElementById('tab-models').textContent"), '模型库');
+    assert.ok((await evaluate("document.getElementById('diagnostic-checks').textContent")).includes('Antigravity 命令已找到。'));
+    assert.match((await command({ type: 'prompt', style: 'voice' })).prompt, /本轮默认用简体中文回复/u);
+    assert.equal((await config('get', 'voice')).agentMicLanguage, 'en-US');
+    await config('set', 'desktop', { language: 'en' });
+    await config('set', 'agent', { mode: 'astrbot', channels: { astrbot: { target: 'fixture-room' } } });
+    const askBot = text => command({ type: 'bot-input', platform: 'astrbot', origin: { target: 'fixture-room' }, text });
+    assert.equal((await askBot('Could you wave?')).reply, 'Sure, look over here.');
+    assert.equal((await askBot('Please dance.')).reply, 'Here comes a dance!');
+    await command({ type: 'stop' });
 
     childProcess.spawn = spawn;
     childProcess.execFile = execFile;

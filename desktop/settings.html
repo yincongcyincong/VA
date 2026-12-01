@@ -16,7 +16,15 @@
     <header class="window-header">
       <img class="brand" src="/app-icon.png" alt="" width="40" height="40">
       <h1>设置</h1>
-      <button id="quit-va" class="danger" type="button">退出 VA</button>
+      <div class="row window-actions">
+        <label class="language-picker">界面语言
+          <select id="interface-language" disabled>
+            <option value="zh-CN" lang="zh-CN">中文</option>
+            <option value="en" lang="en">English</option>
+          </select>
+        </label>
+        <button id="quit-va" class="danger" type="button">退出 VA</button>
+      </div>
     </header>
     <nav id="settings-tabs" class="tabs" role="tablist" aria-label="设置">
       <button type="button" role="tab" data-choice="avatar" id="tab-avatar" aria-controls="panel-avatar" aria-selected="true">桌面角色</button>
@@ -180,6 +188,19 @@
     </section>
 
     <section id="panel-voice" class="panel" role="tabpanel" aria-labelledby="tab-voice" hidden>
+      <section id="agent-mic-language-panel" class="card settings-grid" hidden>
+        <h2>Agent 麦克风</h2>
+        <div class="row">
+          <label class="language-picker">识别语言
+            <select id="agent-mic-language">
+              <option value="zh-CN" lang="zh-CN">简体中文</option>
+              <option value="en-US" lang="en">English (US)</option>
+            </select>
+          </label>
+        </div>
+        <p>修改语言会停止 Agent 麦克风监听。下次开启监听时使用新语言。</p>
+        <p id="agent-mic-language-status" class="feedback" role="status"></p>
+      </section>
       <section id="system-captions-panel" class="card settings-grid" hidden>
         <h2>系统音频字幕</h2>
         <p>为 Mac 上播放的视频、会议等声音生成字幕。转写在本机进行，不保存录音。</p>
@@ -312,12 +333,21 @@
         <button type="button" role="tab" data-choice="off" aria-selected="false">关闭</button>
       </nav>
 
+      <section class="card settings-grid" aria-labelledby="diagnostic-title">
+        <div class="section-head">
+          <div><h2 id="diagnostic-title">连接诊断</h2><p id="last-interaction" role="status">还没有接收到对话。</p></div>
+          <button id="check-connection" type="button">检查连接</button>
+        </div>
+        <ul id="diagnostic-checks" class="diagnostic-checks" aria-live="polite" hidden></ul>
+      </section>
+
       <div id="local-panel" class="card settings-grid" hidden>
         <div id="providers" class="choices" role="group" aria-label="本地 Agent">
           <button type="button" data-choice="codex" aria-pressed="false">Codex</button>
           <button type="button" data-choice="claude" aria-pressed="false">Claude Code</button>
           <button type="button" data-choice="deepseekharness" aria-pressed="false">DeepSeek Harness</button>
           <button type="button" data-choice="omp" aria-pressed="false">OMP</button>
+          <button type="button" data-choice="antigravity" aria-pressed="false">Antigravity</button>
           <button type="button" data-choice="custom" aria-pressed="false">自定义</button>
         </div>
         <form id="configuration" class="form-grid">
@@ -331,6 +361,7 @@
           <button type="submit">绑定会话</button>
         </form>
         <p>默认只绑定当前会话。开启多会话后，绑定新会话会保留之前的监听。VA 发出的消息只进入当前发送目标。</p>
+        <p id="antigravity-binding-help" hidden>首次使用请在终端运行 <code>agy</code> 登录。用 <code>agy conversations list --limit 0</code> 查询会话 ID。退出终端里的同一会话后再绑定，VA 会先验证会话能否续接。</p>
         <div id="deepseek-role" class="row" hidden>
           <button id="deepseek-install-role" type="button" disabled>同步角色能力</button>
           <p>首次同步后重启 DeepSeek Harness。之后会话会自动读取 VA 的角色设定和当前模型支持的动作。</p>

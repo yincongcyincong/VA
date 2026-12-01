@@ -1,6 +1,7 @@
 import { screenIntervals } from './preferences.js';
 import { speakingStyles } from './speech-motion.js';
 import { choices, choiceValue, markChoice, onChoice } from './settings-tabs.js';
+import { currentLanguage, registerStaticText, setAttribute, setLanguage, setText, t } from './ui-language.js';
 
 const scale = document.getElementById('scale');
 const value = document.getElementById('value');
@@ -35,12 +36,14 @@ const zipVoiceRuntime = document.getElementById('zipvoice-runtime');
 const referenceVoiceFields = document.getElementById('reference-voice-fields');
 const referenceVoiceForms = [...document.querySelectorAll('form[data-reference-voice]')];
 for (const form of referenceVoiceForms) form.append(referenceVoiceFields.content.cloneNode(true));
+registerStaticText();
 const volcForm = document.getElementById('volc-form');
 const volcApiKey = document.getElementById('volc-api-key');
 const volcResource = document.getElementById('volc-resource');
 const voiceStatus = document.getElementById('voice-status');
 const listen = document.getElementById('voice-preview');
 const recognitionForm = document.getElementById('speech-recognition-form');
+const agentMicLanguage = document.getElementById('agent-mic-language');
 const modelSummary = document.getElementById('model-summary');
 const modelStatus = document.getElementById('model-status');
 const modelFile = document.getElementById('model-file');
@@ -76,16 +79,20 @@ let voiceEditorKey;
 let voiceSelection;
 let voiceRequest = 0;
 let recognitionCheck = 0;
-const languageNames = new Intl.DisplayNames(['zh-Hans'], { type: 'language' });
+const languageNames = {
+  'zh-CN': new Intl.DisplayNames('zh-Hans', { type: 'language' }),
+  en: new Intl.DisplayNames('en', { type: 'language' }),
+};
 
 function renderModelReport(model) {
   const checked = model?.checked;
   modelCapabilities.hidden = !checked;
   if (!checked) return;
-  const format = (label, values) => label + '　' + (values?.length ? values.join('、') : '无');
-  document.getElementById('model-clips').textContent = format('动画片段', model.clips);
-  document.getElementById('model-morphs').textContent = format('表情目标', model.morphs);
-  document.getElementById('model-bones').textContent = format('骨骼', model.bones);
+  const line = (id, label, values) => setText(document.getElementById(id), () =>
+    t(label) + ' · ' + (values?.length ? values.join(t('、')) : t('无')));
+  line('model-clips', '动画片段', model.clips);
+  line('model-morphs', '表情目标', model.morphs);
+  line('model-bones', '骨骼', model.bones);
 }
 
 function renderActionChoices() {
@@ -99,7 +106,7 @@ function renderActionChoices() {
   for (const button of performanceActions.children) {
     const entry = actionCatalog.actions[button.dataset.choice];
     button.disabled = !actionReady || !entry.supported;
-    if (!entry.supported) button.title = '当前模型缺少此动作需要的骨骼或动画';
+    if (!entry.supported) setAttribute(button, 'title', '当前模型缺少此动作需要的骨骼或动画');
   }
   markChoice(performanceCategories, previewCategory);
   markChoice(performanceActions, previewAction);
@@ -118,7 +125,7 @@ function renderPerformance(next, ready) {
   performanceCategories.replaceChildren();
   choices(performanceCategories, groups);
   renderActionChoices();
-  if (next.warning) performanceStatus.textContent = next.warning;
+  if (next.warning) setText(performanceStatus, next.warning);
 }
 
 onChoice(performanceCategories, id => {
@@ -138,10 +145,10 @@ for (const operation of ['open', 'reload', 'preview']) {
     try {
       const result = await window.va.performance(operation, operation === 'preview' ? { action } : undefined);
       if (operation === 'reload') render(result);
-      performanceStatus.textContent = operation === 'open' ? result || '' :
-        operation === 'reload' ? '配置已加载。' : '正在预览「' + (actionCatalog.actions[action]?.label ?? action) + '」。';
+      setText(performanceStatus, () => operation === 'open' ? t(result || '')
+        : operation === 'reload' ? t('配置已加载。') : t('正在预览「{0}」。', t(actionCatalog.actions[action]?.label ?? action)));
     } catch (error) {
-      performanceStatus.textContent = error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+      setText(performanceStatus, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
     } finally {
       button.disabled = operation === 'preview' && (!actionReady || !actionCatalog?.actions[previewAction]?.supported);
     }
@@ -149,6 +156,11 @@ for (const operation of ['open', 'reload', 'preview']) {
 }
 
 const tabs = document.getElementById('settings-tabs');
+const interfaceLanguage = document.getElementById('interface-language');
+interfaceLanguage.addEventListener('change', async () => {
+  await update({ language: interfaceLanguage.value });
+  interfaceLanguage.value = currentLanguage();
+});
 document.getElementById('quit-va').addEventListener('click', () => window.va.quit());
 function showSection(section) {
   const selected = tabs.querySelectorAll('[data-choice]');
@@ -165,6 +177,10 @@ choices(screenInterval, screenIntervals);
 choices(speakingStyle, Object.entries(speakingStyles).map(([value, { label }]) => [value, label]));
 
 function render(settings) {
+  const languageChanged = settings.language !== currentLanguage();
+  setLanguage(settings.language);
+  interfaceLanguage.value = currentLanguage();
+  interfaceLanguage.disabled = false;
   if (lastName !== settings.characterName) {
     lastName = settings.characterName;
     nameInput.value = lastName;
@@ -188,34 +204,35 @@ function render(settings) {
   document.getElementById('privacy').hidden = !settings.nativeSenses;
   if (settings.platform === 'win32') {
     void import('./windows-settings.js').then(module => module.prepareWindowsSettings());
-    document.getElementById('settings-shortcut').textContent = 'Ctrl+Alt+V';
-    document.getElementById('music-description').textContent = '在本机检测系统播放的音乐，识别到音乐后自动跳舞。开启即允许分析系统播放声音，不保存录音；角色隐藏时暂停。首次使用请在下方准备音乐检测模型。';
-    document.getElementById('zipvoice-setup').textContent = '在 Windows 上请准备 Python、sherpa-onnx 和模型。可直接使用 24 kHz 单声道 16 位 PCM WAV，其他参考音频通过 PATH 中的 FFmpeg 转换。';
+    setText(document.getElementById('settings-shortcut'), 'Ctrl+Alt+V');
+    setText(document.getElementById('music-description'), '在本机检测系统播放的音乐，识别到音乐后自动跳舞。开启即允许分析系统播放声音，不保存录音；角色隐藏时暂停。首次使用请在下方准备音乐检测模型。');
+    setText(document.getElementById('zipvoice-setup'), '在 Windows 上请准备 Python、sherpa-onnx 和模型。可直接使用 24 kHz 单声道 16 位 PCM WAV，其他参考音频通过 PATH 中的 FFmpeg 转换。');
   }
   scale.disabled = clickThrough.disabled = false;
   musicDance.disabled = !settings.nativeSenses || settings.integrationMode === 'off';
   if (settings.platform === 'win32') musicDance.disabled = !settings.musicDetection || settings.integrationMode === 'off';
   screenWatch.disabled = !settings.screenTarget && !settings.screenWatch;
-  screenDestination.textContent = settings.screenTarget === 'local'
+  setText(screenDestination, settings.screenTarget === 'local'
     ? '由当前选中的本地 Agent 识别截图。使用远端模型时，截图可能发给其模型服务。角色隐藏时暂停。'
-    : '选用支持图片的本地 Agent 后可开启。';
+    : '选用支持图片的本地 Agent 后可开启。');
   renderSenses(settings.senses);
-  if (settings.platform === 'win32' && settings.musicDetectionProblem) musicState.textContent = settings.musicDetectionProblem;
+  if (settings.platform === 'win32' && settings.musicDetectionProblem) setText(musicState, settings.musicDetectionProblem);
   if (settings.model) {
     const model = settings.model;
     const modes = { pmx: 'MMD 骨骼', vrm: 'VRM 人形', clips: '自带动画', static: '静态模型' };
     const mode = modes[model.mode] ?? '';
-    modelSummary.textContent = [model.name, model.format.toUpperCase(), mode,
-      model.animationCount ? model.animationCount + ' 段动画' : ''].filter(Boolean).join(' · ');
+    setText(modelSummary, () => [model.name, model.format.toUpperCase(), t(mode),
+      model.animationCount ? t('{0} 段动画', model.animationCount) : ''].filter(Boolean).join(' · '));
     modelFile.disabled = modelCheck.disabled = modelPending;
     renderModelReport(inspectedModel ?? model);
     if (!modelPending) {
       const report = inspectedModel ?? model;
-      modelStatus.textContent = (inspectedModel ? '检测通过 · ' + report.name : report.checked ? '已通过显示检测' : '') +
-        (report.textureWarning ? ' · 部分贴图或材质缺失' : '') + (model.warning ? ' · ' + model.warning : '');
+      setText(modelStatus, () => [inspectedModel ? t('检测通过 · {0}', report.name) : report.checked && t('已通过显示检测'),
+        report.textureWarning && t('部分贴图或材质缺失'), model.warning && t(model.warning)].filter(Boolean).join(' · '));
     }
     renderPerformance(settings.performance, model.checked);
   }
+  if (languageChanged) renderSystemVoices();
 }
 
 nameForm.addEventListener('submit', async event => {
@@ -225,9 +242,9 @@ nameForm.addEventListener('submit', async event => {
   try {
     render(await window.va.nameCharacter(nameInput.value));
     nameInput.value = lastName;
-    nameStatus.textContent = '名称已保存。';
+    setText(nameStatus, '名称已保存。');
   } catch (error) {
-    nameStatus.textContent = error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+    setText(nameStatus, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
   } finally {
     button.disabled = false;
   }
@@ -239,25 +256,25 @@ function renderSenses(state) {
     waiting: '等待下一次观察', error: '屏幕观察暂不可用' };
   const musicLabels = { off: '已关闭', paused: '角色隐藏，已暂停', starting: '正在连接系统音频…',
     listening: '正在听系统音频', music: '检测到音乐', error: '系统音频暂不可用' };
-  screenState.textContent = state.screen.detail || state.screen.lastActivity || screenLabels[state.screen.state];
+  setText(screenState, () => state.screen.detail ? t(state.screen.detail) : state.screen.lastActivity || t(screenLabels[state.screen.state] ?? ''));
   const { lastCapturedAt, nextCaptureAt } = state.screen;
   const time = value => {
     const date = new Date(value);
-    return date.toDateString() === new Date().toDateString() ? date.toLocaleTimeString()
-      : date.toLocaleString(undefined, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return date.toDateString() === new Date().toDateString() ? date.toLocaleTimeString(currentLanguage())
+      : date.toLocaleString(currentLanguage(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
-  screenTiming.textContent = [lastCapturedAt && '上次截屏 ' + time(lastCapturedAt),
-    nextCaptureAt && '下次截屏 ' + time(nextCaptureAt)].filter(Boolean).join(' · ');
-  musicState.textContent = state.music.detail || musicLabels[state.music.state];
+  setText(screenTiming, () => [lastCapturedAt && t('上次截屏 {0}', time(lastCapturedAt)),
+    nextCaptureAt && t('下次截屏 {0}', time(nextCaptureAt))].filter(Boolean).join(' · '));
+  setText(musicState, state.music.detail || musicLabels[state.music.state] || '');
 }
 
 async function update(change) {
   try {
     render(await window.va.settings(change));
-    status.textContent = '';
+    setText(status, '');
   } catch (error) {
     if (Object.hasOwn(change, 'screenWatch')) await window.va.settings().then(render).catch(() => {});
-    status.textContent = error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+    setText(status, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
   }
 }
 
@@ -269,9 +286,9 @@ rolePromptForm.addEventListener('submit', async event => {
     const settings = await window.va.saveRolePrompt(rolePromptInput.value);
     render(settings);
     rolePromptInput.value = settings.rolePrompt;
-    rolePromptStatus.textContent = 'Prompt 已保存。';
+    setText(rolePromptStatus, 'Prompt 已保存。');
   } catch (error) {
-    rolePromptStatus.textContent = error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+    setText(rolePromptStatus, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
   } finally {
     rolePromptInput.readOnly = rolePromptSave.disabled = false;
   }
@@ -295,7 +312,7 @@ for (const [id, open] of [
 ]) {
   document.getElementById(id).addEventListener('click', async () => {
     const error = await open().catch(error => error.message);
-    status.textContent = error || '';
+    setText(status, error || '');
   });
 }
 
@@ -308,11 +325,13 @@ function renderVoicePanel() {
   volcForm.hidden = voiceSelection !== 'volc';
   const active = voiceConfig?.provider;
   activeVoiceProvider.hidden = !active || active === voiceSelection;
-  activeVoiceProvider.textContent = activeVoiceProvider.hidden ? '' :
-    '当前使用 ' + voiceProvider.querySelector(`[data-choice="${active}"]`).textContent;
+  setText(activeVoiceProvider, () => activeVoiceProvider.hidden ? '' :
+    t('当前使用 {0}', voiceProvider.querySelector(`[data-choice="${active}"]`).textContent));
 }
 
 function renderVoice(settings) {
+  document.getElementById('agent-mic-language-panel').hidden = !settings.agentMicLanguage;
+  if (settings.agentMicLanguage) agentMicLanguage.value = settings.agentMicLanguage;
   if (settings.musicDetection) void import('./windows-settings.js').then(module => module.renderWindowsMusic(settings.musicDetection));
   const model = settings.modelVoice;
   const editingModel = voiceScope === 'model';
@@ -326,20 +345,20 @@ function renderVoice(settings) {
     voiceEditorKey = key;
     voiceSelection = undefined;
     volcForm.elements.apiKey.value = '';
-    voiceStatus.textContent = '';
+    setText(voiceStatus, '');
     closeSystemVoices();
   }
   markChoice(voiceScopeChoices, voiceScope);
   modelVoiceOptions.hidden = !editingModel;
-  modelVoiceSummary.textContent = `${model.name} · ${model.custom ? '使用专属音色' : '跟随全局默认音色'}`;
-  modelVoiceMode.textContent = model.custom ? '跟随全局默认' : '使用专属音色';
+  setText(modelVoiceSummary, () => model.name + ' · ' + t(model.custom ? '使用专属音色' : '跟随全局默认音色'));
+  setText(modelVoiceMode, model.custom ? '跟随全局默认' : '使用专属音色');
   zipVoiceRuntime.hidden = volcApiKey.hidden = editingModel;
   for (const key of ['python', 'modelDirectory']) zipVoiceForm.elements[key].disabled = editingModel;
   volcForm.elements.apiKey.disabled = editingModel;
   if (config.recognition?.engine === 'sensevoice' && JSON.stringify(config.recognition) !== JSON.stringify(previousRecognition)) {
     void checkRecognitionSetup();
   } else if (config.recognition?.engine === 'system') {
-    document.getElementById('speech-recognition-status').textContent = '使用 Windows 系统识别，无需下载 SenseVoice 模型。';
+    setText(document.getElementById('speech-recognition-status'), '使用 Windows 系统识别，无需下载 SenseVoice 模型。');
   }
   recognitionForm.hidden = !config.recognition;
   if (config.recognition) {
@@ -350,14 +369,14 @@ function renderVoice(settings) {
     document.getElementById('speech-recognition-paths').hidden = recognitionForm.elements.engine.value !== 'sensevoice';
   }
   if (Object.hasOwn(config, 'playbackWarning')) {
-    if (config.playbackWarning) voiceStatus.textContent = config.playbackWarning;
-    else if (previous?.playbackWarning) voiceStatus.textContent = '';
+    if (config.playbackWarning) setText(voiceStatus, config.playbackWarning);
+    else if (previous?.playbackWarning) setText(voiceStatus, '');
   }
   voiceSelection ??= config.provider;
   renderVoicePanel();
   const preparation = config.zipvoicePreparation;
-  zipVoiceStatus.textContent = preparation?.phase === 'loading' ? '正在后台加载 ZipVoice…'
-    : preparation?.phase === 'error' ? preparation.message : '';
+  setText(zipVoiceStatus, preparation?.phase === 'loading' ? '正在后台加载 ZipVoice…'
+    : preparation?.phase === 'error' ? preparation.message : '');
   for (const [key, value] of Object.entries(config.zipvoice)) {
     const field = zipVoiceForm.elements[key];
     if (!previous || field.value === previous.zipvoice[key]) field.value = value;
@@ -374,19 +393,33 @@ function renderVoice(settings) {
   if (!previous || volcForm.elements.speaker.value === previous.volc.speaker) {
     volcForm.elements.speaker.value = config.volc.speaker;
   }
-  volcForm.elements.apiKey.placeholder = config.volc.hasKey ? '已配置，留空保留' : '输入控制台 API Key';
+  setAttribute(volcForm.elements.apiKey, 'placeholder', config.volc.hasKey ? '已配置，留空保留' : '输入控制台 API Key');
   if (!previous || choiceValue(volcResource) === previous.volc.resourceId) markChoice(volcResource, config.volc.resourceId);
 }
+
+agentMicLanguage.addEventListener('change', async () => {
+  const feedback = document.getElementById('agent-mic-language-status');
+  agentMicLanguage.disabled = true;
+  try {
+    renderVoice(await window.va.voiceConfig({ agentMicLanguage: agentMicLanguage.value }));
+    setText(feedback, '已保存麦克风识别语言。');
+  } catch (error) {
+    agentMicLanguage.value = voiceSettings.agentMicLanguage;
+    setText(feedback, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+  } finally {
+    agentMicLanguage.disabled = false;
+  }
+});
 
 const localVoiceNames = { Tingting: '婷婷', Meijia: '美佳', Sinji: '善怡' };
 const systemDefault = '跟随系统朗读音色';
 
 function systemVoiceLabel(name) {
-  return (Object.hasOwn(localVoiceNames, name) ? localVoiceNames[name] + ' · ' + name : name) || systemDefault;
+  return (currentLanguage() === 'zh-CN' && Object.hasOwn(localVoiceNames, name) ? localVoiceNames[name] + ' · ' + name : name) || t(systemDefault);
 }
 
 function systemVoiceLanguage(language) {
-  try { return languageNames.of(language) ?? language; }
+  try { return languageNames[currentLanguage()].of(language) ?? language; }
   catch { return language; }
 }
 
@@ -403,7 +436,7 @@ function renderSystemVoices() {
   filtered.sort((a, b) => priority(a) - priority(b));
   const options = filtered.map(({ name, language }) =>
     [name, name.includes(' (') ? name : systemVoiceLabel(name) + ' · ' + systemVoiceLanguage(language)]);
-  if (matches(systemDefault)) options.splice(options[0]?.[0] === selected ? 1 : 0, 0, ['', systemDefault]);
+  if (matches(systemDefault, t(systemDefault))) options.splice(options[0]?.[0] === selected ? 1 : 0, 0, ['', systemDefault]);
   const optionsKey = JSON.stringify(options);
   if (voiceOptionsKey !== optionsKey) {
     const focused = systemVoiceChoices.contains(document.activeElement) ? document.activeElement.dataset.choice : undefined;
@@ -418,11 +451,11 @@ function renderSystemVoices() {
   markChoice(systemVoiceChoices, selected);
   const hasVoices = Boolean(installedVoices?.length);
   if (systemVoiceRefresh.disabled) {
-    systemVoiceResults.textContent = hasVoices ? '正在后台更新音色…' : '正在读取本机音色…';
+    setText(systemVoiceResults, hasVoices ? '正在后台更新音色…' : '正在读取本机音色…');
   } else if (voiceListError) {
-    systemVoiceResults.textContent = voiceListError + (hasVoices ? ' 已保留上次读取的音色。' : '');
+    setText(systemVoiceResults, () => t(voiceListError) + (hasVoices ? ' ' + t('已保留上次读取的音色。') : ''));
   } else {
-    systemVoiceResults.textContent = options.length ? '' : '没有找到匹配的音色。';
+    setText(systemVoiceResults, options.length ? '' : '没有找到匹配的音色。');
   }
 }
 
@@ -515,16 +548,16 @@ async function updateVoice(change) {
     if (request === voiceRequest) {
       renderVoice(config);
       if (voiceEditorKey === editor && change !== undefined) {
-        voiceStatus.textContent = model ? (change === null ? '已跟随全局默认音色。' : '已保存当前角色的专属音色。')
+        setText(voiceStatus, model ? (change === null ? '已跟随全局默认音色。' : '已保存当前角色的专属音色。')
           : { volc: '已启用火山 TTS。', zipvoice: '已保存本地音色复刻。',
             'gpt-sovits': '已保存 GPT-SoVITS 配置，可点击试听检查连接。',
-            cosyvoice2: '已保存 CosyVoice2 配置，可点击试听检查连接。' }[change?.provider] ?? '';
+            cosyvoice2: '已保存 CosyVoice2 配置，可点击试听检查连接。' }[change?.provider] ?? '');
       }
     }
     return true;
   } catch (error) {
     if (request === voiceRequest && voiceEditorKey === editor) {
-      voiceStatus.textContent = error.message.replace(/^Error invoking remote method '[^']+': Error: /, '');
+      setText(voiceStatus, error.message.replace(/^Error invoking remote method '[^']+': Error: /, ''));
     }
     return false;
   }
@@ -549,7 +582,7 @@ modelVoiceMode.addEventListener('click', async () => {
 onChoice(voiceProvider, value => {
   voiceSelection = value;
   renderVoicePanel();
-  voiceStatus.textContent = '';
+  setText(voiceStatus, '');
   if (value === 'system') void updateVoice({ provider: 'system' });
 });
 async function chooseReference(form) {
@@ -561,7 +594,7 @@ async function chooseReference(form) {
       form.elements.referenceText.focus();
     }
   } catch (error) {
-    if (editor === voiceEditorKey) voiceStatus.textContent = error.message;
+    if (editor === voiceEditorKey) setText(voiceStatus, error.message);
   }
 }
 document.getElementById('choose-voice-reference').addEventListener('click', () => chooseReference(zipVoiceForm));
@@ -583,7 +616,7 @@ zipVoiceForm.addEventListener('submit', async event => {
   const zipvoice = Object.fromEntries([...new FormData(zipVoiceForm)].map(([key, text]) => [key, text.trim()]));
   const save = zipVoiceForm.querySelector('button[type=submit]');
   save.disabled = true;
-  voiceStatus.textContent = '正在检查参考录音…';
+  setText(voiceStatus, '正在检查参考录音…');
   try {
     await updateVoice({ provider: 'zipvoice', zipvoice });
   } finally { save.disabled = false; }
@@ -604,19 +637,19 @@ volcForm.addEventListener('submit', async event => {
 listen.addEventListener('click', async () => {
   const editor = voiceEditorKey;
   listen.disabled = true;
-  voiceStatus.textContent = '正在试听…';
+  setText(voiceStatus, '正在试听…');
   try {
     const preview = await window.va.previewVoice(voiceScope);
-    if (editor === voiceEditorKey) voiceStatus.textContent = preview.voiceWarning || '试听完成。';
+    if (editor === voiceEditorKey) setText(voiceStatus, preview.voiceWarning || '试听完成。');
   } catch (error) {
-    if (editor === voiceEditorKey) voiceStatus.textContent = error.message;
+    if (editor === voiceEditorKey) setText(voiceStatus, error.message);
   } finally {
     listen.disabled = false;
   }
 });
 document.getElementById('voice-config').addEventListener('click', async () => {
   const error = await window.va.openVoiceConfig().catch(error => error.message);
-  voiceStatus.textContent = error || '';
+  setText(voiceStatus, error || '');
 });
 
 async function prepareSystemCaptions() {
@@ -630,16 +663,19 @@ async function prepareSystemCaptions() {
   const privacy = element('privacy');
   element('panel').hidden = false;
   if (!initial.supported) {
-    status.textContent = '系统音频字幕需要 macOS 26 或更新版本。';
+    setText(status, '系统音频字幕需要 macOS 26 或更新版本。');
     source.closest('.row').hidden = toggle.closest('.row').hidden = true;
     return;
   }
-  const names = new Intl.DisplayNames('zh-CN', { type: 'language' });
-  target.append(new Option('关闭翻译', ''));
+  const noTranslation = new Option('', '');
+  setText(noTranslation, '关闭翻译');
+  target.append(noTranslation);
   for (const language of initial.languages) {
-    const label = names.of(language);
-    source.append(new Option(label, language));
-    target.append(new Option(label, language));
+    for (const select of [source, target]) {
+      const option = new Option('', language);
+      setText(option, () => systemVoiceLanguage(language));
+      select.append(option);
+    }
   }
   source.value = initial.language ?? initial.languages[0];
   target.value = initial.translateTo ?? '';
@@ -663,11 +699,11 @@ async function prepareSystemCaptions() {
     toggle.checked = running;
     toggle.disabled = pending;
     source.disabled = target.disabled = pending || running;
-    status.textContent = state.message;
-    element('translation-status').textContent = state.translationStatus || '';
+    setText(status, state.message);
+    setText(element('translation-status'), state.translationStatus || '');
     element('text').textContent = state.text;
     element('text').hidden = !state.text;
-    element('translation').textContent = state.translation ? '译文：' + state.translation : '';
+    setText(element('translation'), state.translation ? '译文：{0}' : '', state.translation);
     element('translation').hidden = !state.translation;
   }
   const message = error => error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
@@ -685,12 +721,12 @@ async function prepareSystemCaptions() {
     } finally {
       pending = false;
       render(state);
-      if (failure) status.textContent = failure;
+      if (failure) setText(status, failure);
     }
   });
   privacy.addEventListener('click', async () => {
     try { await window.va.openCapturePrivacy(); }
-    catch (error) { status.textContent = message(error); }
+    catch (error) { setText(status, message(error)); }
   });
   window.va.onSystemCaptions(render);
   render(initial);
@@ -702,7 +738,7 @@ await updateVoice();
 
 async function pickModel(checkOnly) {
   modelPending = modelFile.disabled = modelCheck.disabled = true;
-  modelStatus.textContent = '正在检测模型…';
+  setText(modelStatus, '正在检测模型…');
   let errorMessage;
   try {
     const report = await window.va.chooseModel(checkOnly);
@@ -712,7 +748,7 @@ async function pickModel(checkOnly) {
   } finally {
     modelPending = false;
     await update();
-    if (errorMessage) modelStatus.textContent = errorMessage;
+    if (errorMessage) setText(modelStatus, errorMessage);
   }
 }
 modelFile.addEventListener('click', () => void pickModel(false));
@@ -724,8 +760,9 @@ async function checkRecognitionSetup() {
   try {
     const result = await window.va.recognitionStatus();
     if (revision !== recognitionCheck || voiceConfig?.recognition?.engine !== 'sensevoice') return;
-    feedback.textContent = result.ready ? 'SenseVoice 环境和模型已就绪。' : result.message + '\n安装命令（在 VA 仓库根目录运行）：' + result.setup.command;
-  } catch (error) { if (revision === recognitionCheck) feedback.textContent = error.message; }
+    setText(feedback, () => result.ready ? t('SenseVoice 环境和模型已就绪。')
+      : t(result.message) + '\n' + t('安装命令（在 VA 仓库根目录运行）：{0}', result.setup.command));
+  } catch (error) { if (revision === recognitionCheck) setText(feedback, error.message); }
 }
 recognitionForm.elements.engine.addEventListener('change', () => {
   document.getElementById('speech-recognition-paths').hidden = recognitionForm.elements.engine.value !== 'sensevoice';
@@ -738,7 +775,7 @@ recognitionForm.addEventListener('submit', async event => {
   try {
     const recognition = Object.fromEntries(['engine', 'python', 'modelDirectory'].map(key => [key, recognitionForm.elements[key].value]));
     renderVoice(await window.va.voiceConfig({ recognition }));
-    feedback.textContent = '已保存，智能体语音输入和豆包字幕共用此引擎。';
-  } catch (error) { feedback.textContent = error.message; }
+    setText(feedback, '已保存，智能体语音输入和豆包字幕共用此引擎。');
+  } catch (error) { setText(feedback, error.message); }
   finally { button.disabled = false; }
 });

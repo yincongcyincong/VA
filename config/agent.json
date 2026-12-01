@@ -20,6 +20,10 @@
       "command": "omp",
       "model": ""
     },
+    "antigravity": {
+      "command": "agy",
+      "model": ""
+    },
     "custom": {
       "command": "",
       "args": []

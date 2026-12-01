@@ -6,6 +6,7 @@ export function createAgentVoice({
   interruptionTimeout = 8000, echoTail = 5000,
 }) {
   let target;
+  let recognitionLanguage;
   let child;
   let captureId = 0;
   let pcm;
@@ -143,7 +144,8 @@ export function createAgentVoice({
 
   function listen() {
     if (!target || child || sending || (playing && !useCapture)) return;
-    const current = launch(binary, [useCapture ? '--agent-pcm' : '--agent-microphone'],
+    const current = launch(binary, [useCapture ? '--agent-pcm' : '--agent-microphone',
+      ...(recognitionLanguage ? ['--language', recognitionLanguage] : [])],
       { stdio: ['pipe', 'pipe', 'ignore'] });
     child = current;
     if (useCapture) pcm = { id: ++captureId, ready: false };
@@ -182,9 +184,10 @@ export function createAgentVoice({
 
   return {
     state: () => view,
-    start(session) {
+    start(session, { language } = {}) {
       if (!target) {
         target = session;
+        recognitionLanguage = language;
         useCapture = Boolean(capture);
         fallbackNote = '';
         update({ text: '', message: '等待麦克风就绪…', problem: '' });
