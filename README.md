@@ -1,5 +1,6 @@
 <p align="center"><img src="assets/app-icon.png" width="96" alt="VA 软件图标"></p>
 <h1 align="center">VA · 桌面 3D 角色</h1>
+<p align="center">简体中文 · <a href="README.en.md">English</a></p>
 
 VA 是一款支持 macOS 和 Windows 的开源桌面应用，让 Codex、Claude Code 和 DeepSeek Harness 等 Agent 会话通过悬浮的 3D 角色与你互动。绑定已有会话后，你可以用麦克风发消息，角色会在桌面上显示字幕和朗读回复，也可以边说话边挥手或跳舞。
 
