@@ -168,7 +168,24 @@ export function createSystemVoiceCatalog(path, { scan = systemVoices, onSaveErro
   return { cached, refresh };
 }
 
-function waveDuration(wave) {
+export function pcmToWav(chunks, length, sampleRate) {
+  const header = Buffer.alloc(44);
+  header.write('RIFF');
+  header.writeUInt32LE(36 + length, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(length, 40);
+  return Buffer.concat([header, ...chunks], header.length + length);
+}
+
+export function waveDuration(wave) {
   if (wave.toString('ascii', 0, 4) !== 'RIFF' || wave.toString('ascii', 8, 12) !== 'WAVE') return 0;
   let bytesPerSecond;
   for (let offset = 12; offset + 8 <= wave.length;) {
@@ -203,11 +220,15 @@ export async function systemSpeech(text, signal, { voice = '', rate = 0, volume 
   }
 }
 
-function scalePcm(wave, gain) {
+export function scalePcm(wave, gain) {
+  let pcm16 = false;
   for (let offset = 12; offset + 8 <= wave.length;) {
     const length = wave.readUInt32LE(offset + 4);
     const start = offset + 8;
-    if (wave.toString('ascii', offset, offset + 4) === 'data') {
+    if (start + length > wave.length) return;
+    const type = wave.toString('ascii', offset, offset + 4);
+    if (type === 'fmt ' && length >= 16) pcm16 = wave.readUInt16LE(start) === 1 && wave.readUInt16LE(start + 14) === 16;
+    if (type === 'data' && pcm16) {
       for (let i = start; i + 1 < start + length; i += 2) {
         wave.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(wave.readInt16LE(i) * gain))), i);
       }

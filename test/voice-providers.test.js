@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { volcKey, volcSpeech } from '../desktop/volc-tts.js';
 import { createZipVoice, zipVoiceReference } from '../desktop/zipvoice-tts.js';
+import { prepareReferenceVoice, referenceSpeech } from '../desktop/reference-tts.js';
+import { pcmToWav } from '../desktop/speech.js';
 
 // Run the mock interpreter with Node explicitly; Windows cannot execute shebang files.
 const mockInterpreter = { launch: (file, args, options) => spawn(process.execPath, [file, ...args], options) };
@@ -88,6 +90,49 @@ test('ZipVoice validates reference audio and preserves its exact transcript', as
   assert.notEqual((await zipVoiceReference({ referenceAudio, referenceText })).revision, revision);
   await truncate(referenceAudio, 16 * 1024 * 1024 + 1);
   await assert.rejects(zipVoiceReference({ referenceAudio, referenceText }), /30 秒/);
+});
+
+test('reference voice services use their native request formats and return playable WAV', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'va-external-tts-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const referenceAudio = join(dir, 'voice.wav');
+  const referenceText = '你好，这是参考录音。';
+  const pcm = Buffer.from([4, 0, 8, 0]);
+  const wave = pcmToWav([pcm], pcm.length, 24_000);
+  await writeFile(referenceAudio, wave);
+  const signal = new AbortController().signal;
+  const mock = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+    if (url.endsWith('/tts')) {
+      assert.equal(init.headers['Content-Type'], 'application/json');
+      const json = JSON.parse(init.body);
+      assert.equal(json.text, '百分之九十八。');
+      assert.ok(json.ref_audio_path.endsWith('voice.wav'));
+      assert.equal(json.prompt_text, referenceText);
+      assert.equal(json.text_lang, 'zh');
+      assert.equal(json.prompt_lang, 'zh');
+      assert.equal(json.speed_factor, 1.15);
+      assert.equal(json.streaming_mode, false);
+      return new Response(wave, { headers: { 'Content-Type': 'audio/wav' } });
+    }
+    assert.equal(init.body.get('tts_text'), '百分之九十八。');
+    assert.equal(init.body.get('prompt_text'), referenceText);
+    assert.deepEqual(Buffer.from(await init.body.get('prompt_wav').arrayBuffer()), wave);
+    return chunks(pcm.subarray(0, 1), pcm.subarray(1));
+  });
+  const gpt = await prepareReferenceVoice('gpt-sovits', { endpoint: 'http://127.0.0.1:9880/tts', referenceAudio, referenceText });
+  const cosy = await prepareReferenceVoice('cosyvoice2', { endpoint: 'http://127.0.0.1:50000/inference_zero_shot', referenceAudio, referenceText });
+  assert.deepEqual(await referenceSpeech('gpt-sovits', '百分之九十八。', gpt, signal, { rate: 15 }), wave);
+  const converted = await referenceSpeech('cosyvoice2', '百分之九十八。', cosy, signal, { volume: -50 });
+  assert.equal(converted.readUInt32LE(24), 24_000);
+  assert.deepEqual(converted.subarray(44), Buffer.from([2, 0, 4, 0]));
+  assert.equal(mock.mock.callCount(), 2);
+
+  mock.mock.mockImplementation(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }));
+  await assert.rejects(referenceSpeech('cosyvoice2', '你好', cosy, signal), { code: 'VOICE_SERVER' });
+  await assert.rejects(referenceSpeech('gpt-sovits', '你好', gpt, AbortSignal.abort(new Error('已停止'))), /已停止/);
+  await assert.rejects(prepareReferenceVoice('gpt-sovits', { endpoint: 'file:///tts' }), { code: 'VOICE_CONFIG' });
 });
 
 test('ZipVoice handles warmup, synthesis, cancellation, and worker recovery', async t => {

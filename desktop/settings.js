@@ -32,6 +32,9 @@ const systemVoiceResults = document.getElementById('system-voice-results');
 const zipVoiceForm = document.getElementById('zipvoice-form');
 const zipVoiceStatus = document.getElementById('zipvoice-status');
 const zipVoiceRuntime = document.getElementById('zipvoice-runtime');
+const referenceVoiceFields = document.getElementById('reference-voice-fields');
+const referenceVoiceForms = [...document.querySelectorAll('form[data-reference-voice]')];
+for (const form of referenceVoiceForms) form.append(referenceVoiceFields.content.cloneNode(true));
 const volcForm = document.getElementById('volc-form');
 const volcApiKey = document.getElementById('volc-api-key');
 const volcResource = document.getElementById('volc-resource');
@@ -301,6 +304,7 @@ function renderVoicePanel() {
   systemVoicePicker.hidden = voiceSelection !== 'system';
   if (systemVoicePicker.hidden) closeSystemVoices();
   zipVoiceForm.hidden = voiceSelection !== 'zipvoice';
+  for (const form of referenceVoiceForms) form.hidden = voiceSelection !== form.dataset.referenceVoice;
   volcForm.hidden = voiceSelection !== 'volc';
   const active = voiceConfig?.provider;
   activeVoiceProvider.hidden = !active || active === voiceSelection;
@@ -357,6 +361,14 @@ function renderVoice(settings) {
   for (const [key, value] of Object.entries(config.zipvoice)) {
     const field = zipVoiceForm.elements[key];
     if (!previous || field.value === previous.zipvoice[key]) field.value = value;
+  }
+  for (const form of referenceVoiceForms) {
+    const provider = form.dataset.referenceVoice;
+    form.elements.endpoint.disabled = editingModel;
+    for (const [key, value] of Object.entries(config[provider])) {
+      const field = form.elements[key];
+      if (!previous || field.value === previous[provider][key]) field.value = value;
+    }
   }
   renderSystemVoices();
   if (!previous || volcForm.elements.speaker.value === previous.volc.speaker) {
@@ -504,7 +516,9 @@ async function updateVoice(change) {
       renderVoice(config);
       if (voiceEditorKey === editor && change !== undefined) {
         voiceStatus.textContent = model ? (change === null ? '已跟随全局默认音色。' : '已保存当前角色的专属音色。')
-          : { volc: '已启用火山 TTS。', zipvoice: '已保存本地音色复刻。' }[change?.provider] ?? '';
+          : { volc: '已启用火山 TTS。', zipvoice: '已保存本地音色复刻。',
+            'gpt-sovits': '已保存 GPT-SoVITS 配置，可点击试听检查连接。',
+            cosyvoice2: '已保存 CosyVoice2 配置，可点击试听检查连接。' }[change?.provider] ?? '';
       }
     }
     return true;
@@ -538,18 +552,32 @@ onChoice(voiceProvider, value => {
   voiceStatus.textContent = '';
   if (value === 'system') void updateVoice({ provider: 'system' });
 });
-document.getElementById('choose-voice-reference').addEventListener('click', async () => {
+async function chooseReference(form) {
   const editor = voiceEditorKey;
   try {
     const path = await window.va.chooseVoiceReference();
     if (path && editor === voiceEditorKey) {
-      zipVoiceForm.elements.referenceAudio.value = path;
-      zipVoiceForm.elements.referenceText.focus();
+      form.elements.referenceAudio.value = path;
+      form.elements.referenceText.focus();
     }
   } catch (error) {
     if (editor === voiceEditorKey) voiceStatus.textContent = error.message;
   }
-});
+}
+document.getElementById('choose-voice-reference').addEventListener('click', () => chooseReference(zipVoiceForm));
+for (const form of referenceVoiceForms) {
+  form.querySelector('[data-select-reference]').addEventListener('click', () => chooseReference(form));
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const provider = form.dataset.referenceVoice;
+    const settings = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+    const save = form.querySelector('button[type=submit]');
+    save.disabled = true;
+    try {
+      await updateVoice({ provider, [provider]: settings });
+    } finally { save.disabled = false; }
+  });
+}
 zipVoiceForm.addEventListener('submit', async event => {
   event.preventDefault();
   const zipvoice = Object.fromEntries([...new FormData(zipVoiceForm)].map(([key, text]) => [key, text.trim()]));
@@ -591,6 +619,79 @@ document.getElementById('voice-config').addEventListener('click', async () => {
   voiceStatus.textContent = error || '';
 });
 
+async function prepareSystemCaptions() {
+  const initial = await window.va.systemCaptions();
+  if (initial.platform !== 'darwin') return;
+  const element = name => document.getElementById('system-captions-' + name);
+  const source = element('language');
+  const target = element('target');
+  const toggle = element('enabled');
+  const status = element('status');
+  const privacy = element('privacy');
+  element('panel').hidden = false;
+  if (!initial.supported) {
+    status.textContent = '系统音频字幕需要 macOS 26 或更新版本。';
+    source.closest('.row').hidden = toggle.closest('.row').hidden = true;
+    return;
+  }
+  const names = new Intl.DisplayNames('zh-CN', { type: 'language' });
+  target.append(new Option('关闭翻译', ''));
+  for (const language of initial.languages) {
+    const label = names.of(language);
+    source.append(new Option(label, language));
+    target.append(new Option(label, language));
+  }
+  source.value = initial.language ?? initial.languages[0];
+  target.value = initial.translateTo ?? '';
+  function updateTranslationChoices() {
+    if (target.value === source.value) target.value = '';
+    for (const option of target.options) option.disabled = option.value === source.value;
+  }
+  updateTranslationChoices();
+  source.addEventListener('change', updateTranslationChoices);
+
+  let state = initial;
+  let pending = false;
+  function render(next) {
+    state = next;
+    const running = state.phase !== 'idle';
+    toggle.checked = running;
+    toggle.disabled = pending;
+    source.disabled = target.disabled = pending || running;
+    status.textContent = state.message;
+    element('translation-status').textContent = state.translationStatus || '';
+    element('text').textContent = state.text;
+    element('text').hidden = !state.text;
+    element('translation').textContent = state.translation ? '译文：' + state.translation : '';
+    element('translation').hidden = !state.translation;
+  }
+  const message = error => error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');
+  toggle.addEventListener('change', async () => {
+    const enabled = toggle.checked;
+    pending = true;
+    toggle.disabled = source.disabled = target.disabled = true;
+    const before = state;
+    let failure;
+    try {
+      const next = await window.va.systemCaptions({ enabled, language: source.value, translateTo: target.value });
+      if (state === before) state = next;
+    } catch (error) {
+      failure = message(error);
+    } finally {
+      pending = false;
+      render(state);
+      if (failure) status.textContent = failure;
+    }
+  });
+  privacy.addEventListener('click', async () => {
+    try { await window.va.openCapturePrivacy(); }
+    catch (error) { status.textContent = message(error); }
+  });
+  window.va.onSystemCaptions(render);
+  render(initial);
+}
+
+void prepareSystemCaptions().catch(console.error);
 await update();
 await updateVoice();
 

@@ -73,8 +73,11 @@ async function prepare() {
   ipcMain.on('va:bubble', (_event, _text, page) => subtitlePages.push(page));
   let doubaoSendFails = false;
   let doubaoCaptionHelper;
+  let systemCaptionHelper;
+  let systemCaptionFlags;
   childProcess.spawn = (command, args, options) => {
-    if (basename(command) === 'va-doubao-captions' && args?.includes('--actions')) {
+    const systemAudio = args?.includes('--system-audio');
+    if (basename(command) === 'va-doubao-captions' && (systemAudio || args?.includes('--actions'))) {
       const captions = Object.assign(new EventEmitter(), {
         stdin: new PassThrough(), stdout: new PassThrough(), exitCode: null, signalCode: null,
       });
@@ -83,10 +86,15 @@ async function prepare() {
         captions.stdout.end();
         queueMicrotask(() => captions.emit('exit'));
       };
-      doubaoCaptionHelper = captions;
+      if (systemAudio) {
+        systemCaptionHelper = captions;
+        systemCaptionFlags = args;
+      } else {
+        doubaoCaptionHelper = captions;
+      }
       return captions;
     }
-    if (args?.[0] !== '--agent-microphone') return spawn(command, args, options);
+    if (args?.[0] !== '--agent-pcm') return spawn(command, args, options);
     return microphone;
   };
   childProcess.execFile = (binary, ...args) => {
@@ -221,7 +229,31 @@ async function prepare() {
     assert.equal((await chat('bind', bound)).sessionId, bound);
     const saved = await readFile(sessionsPath, 'utf8');
     assert.equal((await chat('agent-voice-start')).enabled, true);
-    microphone.stdout.write(JSON.stringify({ type: 'ready', message: 'Listening fixture' }) + '\n');
+    let capturedBytes = 0;
+    microphone.stdin.on('data', bytes => { capturedBytes += bytes.length; });
+    const microphoneEvent = (type, text) => microphone.stdout.write(JSON.stringify({ type, text }) + '\n');
+    microphoneEvent('ready');
+    await waitFor(async () => (await chat('status')).voiceInput.canInterrupt, 'echo-cancelled listening');
+    await waitFor(() => capturedBytes >= 1280, 'PCM from the fake Chromium microphone');
+
+    const previousAudioStarts = await evaluateAvatar('window.audioStarts');
+    const previousAudioEnds = await evaluateAvatar('window.audioEnds');
+    await command({ type: 'perform', speech, wait: false });
+    await waitFor(() => evaluateAvatar(`window.audioStarts > ${previousAudioStarts}`), 'the second audio playback');
+    const dancing = await command({ type: 'perform', action: 'dance-side' });
+    microphoneEvent('user-partial', '测试停止朗读');
+    assert.ok((await command({ type: 'status' })).speechPerformance);
+    microphoneEvent('user-partial', '等等');
+    await waitFor(async () => {
+      const current = await command({ type: 'status' });
+      assert.equal(current.performance?.id, dancing.id);
+      return !current.speechPerformance;
+    }, 'the barge-in to stop speech while dance continues');
+    await waitFor(() => evaluateAvatar(`window.audioEnds > ${previousAudioEnds}`), 'the barge-in to stop audio playback');
+    assert.equal((await chat('status')).voiceInput.interrupting, true);
+    microphoneEvent('user-input', '等等，换个话题');
+    await waitFor(async () => (await chat('status')).voiceInput.text === '等等，换个话题', 'final user transcript');
+    await command({ type: 'stop' });
 
     const evaluate = code => settings.webContents.executeJavaScript(code);
     await waitFor(() => evaluate(`(() => {
@@ -240,7 +272,7 @@ async function prepare() {
     const after = await chat('status');
     assert.equal(after.sessionId, bound);
     assert.equal(after.voiceInput.enabled, true);
-    assert.equal(after.voiceInput.message, 'Listening fixture');
+    assert.equal(after.voiceInput.canInterrupt, true);
     assert.equal(stops, 0);
     assert.equal(microphone.stdin.destroyed, false);
     assert.equal(await readFile(sessionsPath, 'utf8'), saved);
@@ -294,7 +326,39 @@ async function prepare() {
     assert.equal(answer.data, undefined);
     assert.equal((await command({ type: 'configuration', operation: 'get', target: 'agent' })).localAgent.provider, 'claude');
 
+    await waitFor(() => evaluate(`(() => {
+      const toggle = document.getElementById('system-captions-enabled');
+      if (!toggle || toggle.disabled) return false;
+      document.getElementById('system-captions-language').value = 'en-US';
+      document.getElementById('system-captions-target').value = 'zh-CN';
+      toggle.click();
+      return true;
+    })()`), 'the system audio captions switch');
+    await waitFor(() => systemCaptionHelper, 'the system audio helper');
+    assert.deepEqual(systemCaptionFlags, ['--system-audio', '--language', 'en-US', '--translate-to', 'zh-CN']);
+    const systemCaption = event => systemCaptionHelper.stdout.write(JSON.stringify(event) + '\n');
+    systemCaption({ type: 'ready', message: '等待系统声音' });
+    systemCaption({ type: 'caption', text: 'A system caption', final: true, cue: 1 });
+    systemCaption({ type: 'translation', text: '系统字幕', cue: 1 });
+    await waitFor(() => evaluate("document.getElementById('system-captions-translation').textContent.includes('系统字幕')"),
+      'the first translated caption in Settings');
+    systemCaption({ type: 'caption', text: 'The next sentence', final: false, cue: 2 });
+    systemCaption({ type: 'translation', text: '系统字幕', cue: 1 });
+    await waitFor(() => evaluate(`document.getElementById('system-captions-text').textContent === 'The next sentence'
+      && document.getElementById('system-captions-translation').hidden`), 'the old translation to clear in Settings');
+    await waitFor(async () => (await command({ type: 'status' })).speech === 'The next sentence',
+      'the current caption is not overwritten by an older translation');
+    systemCaption({ type: 'caption', text: 'The next sentence', final: true, cue: 2 });
+    systemCaption({ type: 'translation', text: '下一句', cue: 2 });
+    await waitFor(() => evaluate("document.getElementById('system-captions-translation').textContent.includes('下一句')"),
+      'the matching translation to display in Settings');
+
     await chat('integration', { mode: 'doubao-client' });
+    assert.equal((await evaluate('window.va.systemCaptions()')).phase, 'active');
+    await assert.rejects(chat('doubao-caption-start', { autoActions: true, listen: false }), /请先关闭/);
+    await evaluate("document.getElementById('system-captions-enabled').click()");
+    await waitFor(() => systemCaptionHelper.signalCode === 'SIGTERM', 'the system audio helper to stop');
+    assert.equal((await evaluate('window.va.systemCaptions()')).phase, 'idle');
     await waitFor(() => evaluate(`(() => {
       const copy = document.getElementById('doubao-voice-copy');
       return copy && !copy.closest('section').hidden && !copy.disabled;
@@ -355,6 +419,7 @@ async function prepare() {
     const secondAudio = '接下来是 VA 的第二段，它会在第一段播放时提前准备好。';
     const finalSentence = '最后这句话用于检查后续的字幕也能正确显示。';
     const normalReply = firstSentence + secondSentence + finalSentence;
+    const [audioStartsBeforeReply, audioEndsBeforeReply] = await evaluateAvatar('[window.audioStarts, window.audioEnds]');
     await appendFile(transcript, turn('task_complete', 'bind-turn', '绑定成功。\n[[va action=wave]]')
       + turn('task_started', 'regular-turn') + turn('task_complete', 'regular-turn', normalReply + '\n[[va action=dance-side]]'));
     await waitFor(async () => {
@@ -366,13 +431,14 @@ async function prepare() {
     await waitFor(async () => (await replyLogs()).some(entry => entry.event === 'speech.ready'),
       'speech synthesis for the normal Codex reply');
     await waitFor(() => synthesisRequests.includes(secondAudio), 'the next sentence requested for synthesis');
-    assert.equal(await evaluateAvatar('window.audioStarts === 2 && window.audioEnds === 1'), true);
+    assert.equal(await evaluateAvatar(
+      `window.audioStarts === ${audioStartsBeforeReply + 1} && window.audioEnds === ${audioEndsBeforeReply}`), true);
     assert.ok(synthesisRequests.includes(firstAudio));
     assert.ok(!synthesisRequests.some(text => /party_parrot|🎉|๑•/u.test(text)));
     assert.ok(subtitlePages.includes(firstSentence));
     assert.equal((await command({ type: 'status' })).performance?.action, 'dance-side');
     await waitFor(() => subtitlePages.includes(secondSentence), 'subtitles moving to the second sentence');
-    await waitFor(() => evaluateAvatar('window.audioStarts >= 3'), 'the second sentence playing');
+    await waitFor(() => evaluateAvatar(`window.audioStarts >= ${audioStartsBeforeReply + 2}`), 'the second sentence playing');
     assert.deepEqual((await replyLogs()).filter(entry => entry.event === 'performance.started' && entry.source === 'local-agent')
       .map(entry => entry.action), ['dance-side', 'idle']);
     await command({ type: 'stop' });
@@ -462,6 +528,44 @@ async function prepare() {
     await evaluate("document.getElementById('model-voice-mode').click()");
     await waitFor(() => voiceSummary('VA 封面角色 · 跟随全局默认音色'), 'the default voice restored in settings');
     assert.equal((await config('get', 'model-voice')).voice.systemVoice, 'Tingting');
+
+    const referencePcm = Buffer.alloc(4800);
+    const { pcmToWav } = await import(pathToFileURL(join(root, 'desktop', 'speech.js')).href);
+    const referenceWav = pcmToWav([referencePcm], referencePcm.length, 24_000);
+    const referencePath = join(profile, 'voice-reference.wav');
+    await writeFile(referencePath, referenceWav);
+    const referenceRequests = [];
+    const fixtureFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (!['http://127.0.0.1:9880/tts', 'http://127.0.0.1:50000/inference_zero_shot'].includes(url)) {
+        return fixtureFetch(url, init);
+      }
+      referenceRequests.push(url);
+      return new Response(url.endsWith('/tts') ? referenceWav : referencePcm);
+    };
+    try {
+      await evaluate(`document.querySelector('#voice-scope [data-choice="global"]').click();`);
+      for (const provider of ['gpt-sovits', 'cosyvoice2']) {
+        assert.equal(await evaluate(`(() => {
+          const provider = ${JSON.stringify(provider)};
+          document.querySelector('#voice-provider [data-choice="' + provider + '"]').click();
+          const form = document.querySelector('form[data-reference-voice="' + provider + '"]');
+          if (form.hidden || !form.elements.endpoint.value || form.elements.endpoint.disabled) return false;
+          form.elements.referenceAudio.value = ${JSON.stringify(referencePath)};
+          form.elements.referenceText.value = '你好，这是参考录音。';
+          form.requestSubmit();
+          return true;
+        })()`), true);
+        await waitFor(async () => (await config('get', 'voice')).provider === provider, 'the saved ' + provider + ' tab');
+        const preview = await config('run', 'voice-preview', { scope: 'global' });
+        assert.equal(preview.voiceWarning, undefined);
+        assert.equal(preview.completed, true);
+      }
+      assert.deepEqual(referenceRequests, ['http://127.0.0.1:9880/tts', 'http://127.0.0.1:50000/inference_zero_shot']);
+    } finally {
+      globalThis.fetch = fixtureFetch;
+      await config('set', 'voice', { provider: 'system' });
+    }
 
     childProcess.spawn = spawn;
     childProcess.execFile = execFile;

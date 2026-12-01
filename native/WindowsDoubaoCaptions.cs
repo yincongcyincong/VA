@@ -44,6 +44,7 @@ static class WindowsDoubaoCaptions {
     static int Main(string[] args) {
         Console.OutputEncoding = new UTF8Encoding(false);
         if (args.Contains("--self-test")) return PcmConverter.SelfTest();
+        if (args.Contains("--agent-pcm")) return AgentPCM();
         try {
             bool doubao = args.Contains("--doubao");
             if (args.Contains("--audio-capabilities")) {
@@ -118,6 +119,57 @@ static class WindowsDoubaoCaptions {
         } catch (Exception error) {
             if (args.Contains("--recognition-test")) Console.Error.WriteLine(error.ToString());
             Error(error);
+        }
+        return failed == 0 ? 0 : 1;
+    }
+    static int AgentPCM() {
+        try {
+            var info = Preferred();
+            using (var stream = new PcmStream())
+            using (var engine = Recognizer(info)) {
+                engine.SetInputToAudioStream(stream, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+                engine.SpeechHypothesized += (s, e) => Emit(new { type = "user-partial", text = e.Result.Text });
+                engine.SpeechRecognized += (s, e) => Emit(new { type = "user-input", text = e.Result.Text });
+                engine.RecognizeCompleted += (s, e) => {
+                    if (!done.WaitOne(0)) {
+                        Interlocked.Exchange(ref failed, 1);
+                        Emit(new { type = "error", message = e.Error == null
+                            ? "Windows 麦克风识别已结束，请重新开启。" : e.Error.Message });
+                        done.Set();
+                    }
+                };
+                engine.RecognizeAsync(RecognizeMode.Multiple);
+                Emit(new { type = "ready", message = "正在监听 Windows 麦克风（" + info.Culture.Name + "），说完后会自动发送。" });
+                var reader = new Thread(() => {
+                    try {
+                        using (var input = Console.OpenStandardInput()) {
+                            var buffer = new byte[4096];
+                            int count;
+                            while (!done.WaitOne(0) && (count = input.Read(buffer, 0, buffer.Length)) > 0) {
+                                var bytes = new byte[count];
+                                Buffer.BlockCopy(buffer, 0, bytes, 0, count);
+                                stream.Add(bytes);
+                            }
+                        }
+                    } catch (Exception error) {
+                        if (!done.WaitOne(0)) {
+                            Interlocked.Exchange(ref failed, 1);
+                            Emit(new { type = "error", message = error.Message });
+                        }
+                    } finally {
+                        done.Set();
+                        stream.Finish();
+                    }
+                });
+                reader.IsBackground = true;
+                reader.Start();
+                done.WaitOne();
+                stream.Finish();
+                engine.RecognizeAsyncCancel();
+            }
+        } catch (Exception error) {
+            Emit(new { type = "error", message = "Windows 语音输入失败：" + error.Message });
+            return 1;
         }
         return failed == 0 ? 0 : 1;
     }
