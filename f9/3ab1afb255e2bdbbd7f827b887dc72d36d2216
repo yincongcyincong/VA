@@ -1,0 +1,63 @@
+desktop/main.js
+  s_9868b03b8a6de7::t_111f1809780b0e 35-36,84-85,151-154,325,330-339,428,530-538,596-602,702,858-874,982-992,994-996,1003-1006,1029-1031,1108,1233,1435,1709,1734,2578,2698-2709,2730,2769,2846-2859,2937,2942-2951,2956-2958
+desktop/model-voice.js
+  s_81f0acf3dd8e52::t_d46222fdd64790 1-2,12-14,25-32
+desktop/preload.cjs
+  s_9868b03b8a6de7::t_baaec478d4d96e 15-17,20-21
+desktop/reference-tts.js
+  s_81f0acf3dd8e52::t_24a543bed71f93 1-85
+desktop/settings.css
+  s_81f0acf3dd8e52::t_ca02de7a3ef5b8 120
+desktop/settings.html
+  s_9868b03b8a6de7::t_b69b60b72851a2 183-198,217-218,252-266
+desktop/settings.js
+  s_9868b03b8a6de7::t_83d65e625385a2 35-37,307,365-372,519-521,555,560-561,566-580,622-694
+desktop/speech.js
+  s_81f0acf3dd8e52::t_83bf779c83f421 171-188,223-224,228-231
+desktop/volc-tts.js
+  s_81f0acf3dd8e52::t_2b189608ffc815 3,87
+desktop/windows-agent-voice.js
+  s_81f0acf3dd8e52::t_db9462b7a56d49 83-85,96-104
+desktop/windows-recognition.js
+  s_81f0acf3dd8e52::t_4da0138aafde9f 64,67-69
+desktop/zipvoice-tts.js
+  s_81f0acf3dd8e52::t_e3883accceadf7 20-21,23,26-27,31-32
+lib/configuration.js
+  s_81f0acf3dd8e52::t_977ba7f6fbff4a 9,15,18-20,23,53,59-60
+lib/reference-voice.js
+  s_81f0acf3dd8e52::t_16518dceede935 1-13
+native/DoubaoCaptions.swift
+  s_9868b03b8a6de7::t_1dceb95b4e477e 3,8,173,179-188,200,249,251,256-257,261,279,283-293,295,298,307-320,339,349-458,505-529,536-541,549-550,556-559,565,571,574-577,583,592-605,607-608,611,621,625,628-638,640,645-654,657-658,663
+scripts/build.js
+  s_9868b03b8a6de7::t_514cbc349a5964 84
+test/agent-voice.test.js
+  s_81f0acf3dd8e52::t_fbebd1302cac67 9,15,20,28,37-115
+test/configuration.test.js
+  s_81f0acf3dd8e52::t_f41b0fe986381f 95-110
+test/voice-providers.test.js
+  s_81f0acf3dd8e52::t_d56bb5d4d47c5b 9-10,95-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2611301834.38",
+  "base_commit_sha": "f93ab1afb255e2bdbbd7f827b887dc72d36d2216",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    },
+    "s_9868b03b8a6de7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23041-07f1-77b1-bdeb-34c1997bd011",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
