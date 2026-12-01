@@ -3,6 +3,9 @@ import { stat } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 
+export const windowsRecognitionLanguages = ['', 'zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR', 'de-DE', 'es-ES'];
+export const senseVoiceLanguage = language => ({ 'zh-CN': 'zh', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'ko' }[language]);
+
 const quote = value => "'" + value.replaceAll("'", "''") + "'";
 export async function windowsRecognitionStatus(config, { script, binary, run = execFile } = {}) {
   const recognition = windowsRecognition(config);
@@ -48,6 +51,12 @@ export function windowsRecognition(config = {}, legacy = {}) {
   const value = config ?? { engine: legacy.recognitionEngine, python: legacy.recognitionPython,
     modelDirectory: legacy.recognitionModelDirectory };
   const result = { engine: value.engine ?? 'system', python: value.python ?? '', modelDirectory: value.modelDirectory ?? '' };
+  if (value.language !== undefined) {
+    if (!windowsRecognitionLanguages.includes(value.language)) throw new ControlError('VOICE_CONFIG', '请选择有效的识别语言。');
+    if (result.engine === 'sensevoice' && value.language && !senseVoiceLanguage(value.language))
+      throw new ControlError('ASR_LANGUAGE', 'SenseVoice 支持中文、英文、日文和韩文，请选择对应语言或自动识别。');
+    result.language = value.language;
+  }
   if (!['system', 'sensevoice'].includes(result.engine)) throw new ControlError('VOICE_CONFIG', '请选择有效的语音识别引擎。');
   for (const key of ['python', 'modelDirectory']) {
     if (typeof result[key] !== 'string' || result[key].length > 4096 || result[key].includes('\0'))
@@ -58,13 +67,15 @@ export function windowsRecognition(config = {}, legacy = {}) {
 }
 
 export function captionRecognition(value) {
-  return { recognitionEngine: value.engine, recognitionPython: value.python, recognitionModelDirectory: value.modelDirectory };
+  return { recognitionEngine: value.engine, recognitionPython: value.python, recognitionModelDirectory: value.modelDirectory,
+    ...(value.language && { recognitionLanguage: value.language }) };
 }
 
 export function senseVoiceMicrophone(config, script, binary, launch, pcm = false) {
   if (!config.python || !config.modelDirectory || !script || !binary)
     throw new ControlError('ASR_SETUP', '请在「语音 → 语音识别」配置 Python 和 SenseVoice 模型目录。');
   const input = pcm ? ['--agent-pcm'] : ['--capture', binary, '--microphone'];
-  return launch(config.python, ['-I', '-u', '-X', 'utf8', script, config.modelDirectory, ...input],
+  return launch(config.python, ['-I', '-u', '-X', 'utf8', script, config.modelDirectory,
+    ...(config.language ? ['--language', config.language] : []), ...input],
     { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
 }

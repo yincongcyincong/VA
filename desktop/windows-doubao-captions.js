@@ -4,11 +4,13 @@ import { actions as builtInActions, danceActions } from './actions.js';
 import { createDoubaoCaptions } from './doubao-captions.js';
 import { windowsAudioSource } from './windows-audio.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
+import { windowsRecognition } from './windows-recognition.js';
 
 export function windowsCaptionRecognition(config = {}) {
   const recognitionEngine = config.recognitionEngine ?? 'system';
   if (!['system', 'sensevoice'].includes(recognitionEngine)) throw new ControlError('INVALID_REQUEST', '请选择有效的字幕识别引擎。');
   const fields = { recognitionEngine };
+  if (config.recognitionLanguage) fields.recognitionLanguage = windowsRecognition({ language: config.recognitionLanguage }).language;
   for (const key of ['recognitionPython', 'recognitionModelDirectory']) {
     const value = config[key] ?? '';
     if (typeof value !== 'string' || value.length > 4096 || value.includes('\0')) throw new ControlError('INVALID_REQUEST', '识别模型路径无效。');
@@ -59,9 +61,10 @@ export function createWindowsDoubaoCaptions(options) {
     launch: (binary, flags) => {
       const senseVoice = recognition.recognitionEngine === 'sensevoice';
       const sourceFlag = audioSource === 'doubao' ? '--doubao' : '--system-output';
+      const language = recognition.recognitionLanguage ? ['--language', recognition.recognitionLanguage] : [];
       return (options.launch ?? spawn)(senseVoice ? recognition.recognitionPython : binary,
         senseVoice ? ['-I', '-u', '-X', 'utf8', options.senseVoiceScript, recognition.recognitionModelDirectory,
-          '--capture', binary, sourceFlag] : [sourceFlag, ...flags],
+          '--capture', binary, sourceFlag, ...language] : [sourceFlag, ...language, ...flags],
         { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     },
     onState: state => {
@@ -106,7 +109,8 @@ export function createWindowsDoubaoCaptions(options) {
         },
         onState: () => options.onState(present(controller.state())),
       });
-      microphone.start({}, { engine: 'sensevoice', python: recognition.recognitionPython, modelDirectory: recognition.recognitionModelDirectory });
+      microphone.start({}, { engine: 'sensevoice', python: recognition.recognitionPython, modelDirectory: recognition.recognitionModelDirectory,
+        ...(recognition.recognitionLanguage && { language: recognition.recognitionLanguage }) });
     }
     return present(started);
   } };
