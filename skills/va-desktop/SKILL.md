@@ -7,6 +7,8 @@ description: 操作和配置 VA 桌面 3D 角色。用户说「绑定VA」「绑
 
 优先使用 VA MCP 工具。有 Shell 时，用 PATH 上的 `va`，或在 VA 项目根目录用 `./bin/va.js`。如果受限环境报告 Unix socket `EPERM`，使用允许本机 IPC 的执行权限。
 
+- **检查接入**：`va doctor --json` 和只读 MCP 工具 `va_doctor` 会报告可用性、会话目标、麦克风与朗读设置，以及最近交互阶段。如果未运行，先执行 `va start`。新版安装包可用 `/Applications/VA.app/Contents/Resources/va`，Windows 使用解压目录中的 `VA-win32-x64\resources\va.cmd`。
+
 - **绑定当前会话**：用户说「绑定VA」「绑定 VA」或要求绑定当前 Codex 会话时，执行 `va chat-bind-current --json`。默认替换原绑定。仅开启 `agent.localAgent.allowMultipleSessions` 时保留其他绑定。只有 MCP 时，用 `va_config_run` 的 `chat-bind-current` 并在 `parameters.id` 传入当前会话的可信 ID。确认返回的 `provider` 为 `codex` 且包含 `sessionId` 后，只在当前聊天回复「绑定成功。」用 `chat-sessions` 查看记录，`bound` 表示已绑定，`active` 表示发送目标。
 - **配置**：先调用 `va_config_list`（`va config list --json`）查看配置组和操作。用 `va_config_get` 读取当前值，再用 `va_config_set` 传入 `section` 和仅含所需字段的 `patch`，对应 CLI 为 `va config get <组> --json` 和 `va config set <组> '<JSON>'`。执行操作用 `va_config_run` 的 `operation` 和可选的 `parameters`，对应 `va config run <操作> [JSON]`。CLI 的敏感值用 `--stdin` 或 `--file`。角色 Prompt 位于 `character.prompt`，会话记录通过 `chat-sessions` 查询。
 - **窗口和模型**：用 `desktop.windowPosition` 设置桌面坐标 `{x,y}`，填 `null` 回到主屏幕默认位置。用 `model-library` 查询模型编号，`model-preview` 接受 `{id}` 或 `{path}`，会打开可旋转的 VA 模型库预览。用户要求换用模型时，更新 `model` 配置。

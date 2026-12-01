@@ -23,7 +23,7 @@ VA 快速使用
 Start VA on this computer, bind it to the session in which you are replying, and enable microphone input and reply narration. Run the commands and verify the results.
 
 1. If VA is missing, download the appropriate installer from https://github.com/yincongcyincong/VA/releases/latest and verify it against SHA256SUMS.txt. On an Apple silicon Mac, drag VA.app from the DMG into Applications and open it. On Windows x64, extract the entire ZIP and run VA.exe. Confirm that VA is ready.
-2. Use the VA CLI from the main branch. If the va command is missing or outdated, clone https://github.com/yincongcyincong/VA.git into a separate directory and run npm ci with Node.js 24 or newer. You can substitute node <VA repo>/bin/va.js for va below. Run va status --json to check the running app.
+2. Use the bundled VA CLI at /Applications/VA.app/Contents/Resources/va on macOS or VA-win32-x64\resources\va.cmd after extracting the Windows ZIP. Use its quoted full path instead of va below, with & in PowerShell. Run va start --json and va doctor --json. If an older package lacks the launcher, clone https://github.com/yincongcyincong/VA.git into a separate directory, run npm ci with Node.js 24 or newer, and use node <VA repo>/bin/va.js. If the older desktop does not support doctor, use va status --json.
 3. Bind the session using the current client, then run va chat-status --json to verify provider and sessionId.
    - Codex: run va chat-bind-current --json.
    - Claude Code: read CLAUDE_CODE_SESSION_ID from Bash or PowerShell in the current session. If it is empty or you cannot verify that it belongs to this chat, ask me for the local Claude Code session UUID. Once the ID and working directory are known, run va config set agent '{"mode":"local","localAgent":{"provider":"claude","cwd":"<absolute working directory of this Claude session>"}}' --json with the actual directory. Then run va chat-bind <session UUID> --json.
@@ -175,7 +175,9 @@ Desktop control uses a per-user Unix socket on macOS and a named pipe on Windows
 
 Move the pointer near the avatar to reveal its name and controls. Drag the name or the bottom handle to move it. VA restores the last position after restart. Drag the model to rotate the view. Click the avatar to pet it when click-through is off. Open Settings from the gear, the VA menu, or `va settings`. On macOS, **Control + Option + V** also opens it. The size slider supports 40–110%, with a default of 68%. To change it from the CLI, run `va scale 55`.
 
-Choose a theme under **Desktop Avatar → UI Theme** (桌面角色 → 界面主题). The theme applies to Settings and the desktop dialogue bubble. The **Avatar View** (角色视角) setting switches between full-body and portrait views and persists across restarts.
+Choose **中文** or **English** from the **Interface language** dropdown in the Settings header. The interface, control bar, and menu update immediately, and VA remembers your choice across restarts. The next prompt uses that language for the default avatar description, action instructions, and expected reply. Custom persona text stays as written. Speech recognition has its own language settings. Use `va config set desktop '{"language":"en"}' --json` or the MCP tool `va_config_set` with the `desktop` section. Set the value to `zh-CN` for Chinese. Run `va prompt` or call `va_prompt` to inspect the current prompt. In an active Doubao call, use **Sync call prompt** to send the updated language instructions.
+
+Choose a theme under **Desktop Avatar → Theme** (桌面角色 → 界面主题). The theme applies to Settings and the desktop dialogue bubble. The **Avatar View** (角色视角) setting switches between full-body and half-body views and persists across restarts.
 
 ![Desktop avatar settings for model checks, theme, size, view, and click-through](docs/screenshots/desktop.png)
 
@@ -240,7 +242,7 @@ Change the display name under **Settings → Desktop Avatar**, and use `{{name}}
 
 Open **Settings → Agent Integration** (设置 → 智能体接入) or run `va chat`. VA runs one integration at a time. Choosing **Off** pauses automatic interaction, screen observation, and music-follow.
 
-- **Local Agent** supports Codex, Claude Code, DeepSeek Harness, OMP, and custom agents. The working directory defaults to VA's launch directory.
+- **Local Agent** supports Codex, Claude Code, DeepSeek Harness, OMP, Antigravity, and custom agents. The working directory defaults to VA's launch directory.
 - **Doubao Client** connects to the signed-in desktop app for messages, on-device call captions, and lip sync. [Doubao setup](#doubao-desktop-client)
 - **AstrBot and OpenClaw** display replies from a bound channel next to the avatar. [Plugin setup](#openclaw-and-astrbot)
 
@@ -278,6 +280,25 @@ va chat "Where did we leave off?" --speak
 
 Replace `$SESSION_ID` with the session ID or set it in your shell. Use the `ref` returned by `chat-sessions` in the history commands.
 
+### Connect Google Antigravity
+
+1. Install the Antigravity CLI and run `agy` in a terminal to sign in. VA looks for the official install location. Set `agent.localAgent.antigravity.command` to the absolute path for a custom installation. [Google installation guide](https://antigravity.google/docs/getting-started/)
+2. Select **Settings → Agent Integration → Local Agent → Antigravity** and save the working directory. **New session** opens `agy`. After the first message, close the session, run `agy conversations list --limit 0`, and link its full ID in VA. To continue a conversation from the Antigravity App, use `/resume` and the **Other** tab to import it, then link the resulting CLI copy. [Manage conversations](https://antigravity.google/docs/cli/conversations/) · [Import from the App](https://antigravity.google/docs/cli/commands/resume#importing-from-the-antigravity-app)
+3. VA checks that `agy acp` can resume the conversation before changing the linked session. **Open in Terminal** opens a conversation separately. Close that session before using **Link again** or **Set as active session**. These operations are available through `chat-open-session` and `chat-restore-session`. [Antigravity ACP](https://antigravity.google/docs/cli/acp)
+4. Send a message via `va chat` or use VA's microphone. VA includes the avatar prompt with each turn and uses the reply for captions, actions, and optional narration. This adapter handles text turns initiated by VA. [CLI input and output](https://antigravity.google/docs/cli/headless/)
+
+```bash
+va integration local
+va chat-use antigravity
+va chat-bind "<full conversation ID>"
+va chat "Hi, wave at me" --speak
+va doctor --json
+```
+
+To start and bind a new conversation directly from VA, select Antigravity and run `va config run chat-create-session '{"message":"Hello"}' --json`.
+
+In an MCP client, set the `agent` section with `va_config_set` and the patch `{"mode":"local","localAgent":{"provider":"antigravity"}}`, then run `chat-bind` via `va_config_run` with the full `id`. To trigger avatar actions from the original App conversation, register [VA's MCP server](AGENTS.md#连接-mcp-和-skill) in the App and call `va_perform`. [Google MCP configuration](https://antigravity.google/docs/mcp)
+
 ### Avatar Prompt
 
 Edit the role, speaking style, and action instructions in **Settings → Desktop Avatar → Avatar Prompt** (设置 → 桌面角色 → 角色 Prompt). `{{actionCommands}}` expands into the commands supported by the current model and action configuration. The prompt is stored in `~/Library/Application Support/VA Desktop/settings.json` on macOS. Upgrading VA merges legacy persona and integration instructions into this field.
@@ -288,7 +309,7 @@ On macOS, integration settings are stored in `~/Library/Application Support/VA D
 
 ### Talk to a Local Agent
 
-Bind a session and use **Talk to Agent → Start Listening** (向 Agent 说话 → 开始监听). On macOS, this requires macOS 26, microphone permission, and Apple's on-device Chinese speech recognition assets. If a DeepSeek Harness desktop `standard` session needs its bridge updated, sync avatar capabilities and restart DeepSeek Harness before enabling listening. [Apple Speech](https://developer.apple.com/documentation/speech)
+Link a session and use **Talk to your agent → Start listening**. On Mac, use **Settings → Voice → Agent microphone** to select Simplified Chinese or English (US). This requires macOS 26, microphone permission, and Apple’s on-device speech resources for that language. Start listening again after changing languages. CLI and MCP can set `voice.agentMicLanguage` to `zh-CN` or `en-US`. If a DeepSeek Harness desktop `standard` session needs its bridge updated, sync avatar capabilities and restart DeepSeek Harness before enabling listening. [Apple Speech](https://developer.apple.com/documentation/speech)
 
 On Windows, install a speech recognition language and allow desktop app access to the microphone. VA prefers an installed Simplified Chinese recognizer, then the system UI language or another installed language. Settings displays the actual recognition language. The optional SenseVoice Small INT8 engine supports Mandarin and mixed Chinese/English. Check readiness with `va config run voice-recognition-status --json` before enabling it. [Windows recognition engine](https://learn.microsoft.com/en-us/dotnet/api/system.speech.recognition.speechrecognitionengine?view=netframework-4.8.1) · [SenseVoice setup (Chinese)](WIN.md#可选的-sensevoice-中文字幕)
 

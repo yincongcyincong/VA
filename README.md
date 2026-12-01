@@ -26,7 +26,7 @@ VA 快速使用
 请在本机启动 VA，把它绑定到你正在回复我的这条会话，并开启麦克风识别和回复朗读。请实际执行并检查结果。
 
 1. 如未安装，从 https://github.com/yincongcyincong/VA/releases/latest 下载对应平台的安装包并校验 SHA256SUMS.txt。Apple 芯片 Mac 将 DMG 中的 VA.app 放到「应用程序」后打开。Windows x64 完整解压 ZIP 后运行其中的 VA.exe。确认 VA 已就绪。
-2. 使用 VA 主分支的 CLI。已有对应版本的 va 命令就直接用，否则在单独目录克隆 https://github.com/yincongcyincong/VA.git，用 Node.js 24 或更新版本运行 npm ci。以下命令里的 va 可替换成 node <VA 仓库目录>/bin/va.js。执行 va status --json 检查已启动的 VA。
+2. 使用安装包附带的 CLI。Mac 的入口是 /Applications/VA.app/Contents/Resources/va，Windows 的入口是解压目录下 VA-win32-x64\resources\va.cmd。后续命令用带引号的完整路径代替 va，PowerShell 用 & 执行。先运行 va start --json，再运行 va doctor --json 查看接入检查。只有旧安装包缺少入口时，才在单独目录克隆 https://github.com/yincongcyincong/VA.git，用 Node.js 24 或更新版本运行 npm ci，再用 node <VA 仓库目录>/bin/va.js 代替 va。如旧版不支持 doctor，使用 va status --json 检查。
 3. 根据当前客户端绑定会话，再用 va chat-status --json 核对 provider 和 sessionId。
    - Codex：运行 va chat-bind-current --json。
    - Claude Code：在当前会话的 Bash 或 PowerShell 工具中读取 CLAUDE_CODE_SESSION_ID。若变量为空或无法确认对应的是当前会话，向我确认当前的本机 Claude Code 会话 UUID。确认 ID 和项目目录后，执行 va config set agent '{"mode":"local","localAgent":{"provider":"claude","cwd":"<当前 Claude 会话的项目绝对路径>"}}' --json，将 cwd 替换为实际路径。接着执行 va chat-bind <会话UUID> --json。
@@ -112,6 +112,10 @@ VA 将运行日志写到启动目录下的 `logs/va.log`。通过 `va start` 启
 日志每行一条 JSON，记录启动、模型检查、接入切换、对话结果、豆包绑定、动作和传感器状态。错误按错误码记录，聊天正文、截图、录音和 API 密钥仅用于各自的功能。日志达到约 2 MiB 时轮换，上一份保存在 `logs/va.log.1`。
 
 ## 命令行
+
+新版安装包自带 CLI。可直接调用 macOS 应用内的 `/Applications/VA.app/Contents/Resources/va`，或在 Windows 解压目录使用 `.\VA-win32-x64\resources\va.cmd`。入口复用 VA 自带的运行时。将 macOS 的入口链接到 PATH 下的 `va`，或在 Windows 将应用内的 `resources` 目录加入用户 PATH，即可直接用 `va`。
+
+「设置 → 智能体接入 → 连接诊断」会显示最近一次交互的识别、发送、回复和朗读阶段。点「检查连接」可核对当前目标、Agent 命令、麦克风权限和音色配置。也可以执行 `va doctor --json` 或调用 MCP 工具 `va_doctor`。检查过程不会采音、启动 Agent 或发送消息。
 
 ### 从命令行和 MCP 配置 VA
 
@@ -211,6 +215,8 @@ va stop
 
 「桌面角色 → 界面主题」可在经典、樱花漫画、星夜霓虹之间切换。主题会同时应用到设置窗口和桌面对话气泡。
 
+设置窗口右上角的「界面语言」下拉框可以选中文或 English。设置、控制条和菜单会立即切换，重启后沿用上次选择。VA 下一轮发送的默认角色 Prompt、动作说明和回复语言要求也会一起切换。自定义人设原样保留，语音识别语言独立设置。CLI 可执行 `va config set desktop '{"language":"en"}' --json`，用 `zh-CN` 切回中文。MCP 对应 `va_config_set` 的 `desktop` 配置组，`va_prompt` 可查看当前语言的完整 Prompt。正在进行的豆包通话可点「同步通话提示词」应用新语言。
+
 ![桌面角色设置中的模型检测、界面主题、角色大小、视角和鼠标穿透](docs/screenshots/desktop.png)
 
 「设置」中的「桌面模型」可以选择 PMX、VRM、GLB、glTF、FBX 或 OBJ。通过终端切换可用 `va model "/path/to/character.vrm"`，查询用 `va model --json`，恢复默认用 `va model default`。导入成功后会记住模型路径。带外部资源的模型请连同贴图、`.bin` 或 `.mtl` 一起解压，保留相对目录结构。
@@ -291,7 +297,7 @@ MCP 的 `va_actions` 和 `va_prompt` 会读取运行中的动作、表情和角�
 
 从「设置 → 智能体接入」或菜单栏「VA → 智能体接入…」打开，也可执行 `va chat`。VA 一次启用一种接入。选择「关闭」会暂停自动交互、屏幕观察和音乐跟随。
 
-- **本地 Agent** 支持 Codex、Claude Code、DeepSeek Harness、OMP 或自定义 Agent。先选择 Agent 并保存工作目录，留空时使用 VA 启动目录。
+- **本地 Agent** 支持 Codex、Claude Code、DeepSeek Harness、OMP、Antigravity 或自定义 Agent。先选择 Agent 并保存工作目录，留空时使用 VA 启动目录。
 - **豆包客户端** 绑定本机已登录的豆包文字对话，支持本机语音字幕和口型；Windows 使用独立助手。[客户端设置](#本机豆包客户端)
 - **AstrBot / OpenClaw** 在 VA 保存目标频道，在机器人频道对话，VA 在角色旁展示回复。[安装与使用](#openclaw-和-astrbot)
 
@@ -335,6 +341,25 @@ va config run chat-create-session
 va chat "我们刚才聊到哪里了？" --speak
 ```
 
+### 接入 Google Antigravity
+
+1. 安装 Google Antigravity CLI，在终端运行 `agy` 并登录。VA 会查找官方安装位置，也支持在 `agent.localAgent.antigravity.command` 中填写自定义安装路径。[Google 安装指南](https://antigravity.google/docs/getting-started/)
+2. 在「设置 → 智能体接入 → 本地 Agent → Antigravity」设置工作目录。「创建会话」会打开 `agy`。发出首条消息后，退出该会话，用 `agy conversations list --limit 0` 查完整 ID，再在 VA 绑定。想继续 Antigravity App 中的旧对话，可在 CLI 输入 `/resume`，从 **Other** 导入并绑定生成的 CLI 会话副本。[会话管理](https://antigravity.google/docs/cli/conversations/) · [导入 App 对话](https://antigravity.google/docs/cli/commands/resume#importing-from-the-antigravity-app)
+3. VA 先通过 `agy acp` 验证会话能否续接，成功后才更新绑定。会话记录里的「在终端打开」单独打开终端，关闭该会话后，可点「重新绑定」或「设为发送目标」。CLI 和 MCP 可分别用 `chat-open-session` 和 `chat-restore-session`。[Antigravity ACP](https://antigravity.google/docs/cli/acp)
+4. 可以通过 `va chat` 或 VA 的麦克风续聊。VA 随每轮消息传入角色 Prompt，用回复触发字幕、动作和可选朗读。Antigravity 的接入范围是由 VA 发起的文字对话。[CLI 输入输出协议](https://antigravity.google/docs/cli/headless/)
+
+```sh
+va integration local
+va chat-use antigravity
+va chat-bind "<完整会话 ID>"
+va chat "你好，挥个手吧" --speak
+va doctor --json
+```
+
+要从 VA 直接新建并自动绑定会话，选好 Antigravity 后运行 `va config run chat-create-session '{"message":"你好"}' --json`。
+
+MCP 客户端可用 `va_config_set` 的 `agent` 配置组传入 `{"mode":"local","localAgent":{"provider":"antigravity"}}`，再用 `va_config_run` 的 `chat-bind` 传入 `{"id":"完整会话 ID"}`。如果希望在 Antigravity App 的原对话中直接让角色做动作，可以在 App 里注册 VA 的 [MCP 服务](AGENTS.md#连接-mcp-和-skill) 并调用 `va_perform`。[Google MCP 配置](https://antigravity.google/docs/mcp)
+
 ### 角色 Prompt
 
 在「设置 → 桌面角色 → 角色 Prompt」的输入框编辑角色背景、说话方式和动作命令。默认内容包含 `va actions --supported --json`、`va act wave`、`va act pose-heart` 以及舞步、表情和自拍示例。`{{actionCommands}}` 会根据当前模型和动作配置展开命令清单。Prompt 随桌面设置保存到 `~/Library/Application Support/VA Desktop/settings.json`，旧版配置中的人设和接入指令会在升级时合并到这个输入框。
@@ -345,7 +370,7 @@ va chat "我们刚才聊到哪里了？" --speak
 
 ### 向本地 Agent 说话
 
-在「设置 → 智能体接入 → 本地 Agent」选择 Agent 并绑定会话，然后在「向 Agent 说话」点「开始监听」。macOS 首次使用需要给 VA 开启麦克风权限。需要 macOS 26 和本机中文语音识别资源。[Apple Speech](https://developer.apple.com/documentation/speech)
+在「设置 → 智能体接入 → 本地 Agent」选择 Agent 并绑定会话，然后在「向 Agent 说话」点「开始监听」。Mac 需要 macOS 26、麦克风权限以及所选语言的本机识别资源。在「设置 → 语音 → Agent 麦克风」选择简体中文或 English (US)。切换后再点「开始监听」，首次使用新语言时系统可能下载识别资源。CLI 可以执行 `va config set voice '{"agentMicLanguage":"en-US"}' --json`，MCP 对应 `va_config_set` 的 `voice` 配置组。[Apple Speech](https://developer.apple.com/documentation/speech)
 
 Windows 使用独立的本机语音识别通路，不依赖 macOS 助手。请在 Windows 语言选项中安装语音识别组件，并在麦克风隐私设置中允许桌面应用访问麦克风。优先使用已安装的简体中文识别引擎，其次使用系统界面语言或其他已安装引擎；监听状态会显示实际识别语言。只在点击「开始监听」后使用默认麦克风。[Windows 语音识别引擎](https://learn.microsoft.com/en-us/dotnet/api/system.speech.recognition.speechrecognitionengine?view=netframework-4.8.1)
 

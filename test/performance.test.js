@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bone, Group, Quaternion, Vector3 } from 'three';
 import { actions, danceActions } from '../desktop/actions.js';
-import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
+import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt,
+  localizeRolePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
 import { danceMotion } from '../desktop/dance-motion.js';
 import { createFootwork } from '../desktop/footwork.js';
 import { compilePerformance, describePerformance, performanceDefaults } from '../desktop/performance-config.js';
@@ -119,6 +120,47 @@ test('Doubao call prompts list the current model’s dances and expressions in n
   assert.doesNotMatch(doubaoVoicePrompt(character, gesturesOnly), /舞步|跳一段/);
   const staticPrompt = doubaoVoicePrompt(character, { actions: {}, supportedExpressions: [], expressions: {} });
   assert.doesNotMatch(staticPrompt, /舞步有|动作有|表情有/);
+});
+
+test('English prompts localize shipped text while preserving custom persona and command IDs', () => {
+  const catalog = describePerformance(compilePerformance({}), model);
+  const role = createRolePrompt();
+  const englishRole = localizeRolePrompt(role, 'en');
+  assert.match(englishRole, /You are \{\{name\}\}/u);
+  assert.match(englishRole, /Control the desktop avatar from the CLI/u);
+  assert.equal(localizeRolePrompt(englishRole, 'zh-CN'), role);
+
+  const character = { name: 'Nova', prompt: role };
+  const prompt = chatPerformancePrompt(character, catalog, '', 'text', 'en');
+  assert.match(prompt, /Your current VA desktop avatar name is "Nova"/u);
+  assert.match(prompt, /dance-side \(Side-step sway\) · va act dance-side/u);
+  assert.match(prompt, /smile \(Smile\) · va express smile/u);
+  assert.match(prompt, /Reply in English for this turn/u);
+  assert.doesNotMatch(prompt, /\p{Script=Han}|\{\{actionCommands\}\}/u);
+
+  const custom = { ...character, prompt: '自定义人设。\r\n\r\n' + role };
+  const customPrompt = chatPerformancePrompt(custom, catalog, '', 'voice', 'en');
+  assert.ok(customPrompt.includes('自定义人设。\r\n\r\nYou are Nova'));
+  assert.doesNotMatch(customPrompt, /默认用简体中文/u);
+  const call = doubaoVoicePrompt(custom, catalog, 'en');
+  assert.match(call, /I’ll do the Side-step sway dance/u);
+  assert.match(call, /Reply in English for this turn/u);
+  assert.doesNotMatch(call, /va act|dance-side|\p{Script=Han}/u);
+});
+
+test('English requests and spoken commitments still perform supported actions', () => {
+  const catalog = describePerformance(compilePerformance({}), model);
+  assert.deepEqual(requestedPerformance('Could you wave?', 'Nova', catalog), { action: 'wave' });
+  assert.equal(doubaoReplyPerformance('Sure, I’ll do the Side-step sway dance.', 'Nova', catalog).action, 'dance-side');
+  assert.equal(doubaoReplyPerformance("I'll smile.", 'Nova', catalog).expression, 'smile');
+  assert.equal(replyPerformance("I'll wave. I'll be right here.", catalog).action, 'wave');
+  for (const line of ['I will not wave.', 'The note says “I’ll wave.”', 'I might wave later.',
+    'I’ll wave, but not yet.', 'I’ll dance, if you’d like.', 'If you’d like, I’ll dance.',
+    'I’ll wave,\nbut only when you ask.', 'I’ll wave?', 'Here comes a dance!']) {
+    assert.deepEqual(replyPerformance(line, catalog), { speech: line });
+    const caption = doubaoReplyPerformance(line, 'Nova', catalog);
+    assert.equal(caption.action ?? caption.expression, undefined);
+  }
 });
 
 test('Doubao’s spoken commitments select a supported dance or facial expression', () => {

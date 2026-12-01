@@ -68,23 +68,24 @@ export async function openWindowsDeepSeekDesktop({ openPath, env = process.env }
   return false;
 }
 
-export async function launchWindowsTerminal(agent, args, path, { launch = crossSpawn, freshOmp = false } = {}) {
+export async function findWindowsAgentCommand(agent, path) {
   const extensions = ['.com', '.exe', '.bat', '.cmd'];
   const directories = isAbsolute(agent.command) || /[\\/]/u.test(agent.command)
     ? [''] : [agent.cwd, ...path.split(delimiter).filter(Boolean)];
   const suffixes = extname(agent.command) ? [''] : extensions;
-  let executable;
   for (const directory of directories) {
     for (const suffix of suffixes) {
       const candidate = resolve(agent.cwd, directory, agent.command + suffix);
       if (extensions.includes(extname(candidate).toLowerCase()) &&
           (await stat(candidate).catch(() => undefined))?.isFile()) {
-        executable = candidate;
-        break;
+        return candidate;
       }
     }
-    if (executable) break;
   }
+}
+
+export async function launchWindowsTerminal(agent, args, path, { launch = crossSpawn, freshOmp = false } = {}) {
+  const executable = await findWindowsAgentCommand(agent, path);
   if (!executable) throw new ControlError('AGENT_LAUNCH',
     `找不到 ${agent.label} 的启动命令「${agent.command}」。请检查安装位置或配置 .exe、.com、.cmd、.bat 的完整路径。`);
 

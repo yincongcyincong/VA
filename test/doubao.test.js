@@ -118,6 +118,16 @@ test('voice context sends plain text to the bound chat and normal messages resto
     text: '桌面角色可以跳舞，会根据你的回复调整动作。' });
   await turn(client.send('回到文字', { context: textContext }), '回来啦');
   assert.match(requests.at(-1).text, /【VA 角色能力】用 va act wave.*【VA 动作反馈】/s);
+  const english = { language: 'en', context: 'Reply in English.' };
+  client.noteDance(1, '侧步摇摆');
+  await turn(client.send('继续聊同一个话题', english), 'Let’s keep talking.');
+  assert.match(requests.at(-1).text, /\[VA Avatar Capabilities\]\nReply in English\./u);
+  assert.match(requests.at(-1).text, /\[VA Action Update\].+Side-step sway/u);
+  assert.match(requests.at(-1).text, /\[Current Message\]\n继续聊同一个话题$/u);
+  await turn(client.send('Keep going', english), 'Sure.');
+  assert.equal(requests.at(-1).text, 'Keep going');
+  await client.send(undefined, { ...english, sync: 'voice' });
+  assert.equal(requests.at(-1).text, 'Reply in English.');
 });
 
 test('client polling exposes only the current binding problem and recovers', async t => {

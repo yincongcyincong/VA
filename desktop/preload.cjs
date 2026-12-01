@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('va', {
   speech: (id, text) => ipcRenderer.invoke('va:speech', id, text),
+  replyPlaying: id => ipcRenderer.send('va:reply-playing', id),
   initialView: () => ipcRenderer.invoke('va:initial-view'),
   initialModel: () => ipcRenderer.invoke('va:initial-model'),
   report: state => ipcRenderer.send('va:ready', state),
@@ -11,6 +12,7 @@ contextBridge.exposeInMainWorld('va', {
   openChat: () => ipcRenderer.send('va:open-chat'),
   localChat: (operation, value) => ipcRenderer.invoke('va:local-chat', operation, value),
   onChatRefresh: callback => ipcRenderer.on('va:chat-refresh', () => callback()),
+  onInteractionStatus: callback => ipcRenderer.on('va:interaction-status', (_event, status) => callback(status)),
   onAgentVoice: callback => ipcRenderer.on('va:agent-voice', (_event, state) => callback(state)),
   agentAudio: (id, bytes) => ipcRenderer.send('va:agent-audio', id, bytes),
   agentAudioLost: id => ipcRenderer.send('va:agent-audio-lost', id),
@@ -26,6 +28,8 @@ contextBridge.exposeInMainWorld('va', {
   bubblePainted: revision => ipcRenderer.send('va:bubble-painted', revision),
   onBubble: callback => ipcRenderer.on('va:bubble-content', (_event, data) => callback(data)),
   settings: change => ipcRenderer.invoke('va:settings', change),
+  language: () => ipcRenderer.invoke('va:language'),
+  onLanguage: callback => ipcRenderer.on('va:language-changed', (_event, language) => callback(language)),
   initialSettingsSection: () => ipcRenderer.invoke('va:settings-section'),
   onSettingsSection: callback => ipcRenderer.on('va:settings-section', (_event, section) => callback(section)),
   chooseModel: checkOnly => ipcRenderer.invoke('va:choose-model', checkOnly),

@@ -11,3 +11,7 @@ export const normalizeScreenInterval = value => Number.isFinite(value)
   : defaultScreenInterval;
 
 export const themes = ['default', 'sakura', 'starlight'];
+
+export const languages = ['zh-CN', 'en'];
+export const defaultLanguage = languages[0];
+export const macAgentMicLanguages = ['zh-CN', 'en-US'];

@@ -22,7 +22,7 @@ export function createReplyPresenter({ parseReply, queueDance, queueSpeech, queu
         if (!danceFailures.includes(error?.code)) throw error;
         return queueSpeech(speech, source, readAloud, { ...selection, dance: undefined });
       }
-      if (lines.length) queueLines(lines, source, readAloud, selection.scope);
+      if (lines.length) queueLines(lines, source, readAloud, selection.scope, ...(selection.trace ? [selection.trace] : []));
       return true;
     }
     return queueSpeech(speech, source, readAloud, selection);

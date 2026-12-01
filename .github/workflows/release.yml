@@ -57,6 +57,8 @@ jobs:
         run: |
           npm run build:win -- --arch=x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cli = & "dist/VA-win32-x64/resources/va.cmd" config list --json | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or -not $cli.ok) { throw "Packaged VA CLI failed" }
           $archive = "dist/VA-$env:VERSION-win-x64.zip"
           tar.exe -a -cf $archive -C dist VA-win32-x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -65,6 +67,7 @@ jobs:
           foreach ($entry in @(
             'VA-win32-x64/VA.exe',
             'VA-win32-x64/resources/app.asar',
+            'VA-win32-x64/resources/va.cmd',
             'VA-win32-x64/resources/va-doubao-client.exe',
             'VA-win32-x64/resources/va-doubao-captions.exe'
           )) {

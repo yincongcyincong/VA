@@ -156,6 +156,7 @@ async function speak({ id, face, speech, segments, speakingStyle }) {
       const subtitleDuration = dialogue.paginate(duration);
       avatar.speak(segment.text, speakingStyle, duration, audio ? voice.level : undefined, face);
       const playback = audio && voice.play(audio, signal);
+      if (audio) window.va.replyPlaying(id);
       prepared = prepare(segments[index + 1]);
       await Promise.all([delay(subtitleDuration, signal), playback]);
       avatar.stopSpeaking();

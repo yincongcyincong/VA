@@ -60,7 +60,7 @@ export function registerWindowsRole(ctx, request = requestWindowsVA) {
 }
 
 export async function bridgeTurn(controller, input, requestId, signal) {
-  const { sessionId, prompt, message } = input;
+  const { sessionId, prompt, message, language } = input;
   const before = await controller.state({ sessionId }, signal);
   if (!Number.isSafeInteger(before?.cursor) || before.cursor < 0) throw new Error('DeepSeek 会话游标无效。');
   if (before.running || before.pendingInput?.length || before.queue?.length) {
@@ -70,8 +70,9 @@ export async function bridgeTurn(controller, input, requestId, signal) {
   let completed = false;
   try {
     signal.throwIfAborted();
-    const receipt = await controller.prompt({ requestId, sessionId, mode: 'queue',
-      content: [{ type: 'text', text: prompt + '\n\n用户消息：\n' + message }] }, signal);
+  const header = language === 'en' ? 'User message:' : '用户消息：';
+  const receipt = await controller.prompt({ requestId, sessionId, mode: 'queue',
+    content: [{ type: 'text', text: prompt + '\n\n' + header + '\n' + message }] }, signal);
     admitted = receipt?.accepted === true;
     if (!admitted) throw new Error('DeepSeek 未确认接收消息。');
     while (true) {
