@@ -80,7 +80,9 @@ export function launchWindowsAgentVoice({ launch = spawn, probe = false } = {}) 
   });
 }
 
-export function createWindowsAgentVoice({ send, onState, launch = spawn, resumeDelay, senseVoiceScript, captureBinary } = {}) {
+export function createWindowsAgentVoice({
+  send, onState, launch = spawn, resumeDelay, senseVoiceScript, captureBinary, capture, interrupt,
+} = {}) {
   let recognition = windowsRecognition();
   const controller = createAgentVoice({
     send: async (...args) => {
@@ -91,10 +93,15 @@ export function createWindowsAgentVoice({ send, onState, launch = spawn, resumeD
         }
         throw error;
       }
-    }, onState, resumeDelay,
-    launch: () => recognition.engine === 'sensevoice'
-      ? senseVoiceMicrophone(recognition, senseVoiceScript, captureBinary, launch)
-      : launchWindowsAgentVoice({ launch }),
+    }, onState, resumeDelay, capture, interrupt,
+    launch: (_binary, [input], options) => {
+      const pcm = input === '--agent-pcm';
+      if (recognition.engine === 'sensevoice') {
+        return senseVoiceMicrophone(recognition, senseVoiceScript, captureBinary, launch, pcm);
+      }
+      if (pcm) return launch(captureBinary, [input], { ...options, windowsHide: true });
+      return launchWindowsAgentVoice({ launch });
+    },
   });
   return { ...controller, start(target, settings) {
     if (!controller.state().enabled) recognition = windowsRecognition(settings);

@@ -1,16 +1,29 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
-export function createAgentVoice({ binary, send, onState, launch = spawn, resumeDelay = 450 }) {
+export function createAgentVoice({
+  binary, send, onState, launch = spawn, resumeDelay = 450, capture, interrupt,
+  interruptionTimeout = 8000, echoTail = 5000,
+}) {
   let target;
   let child;
+  let captureId = 0;
+  let pcm;
+  let useCapture = Boolean(capture);
+  let fallbackNote = '';
   let sending = false;
   let playing = false;
+  let spoken = '';
+  let echoUntil = 0;
+  let interrupted;
+  let pendingInput;
   let retry;
-  let view = { enabled: false, text: '', message: '', problem: '' };
+  let view = { enabled: false, text: '', message: '', problem: '',
+    ...(capture && { canInterrupt: false, interrupting: false }) };
 
   function update(change) {
-    view = { ...view, ...change, enabled: Boolean(target) };
+    view = { ...view, ...change, enabled: Boolean(target),
+      ...(capture && { canInterrupt: Boolean(pcm?.ready), interrupting: Boolean(interrupted) }) };
     onState(view);
     return view;
   }
@@ -20,6 +33,11 @@ export function createAgentVoice({ binary, send, onState, launch = spawn, resume
     retry = undefined;
     const current = child;
     child = undefined;
+    if (pcm) {
+      const { id } = pcm;
+      pcm = undefined;
+      capture.stop(id);
+    }
     if (current) {
       current.stdin.destroy();
       current.kill();
@@ -28,6 +46,9 @@ export function createAgentVoice({ binary, send, onState, launch = spawn, resume
 
   function stop(problem = '') {
     target = undefined;
+    clearTimeout(interrupted);
+    interrupted = undefined;
+    pendingInput = undefined;
     release();
     return update({ text: '', message: '', problem });
   }
@@ -44,27 +65,94 @@ export function createAgentVoice({ binary, send, onState, launch = spawn, resume
   async function forward(text) {
     const recipient = target;
     sending = true;
-    release();
+    if (!pcm?.ready) release();
     update({ text, message: '正在发送给本地 Agent…', problem: '' });
     try {
       await send(text, recipient);
-      if (target === recipient) update({ message: '已发送。等待角色回复结束。' });
+      if (target === recipient && !interrupted) update({ message: pcm?.ready
+        ? listeningMessage() : '已发送。等待角色回复结束。' });
     } catch (error) {
       if (target !== recipient) return;
       if (['AGENT_SESSION_CHANGED', 'AGENT_SESSION_ARCHIVED', 'INTEGRATION_MODE', 'DEEPSEEK_RESTART'].includes(error.code)) stop(error.message);
       else update({ problem: error.message });
     } finally {
       sending = false;
-      resume();
+      const next = pendingInput;
+      pendingInput = undefined;
+      if (next && next.target === target) void forward(next.text);
+      else resume();
     }
   }
 
+  const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+  function listeningMessage() {
+    return playing && pcm?.ready ? 'VA 正在说话，可以直接开口打断。' :
+      pcm?.message || '正在监听麦克风，说完后会自动发送。';
+  }
+
+  function finishInterruption(change) {
+    clearTimeout(interrupted);
+    interrupted = undefined;
+    update(change);
+  }
+
+  function transcript(event) {
+    const final = event.type === 'user-input';
+    if ((!final && event.type !== 'user-partial') || typeof event.text !== 'string') return;
+    const text = event.text.trim().slice(0, 2000).toWellFormed();
+    if (!text) return;
+    if (!pcm?.ready) {
+      if (final && !pcm && !sending) void forward(text);
+      return;
+    }
+    const words = normalize(text);
+    if (!words) return;
+    // A recognizer can finalize speaker echo several seconds after playback ended.
+    if ((playing || Date.now() < echoUntil) && spoken.includes(words)) return;
+    if (playing || interrupted) {
+      if (!final && words.length < (/\p{Script=Han}/u.test(words) ? 2 : 3)) return;
+      if (interrupted) interrupted.refresh();
+      else {
+        interrupted = setTimeout(() => finishInterruption({ message: listeningMessage() }), interruptionTimeout);
+        interrupted.unref();
+        update({ message: '已暂停朗读，正在听你说…', problem: '' });
+        interrupt();
+      }
+      if (!final) return;
+      if (sending) {
+        pendingInput = { target, text };
+        finishInterruption({ message: '已识别插话，等待上一条消息发送完成。' });
+      } else {
+        finishInterruption({});
+        void forward(text);
+      }
+      return;
+    }
+    if (final && !sending) void forward(text);
+  }
+
+  function fallback(current) {
+    if (child !== current || !pcm) return;
+    useCapture = false;
+    fallbackNote = '当前设备的回声消除不可用，朗读结束后恢复监听。';
+    release();
+    update({ message: fallbackNote });
+    if (!playing && !sending) listen();
+  }
+
   function listen() {
-    if (!target || child || sending || playing) return;
-    const current = launch(binary, ['--agent-microphone'], { stdio: ['pipe', 'pipe', 'ignore'] });
+    if (!target || child || sending || (playing && !useCapture)) return;
+    const current = launch(binary, [useCapture ? '--agent-pcm' : '--agent-microphone'],
+      { stdio: ['pipe', 'pipe', 'ignore'] });
     child = current;
+    if (useCapture) pcm = { id: ++captureId, ready: false };
     current.stdin.on('error', () => {});
-    current.on('error', () => { if (child === current) stop('无法启动本机语音输入组件。'); });
+    current.on('error', () => {
+      if (child !== current) return;
+      if (pcm && !pcm.starting) fallback(current);
+      else stop('无法启动本机语音输入组件。');
+    });
     current.on('close', () => { if (child === current) stop('本机语音输入已结束，请重新开启。'); });
     const lines = createInterface({ input: current.stdout, crlfDelay: Infinity });
     update({ message: '正在启动本机语音识别…' });
@@ -72,11 +160,23 @@ export function createAgentVoice({ binary, send, onState, launch = spawn, resume
       if (child !== current || !target) return;
       let event;
       try { event = JSON.parse(line); } catch { return; }
-      if (event?.type === 'error') stop(event.message);
-      if (['loading', 'ready'].includes(event?.type)) update({ message: event.message });
-      if (event?.type !== 'user-input' || typeof event.text !== 'string') return;
-      const text = event.text.trim().slice(0, 2000).toWellFormed();
-      if (text) void forward(text);
+      if (event?.type === 'error') return stop(event.message);
+      if (event?.type === 'ready' && pcm && !pcm.starting) {
+        const input = pcm;
+        input.starting = true;
+        input.message = event.message;
+        void capture.start(input.id).then(ready => {
+          if (pcm !== input) return;
+          if (!ready) return fallback(current);
+          input.ready = true;
+          update({ message: listeningMessage() });
+        }).catch(() => fallback(current));
+        return;
+      }
+      if (event?.type === 'loading' || (event?.type === 'ready' && !pcm)) {
+        update({ message: event.type === 'ready' && fallbackNote ? `${event.message} ${fallbackNote}` : event.message });
+      }
+      if (event) transcript(event);
     });
   }
 
@@ -85,17 +185,36 @@ export function createAgentVoice({ binary, send, onState, launch = spawn, resume
     start(session) {
       if (!target) {
         target = session;
+        useCapture = Boolean(capture);
+        fallbackNote = '';
         update({ text: '', message: '等待麦克风就绪…', problem: '' });
         listen();
       }
       return view;
     },
     stop,
-    setPlayback(value) {
+    acceptAudio(id, buffer) {
+      if (pcm?.id !== id || child.stdin.writableNeedDrain) return;
+      child.stdin.write(buffer);
+    },
+    captureLost(id) {
+      if (pcm?.id === id) fallback(child);
+    },
+    setPlayback(value, text = '') {
       if (playing === value) return;
       playing = value;
-      if (!playing) { resume(); return; }
+      if (!playing) {
+        echoUntil = Date.now() + echoTail;
+        if (pcm?.ready && !interrupted) update({ message: listeningMessage() });
+        resume();
+        return;
+      }
+      spoken = normalize(text);
       if (target) {
+        if (pcm) {
+          if (pcm.ready) update({ message: listeningMessage() });
+          return;
+        }
         release();
         update({ message: 'VA 正在说话，语音输入已暂停。' });
       }
