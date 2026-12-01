@@ -1,0 +1,41 @@
+AGENTS.md
+  s_81f0acf3dd8e52::t_c1d39fe9ea2f45 12,18-19,72-73
+README.en.md
+  s_81f0acf3dd8e52::t_459f9e2235d4a5 26,178-180,245,283-301,312
+README.md
+  s_81f0acf3dd8e52::t_71a89794e8f7bc 29,116-119,218-219,300,344-362,373
+lib/configuration.js
+  s_81f0acf3dd8e52::t_918da3fcbbe017 4,30,34,40-41,45,54-56,110,132
+lib/doctor.js
+  s_81f0acf3dd8e52::t_c78e585d39384c 1-15
+native/va
+  s_81f0acf3dd8e52::t_b788c8bf63f538 1-12
+test/cli-mcp.test.js
+  s_81f0acf3dd8e52::t_31c471698abf11 27,32,75,86
+test/configuration.test.js
+  s_81f0acf3dd8e52::t_99e747fb5deb71 2-4,11-12,33-36,50-70
+test/fixtures/desktop-smoke.mjs
+  s_81f0acf3dd8e52::t_6374a954a99366 78,99,272-275,277-285,287,312-317,351-357,647-731
+test/models.test.js
+  s_81f0acf3dd8e52::t_2d05aacf007a17 12-13,114,116-118,131,134
+test/senses.test.js
+  s_81f0acf3dd8e52::t_33ff4ffda4be2b 9,109-122
+test/windows-deepseek.test.js
+  s_81f0acf3dd8e52::t_9982c501e9c82d 42-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612011236.39",
+  "base_commit_sha": "ce4bc40124e2421b7ca2150965bf4f698ed8828b",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
