@@ -25,7 +25,10 @@ try {
   }
   Emit @{ type = 'loading'; message = '正在启动 Windows 本机语音识别…' }
   $preferred = [Globalization.CultureInfo]::CurrentUICulture.Name
-  $info = $installed | Where-Object { $_.Culture.Name -eq 'zh-CN' } | Select-Object -First 1
+  $selected = $args | Where-Object { $_ -match '^[a-z]{2}-[A-Z]{2}$' } | Select-Object -First 1
+  $selectedCulture = if ($selected) { $selected } else { 'zh-CN' }
+  $info = $installed | Where-Object { $_.Culture.Name -eq $selectedCulture } | Select-Object -First 1
+  if ($selected -and !$info) { throw ('未安装 ' + $selected + ' 语音识别组件，请在 Windows 语言设置中安装。') }
   if (!$info) { $info = $installed | Where-Object { $_.Culture.Name -eq $preferred } | Select-Object -First 1 }
   if (!$info) { $info = $installed | Select-Object -First 1 }
   if (!$info) {
@@ -70,10 +73,11 @@ public static class VaMicrophoneLifetime {
 }
 `;
 
-export function launchWindowsAgentVoice({ launch = spawn, probe = false } = {}) {
+export function launchWindowsAgentVoice({ launch = spawn, probe = false, language } = {}) {
   // EncodedCommand is UTF-16LE, preserving Chinese messages without shell
   // interpolation. The script is bundled in JS, so it also works inside ASAR.
-  const command = probe ? "& {\n" + script + "\n} '--probe'" : script;
+  const command = probe || language ? "& {\n" + script + "\n}" + (probe ? " '--probe'" : '') +
+    (language ? " '" + windowsRecognition({ language }).language + "'" : '') : script;
   return launch(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
     Buffer.from(command, 'utf16le').toString('base64')], {
     windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'],
@@ -99,8 +103,9 @@ export function createWindowsAgentVoice({
       if (recognition.engine === 'sensevoice') {
         return senseVoiceMicrophone(recognition, senseVoiceScript, captureBinary, launch, pcm);
       }
-      if (pcm) return launch(captureBinary, [input], { ...options, windowsHide: true });
-      return launchWindowsAgentVoice({ launch });
+      if (pcm) return launch(captureBinary, [input, ...(recognition.language ? ['--language', recognition.language] : [])],
+        { ...options, windowsHide: true });
+      return launchWindowsAgentVoice({ launch, language: recognition.language });
     },
   });
   return { ...controller, start(target, settings) {

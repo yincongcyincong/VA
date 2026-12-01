@@ -1,6 +1,71 @@
-import { setText, t } from './ui-language.js';
+import { currentLanguage, setText, t } from './ui-language.js';
 
 let form;
+
+const localText = (node, zh, en) => setText(node, () => currentLanguage() === 'en' ? en : zh);
+const languageName = language => new Intl.DisplayNames([currentLanguage()], { type: 'language' }).of(language);
+
+export function prepareWindowsRecognition(config) {
+  const form = document.getElementById('speech-recognition-form');
+  const languages = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR', 'de-DE', 'es-ES'];
+  if (!form.elements.language) {
+    const label = document.createElement('label');
+    const title = document.createTextNode(''); localText(title, '识别语言', 'Recognition language');
+    const select = document.createElement('select'); select.name = 'language';
+    const automatic = new Option('', ''); localText(automatic, '自动／系统默认', 'Automatic / system default');
+    select.append(automatic);
+    for (const language of languages) {
+      const option = new Option('', language); setText(option, () => languageName(language)); select.append(option);
+    }
+    form.elements.engine.addEventListener('change', () => {
+      const senseVoice = form.elements.engine.value === 'sensevoice';
+      for (const option of select.options) option.disabled = senseVoice && !!option.value && !languages.slice(0, 4).includes(option.value);
+      if (select.selectedOptions[0]?.disabled) select.value = '';
+    });
+    label.append(title, select); form.insertBefore(label, document.getElementById('speech-recognition-paths'));
+  }
+  form.elements.language.value = config.language ?? '';
+  for (const option of form.elements.language.options)
+    option.disabled = config.engine === 'sensevoice' && !!option.value && !languages.slice(0, 4).includes(option.value);
+}
+
+export function prepareWindowsSystemCaptions(initial) {
+  const element = name => document.getElementById('system-captions-' + name);
+  const panel = element('panel'); panel.hidden = false;
+  localText(panel.querySelector('h2 + p'),
+    '开启后允许转写默认扬声器的全部播放声音；使用「语音识别」中的本机引擎，不保存录音。Windows 暂不支持本机翻译。',
+    'Enabling this allows transcription of all default-speaker audio using the local recognition engine. Audio is not saved. Local translation is unavailable on Windows.');
+  element('target').closest('label').hidden = true;
+  element('privacy').hidden = true;
+  const source = element('language');
+  for (const language of initial.languages) {
+    const option = new Option('', language); setText(option, () => languageName(language)); source.append(option);
+  }
+  source.value = initial.language ?? initial.languages[0];
+  const toggle = element('enabled');
+  let state = initial, pending = false;
+  function render(next) {
+    state = { ...state, ...next };
+    const running = state.phase !== 'idle';
+    if (running) source.value = state.language;
+    toggle.checked = running;
+    toggle.disabled = pending || !initial.supported;
+    source.disabled = pending || running;
+    setText(element('status'), state.message || '');
+    element('text').textContent = state.text || '';
+    element('text').hidden = !state.text;
+  }
+  toggle.addEventListener('change', async () => {
+    const enabled = toggle.checked;
+    pending = true; render(state);
+    let failure;
+    try { render(await window.va.systemCaptions({ enabled, language: source.value, translateTo: '' })); }
+    catch (error) { failure = error.message; }
+    finally { pending = false; render(state); if (failure) setText(element('status'), failure); }
+  });
+  window.va.onSystemCaptions(render);
+  render(initial);
+}
 
 export function prepareWindowsSettings() {
   const legacy = document.getElementById('character')?.closest('.card');

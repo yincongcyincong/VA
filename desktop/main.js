@@ -889,11 +889,14 @@ ipcMain.handle('va:system-captions', (event, change) => {
 });
 
 function systemCaptionStatus() {
+  if (windows) return { platform: process.platform, supported: Boolean(systemCaptions), languages: systemCaptionLanguages,
+    translationSupported: false, captureScope: 'default-output-mix', phase: 'idle', ...systemCaptions?.state() };
   return { platform: process.platform, supported: Boolean(systemCaptions), languages: systemCaptionLanguages,
     phase: 'idle', ...systemCaptions?.state() };
 }
 
 function startSystemCaptions({ language, translateTo }) {
+  if (windows) return startWindowsSystemCaptions({ language, translateTo });
   if (!systemCaptions) throw new ControlError('UNSUPPORTED_PLATFORM', '系统音频字幕需要 macOS 26 或更新版本。');
   if (doubaoCaptions.running()) throw new ControlError('CAPTIONS_ACTIVE', '请先停止豆包通话字幕。');
   const current = systemCaptions.state();
@@ -904,7 +907,26 @@ function startSystemCaptions({ language, translateTo }) {
   return systemCaptionStatus();
 }
 
+async function startWindowsSystemCaptions({ language, translateTo }) {
+  if (translateTo) throw new ControlError('CAPTION_TRANSLATION_UNSUPPORTED', 'Windows 系统字幕暂不支持本机翻译，请关闭翻译。');
+  if (doubaoCaptions.running()) throw new ControlError('CAPTIONS_ACTIVE', '请先停止豆包通话字幕。');
+  const current = systemCaptions.state();
+  if (systemCaptions.running()) {
+    if (current.language !== language || current.translateTo !== translateTo)
+      throw new ControlError('CAPTIONS_ACTIVE', '请先停止系统音频字幕，再切换识别或翻译语言。');
+    return systemCaptionStatus();
+  }
+  const revision = ++captionStartRevision;
+  const recognition = (await getVoiceConfig()).recognition;
+  await requireWindowsRecognition(recognition, windowsRecognitionResources());
+  if (revision !== captionStartRevision) throw new ControlError('CANCELED', '已取消启动字幕。');
+  if (doubaoCaptions.running()) throw new ControlError('CAPTIONS_ACTIVE', '请先停止豆包通话字幕。');
+  systemCaptions.start({ language, translateTo, recognition });
+  return systemCaptionStatus();
+}
+
 function stopSystemCaptions() {
+  if (windows) captionStartRevision++;
   if (systemCaptions?.running()) systemCaptions.stop();
   return systemCaptionStatus();
 }
@@ -993,6 +1015,7 @@ async function configureVoice(change) {
   if (windows && change.recognition) {
     stopAgentVoice();
     stopDoubaoCaptions();
+    stopSystemCaptions();
   }
   if (Object.hasOwn(change, 'systemVoice')) await requireSystemVoice(change.systemVoice);
   const config = await editVoice(async config => {
@@ -3075,6 +3098,15 @@ if (!app.requestSingleInstanceLock()) {
           syncBubble();
           if (text) systemCaptionTimer = setTimeout(() => { systemCaptionText = ''; syncBubble(); }, final ? 4000 : 6000);
         },
+        onLevel: () => {},
+      });
+    }
+    if (windows) {
+      const { createWindowsSystemCaptions } = await import('./windows-system-captions.js');
+      systemCaptions = createWindowsSystemCaptions({
+        binary: windowsRecognitionResources().binary, senseVoiceScript: windowsRecognitionResources().script,
+        onState: value => settingsWindow?.webContents.send('va:system-captions', value),
+        onCaption: (text, final) => { systemCaptionText = text; windowsCaptionDisplay.push(text, final); },
         onLevel: () => {},
       });
     }

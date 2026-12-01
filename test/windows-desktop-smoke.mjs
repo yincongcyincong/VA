@@ -15,7 +15,7 @@ test('Windows desktop supports camera, independent playback, music dance and int
       assert.equal(dirname(profile), tmpdir());
       await rm(profile, { recursive: true, force: true });
     });
-    const root = fileURLToPath(new URL('../', import.meta.url));
+    const root = process.env.VA_TEST_ASAR || fileURLToPath(new URL('../', import.meta.url));
     const fixture = fileURLToPath(new URL('./fixtures/windows-desktop-smoke.mjs', import.meta.url));
     const env = { ...process.env, VA_TEST_NODE: process.execPath,
       CODEX_HOME: join(profile, 'codex'), CLAUDE_CONFIG_DIR: join(profile, 'claude'),
@@ -33,5 +33,6 @@ test('Windows desktop supports camera, independent playback, music dance and int
     const result = JSON.parse(await readFile(join(profile, 'result.json'), 'utf8'));
     assert.deepEqual(result, { camera: true, photoQuestion: true, isolatedAgent: true,
       selfie: true, independentPlayback: true, stopSpeaking: true, musicDance: true,
-      pauseWhenHidden: true, windowsSettings: true, deepseekRole: true, captionSources: true });
+      pauseWhenHidden: true, windowsSettings: true, deepseekRole: true, captionSources: true,
+      systemCaptions: true, recognitionLanguage: true });
   });
