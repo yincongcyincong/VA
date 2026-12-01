@@ -129,6 +129,7 @@ async function perform({ plan, selfie }) {
 
 async function speak({ id, face, speech, segments, speakingStyle }) {
   doubao.stopClientSpeech();
+  avatar.stopIdleMotion();
   const controller = new AbortController();
   const { signal } = controller;
   speechPlayback = controller;
@@ -187,6 +188,11 @@ stage.addEventListener('pointerup', event => {
 window.va.onCommand(async command => {
   switch (command.type) {
     case 'agent-audio-start': return await microphone.start(command.captureId);
+    case 'idle-motion':
+      return !motionPlayback && !speechPlayback && avatar?.playIdleMotion(command.plan);
+    case 'stop-idle-motion':
+      avatar?.stopIdleMotion();
+      return;
     case 'doubao-dance':
       if (motionPlayback) return false;
       if (command.replaceDance) doubao.stopDance();
@@ -197,6 +203,7 @@ window.va.onCommand(async command => {
       if (command.motion) {
         motionPlayback?.abort();
         doubao.stopDance();
+        avatar?.stopIdleMotion();
       }
       if (command.speech) {
         speechPlayback?.abort();

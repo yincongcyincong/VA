@@ -6,7 +6,7 @@ import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoRep
 import { danceMotion } from '../desktop/dance-motion.js';
 import { createFootwork } from '../desktop/footwork.js';
 import { compilePerformance, describePerformance, performanceDefaults } from '../desktop/performance-config.js';
-import { createSpeechMotion, smoothMouthWeight, textSpeechDuration } from '../desktop/speech-motion.js';
+import { blendMouthMotion, createSpeechMotion, smoothMouthWeight, textSpeechDuration } from '../desktop/speech-motion.js';
 
 const model = { mode: 'vrm', clips: [], bones: ['head'], motions: Object.keys(actions), morphs: ['happy'] };
 
@@ -16,9 +16,11 @@ test('built-in catalog exposes nine dance actions and three choices in other cat
     .map(([id]) => id), danceActions);
   assert.equal(danceActions.length, 9);
   assert.equal(compilePerformance(performanceDefaults).actions['dance-step-touch'].motion, 'dance-step-touch');
-  for (const category of ['speech', 'greeting', 'interaction', 'emotion', 'pose', 'idle']) {
+  for (const category of ['speech', 'greeting', 'interaction', 'emotion', 'pose']) {
     assert.equal(Object.values(catalog.actions).filter(action => action.category === category && !action.alternate).length, 3);
   }
+  assert.deepEqual(Object.entries(catalog.actions).filter(([, action]) => action.category === 'idle' && action.seconds > 0)
+    .map(([id]) => id), ['idle-look', 'idle-stretch', 'idle-shift']);
   assert.equal(catalog.actions.dance.alternate, true);
   assert.ok(catalog.supportedExpressions.includes('smile'));
 });
@@ -166,6 +168,18 @@ test('sound peaks change the mouth while body gestures keep their own rhythm', (
   assert.ok(afterPause > 0 && afterPause < oneFrame);
 });
 
+test('smiles stay closed when quiet and blend with speech without stacking jaw openings', () => {
+  const quiet = { open: 0, round: 0 };
+  const talking = { open: .56, round: .28 };
+  assert.deepEqual(blendMouthMotion(quiet, 0, 0, true), { ...quiet, smile: 1 });
+  assert.deepEqual(blendMouthMotion(talking, 0, 0, false), { ...talking, smile: 1 });
+  const laughing = blendMouthMotion(quiet, 1, 1, true);
+  assert.ok(laughing.open > 0 && laughing.open < .14);
+  const overlap = blendMouthMotion(talking, 1, 1, true);
+  assert.ok(overlap.open < talking.open && overlap.smile < 1);
+  assert.equal(overlap.round / overlap.open, talking.round / talking.open);
+});
+
 test('dance steps have bounded lift and movement while the spin still completes a full turn', () => {
   const dt = .01;
   for (const action of ['dance', ...danceActions]) {
@@ -209,6 +223,9 @@ test('full-body dances move one foot at a time and land on the beat', () => {
   assert.ok(rightKnee.offsets.leftArm[1] < 0 && leftKnee.offsets.rightArm[1] > 0);
   assert.ok(rightKnee.feet.sink < .025 && leftKnee.feet.sink < .025);
   assert.ok(danceMotion('dance-front-back', .45, 1).feet.advance > 0);
+  const sideStep = danceMotion('dance-side', .225, 1).feet;
+  assert.ok(sideStep.right[0] < 0 && sideStep.right[1] > 0);
+  assert.deepEqual(sideStep.left, [0, 0, 0, 0]);
 });
 
 test('a planted ankle stays put as the pelvis shifts and the other leg takes a step', () => {

@@ -3,9 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { actions, facePresets, footworkDanceActions, speechActionStyles } from './actions.js';
 import { danceMotion } from './dance-motion.js';
 import { disposeModel, loadModel } from './model-loaders.js';
-import { createSpeechMotion, smoothMouthWeight } from './speech-motion.js';
-import { armBindDrop, createHandGestures } from './hand-gestures.js';
+import { blendMouthMotion, createSpeechMotion, smoothMouthWeight } from './speech-motion.js';
+import { armBindDrop, createHandGestures, releaseKiss, waveSwing } from './hand-gestures.js';
 import { createFootwork } from './footwork.js';
+import { garmentFootworkScale } from './garment-motion.js';
 
 const smooth = value => {
   const t = THREE.MathUtils.clamp(value, 0, 1);
@@ -26,9 +27,10 @@ function visibleBounds(mesh) {
 }
 
 const idle = { motion: 'idle', seconds: 0, face: {} };
-const blendMotion = motion => motion.startsWith('dance') || Boolean(speechActionStyles[motion]);
+const relaxedArmMotions = new Set(['idle', 'idle-look', 'idle-shift', 'nod', 'bow', 'pet', 'happy', 'angry', 'sad', 'laugh']);
 const weightFor = (map, name) => map && Object.hasOwn(map, name) ? map[name] : undefined;
 const pmxSpeech = ['まばたき', 'あ', 'お'];
+const pmxSmiles = ['にやり', '笑い', '喜び'];
 const basicPmxMorphs = new Set([...pmxSpeech, ...Object.values(facePresets).flatMap(face => Object.keys(face.pmx ?? {}))]);
 const humanoid = {
   head: 'head', chest: 'chest', torso: 'spine', hips: 'hips', rightArm: 'rightUpperArm', leftArm: 'leftUpperArm',
@@ -93,7 +95,7 @@ export async function loadAvatar(stage, model) {
     renderer.forceContextLoss();
     throw error;
   }
-  const { object: mesh, textureWarning, clips, vrm, pmxMorphs, vrmExpressions } = asset;
+  const { object: mesh, textureWarning, clips, vrm, pmxMorphs, vrmExpressions, skirtMotion } = asset;
   const origin = modelRoot.position.clone();
   const portraitModel = pmx || Boolean(vrm);
   const head = vrm?.humanoid?.getNormalizedBoneNode('head');
@@ -173,7 +175,8 @@ export async function loadAvatar(stage, model) {
     ? mesh.skeleton?.getBoneByName(name) ?? mesh.skeleton?.getBoneByName(name.replace(/D$/u, ''))
     : vrm?.humanoid?.getNormalizedBoneNode(humanoid[key])]));
   const footwork = createFootwork(rig, modelRoot);
-  const proceduralIdle = Boolean(vrm && !defaultClip && rig.leftArm && rig.rightArm);
+  const supportedArmRig = Boolean(vrm && rig.leftArm && rig.rightArm);
+  const proceduralIdle = supportedArmRig && !defaultClip;
   const rightBindDrop = vrm ? armBindDrop(rig.rightArm, rig.rightElbow) : 0;
   const leftBindDrop = vrm ? armBindDrop(rig.leftArm, rig.leftElbow) : 0;
   const fingerNames = { middle: '中指', index: '人指', ring: '薬指', little: '小指' };
@@ -224,6 +227,7 @@ export async function loadAvatar(stage, model) {
   };
 
   let plan = idle;
+  let idleMotion = false;
   let motionTransition;
   let lastCustomPose = new Map();
   const vrmRest = new Map(Object.values(rig).filter(Boolean).map(bone => [bone, bone.rotation.clone()]));
@@ -259,8 +263,9 @@ export async function loadAvatar(stage, model) {
     if (next === idle && plan === idle) return;
     // Use the last rendered pose when a gesture is interrupted or the move changes.
     if ((pmx || proceduralIdle) && !plan.clip && !next.clip && !plan.bones && !next.bones) {
-      if (blendMotion(plan.motion) || blendMotion(next.motion)) blendFromCurrentPose();
+      blendFromCurrentPose();
     } else motionTransition = undefined;
+    idleMotion = false;
     handGestures.reset();
     if (procedural && vrm) {
       for (const [bone, rest] of vrmRest) bone.rotation.copy(rest);
@@ -276,6 +281,9 @@ export async function loadAvatar(stage, model) {
     if (clip) playClip(clip, next.seconds);
     else if (vrm && next.motion !== 'idle') playClip(undefined);
     else if (clipPlaying !== defaultClip || next === idle) playClip(defaultClip);
+  }
+  function stopIdleMotion() {
+    if (idleMotion) play();
   }
   function draw(time, targetCamera = camera) {
     const now = time / 1000;
@@ -306,57 +314,64 @@ export async function loadAvatar(stage, model) {
     const dancing = action.startsWith('dance');
     const strength = length ? smooth(elapsed / Math.min(dancing ? .62 : .38, length / 3)) *
       smooth((length - elapsed) / Math.min(dancing ? .72 : .45, length / 3)) : 0;
-    const armRest = proceduralIdle ? .65 * (1 - (actionStyle ? 0 : strength * (dancing ? .68 : 1))) : 0;
+    const progress = length ? elapsed / length : 0;
+    const armOpening = actionStyle || relaxedArmMotions.has(action) ? 0 : dancing ? .68 : 1;
+    const armRest = supportedArmRig ? .65 * (1 - strength * armOpening) : 0;
     const breathing = reducedMotion ? 0 : Math.sin(now * 1.65) * 0.017;
     const wave = action === 'wave' ? strength : 0;
-    const nod = action === 'nod' ? strength : 0;
+    const nod = action === 'nod' ? Math.sin(Math.PI * progress) ** 2 : 0;
     const bow = action === 'bow' ? strength : 0;
     const laugh = action === 'laugh' ? strength : 0;
     const pose = action === 'pose' ? strength : 0;
     const pet = action === 'pet' ? strength : 0;
     const happy = action === 'happy' ? strength : 0;
+    const happyNod = happy * Math.sin(Math.PI * progress) ** 4;
     const angry = action === 'angry' ? strength : 0;
     const sad = action === 'sad' ? strength : 0;
     const kiss = action === 'kiss' ? strength : 0;
     const heart = action === 'pose-heart' ? strength : 0;
     const hero = action === 'pose-hero' ? strength : 0;
-    const look = action === 'idle-look' ? Math.sin(motionTime * 2.3) * strength : 0;
+    const look = action === 'idle-look' ? Math.sin(progress * 2 * Math.PI) * strength : 0;
     const stretch = action === 'idle-stretch' ? strength : 0;
+    const relax = action === 'idle-shift' ? strength * Math.sin(Math.PI * progress) : 0;
     const thinking = actionStyle === 'thoughtful' ? Math.max(0, gesture.tilt) : 0;
-    const throwKiss = kiss * smooth((elapsed / (length || 1) - .42) / .24);
-    const bounce = Math.sin(motionTime * 16) * laugh;
-    const beat = motionTime * Math.PI * 2;
-    const dance = danceMotion(action, motionTime, strength);
+    const throwKiss = kiss * releaseKiss(motionTime);
+    const chuckle = Math.sin(motionTime * 9) * laugh;
+    const strideScale = model.builtIn ? garmentFootworkScale(vrm, action) : 1;
+    const dance = danceMotion(action, motionTime, strength, strideScale);
     const { sway, pulse, rightStep, leftStep, rightLift, leftLift } = dance;
     const feet = footwork && (pmx || procedural) ? dance.feet : undefined;
     const weightShift = feet ? feet.shift * footwork.legLength : 0;
     const kneeBend = feet ? feet.sink * footwork.legLength : 0;
     const forwardShift = feet ? feet.advance * footwork.legLength : 0;
     if (pmx || vrm) {
-      modelRoot.position.set(origin.x + dance.x + weightShift, origin.y + dance.y - kneeBend - .16 * pet + .24 * happy,
+      modelRoot.position.set(origin.x + (feet ? weightShift : dance.x),
+        origin.y + (feet ? -kneeBend : dance.y),
         origin.z + forwardShift);
       modelRoot.rotation.y = dance.yaw - .12 * pose - .12 * kiss + .36 * hero;
     }
-    rotate('torso', breathing + bow * 0.52 + gesture.lean * .35 + .22 * sad - .16 * stretch, .15 * look, sway * 0.06 - .12 * hero);
-    rotate('chest', -breathing * 0.6 + bounce * 0.045,
-      wave * 0.10 + sway * 0.24 + gesture.hand * .13, -0.14 * sway - 0.11 * pose - gesture.tilt * .45);
+    rotate('torso', breathing + bow * 0.52 + gesture.lean * .35 + .22 * sad + .06 * pet - .085 * stretch, .09 * look,
+      sway * 0.06 - .12 * hero + .08 * relax);
+    rotate('chest', -breathing * 0.6 + chuckle * 0.020 + .055 * relax - .024 * happy,
+      wave * 0.10 + sway * 0.24 + gesture.hand * .13, -0.14 * sway - 0.11 * pose - gesture.tilt * .45 - .04 * relax);
     rotate('head',
-      0.06 + nod * (0.15 + 0.18 * Math.cos(motionTime * 10))
-        + bow * 0.18 - laugh * 0.12 + bounce * 0.055 + pulse * 0.08 + pet * 0.14 + gesture.pitch
-        - .12 * happy + .22 * angry + .31 * sad + .1 * kiss - .16 * stretch,
-      breathing * 1.6 - sway * 0.16 + pose * 0.14 + .49 * look - .32 * hero,
-      wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * (0.21 + 0.05 * Math.sin(beat * 1.8)) + gesture.tilt + .16 * kiss + .14 * heart - .18 * hero);
-    rotate('rightArm', -0.06 - wave * 0.22 + sway * 0.35 - 0.24 * pose - gesture.hand * .53 - .64 * heart - .32 * stretch - 1.5 * thinking,
+      0.06 + .22 * nod + bow * 0.18 - laugh * 0.075 + chuckle * 0.025 + pulse * 0.08 + pet * 0.12 + gesture.pitch
+        + .10 * happyNod + .22 * angry + .31 * sad + .1 * kiss - .08 * stretch,
+      breathing * 1.6 - sway * 0.16 + pose * 0.14 + .36 * look - .32 * hero,
+      wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * .17 + gesture.tilt + .16 * kiss + .14 * heart
+        - .18 * hero - .07 * relax + .05 * happy);
+    rotate('rightArm', -0.06 - wave * 0.22 + sway * 0.35 - 0.24 * pose - gesture.hand * .53 - .64 * heart - .22 * stretch - 1.5 * thinking,
       -wave * 0.22 - .3 * kiss - .22 * heart, 0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gesture.hand * .57
-        - .68 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - 1.4 * stretch - 2 * thinking);
+        - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - .76 * stretch - 2 * thinking);
     rotate('rightElbow', 0.03, 0.08, -wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gesture.hand * 1.22
-      - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - .42 * stretch - 4.2 * thinking);
+      - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - .56 * stretch - 4.2 * thinking - .35 * happy);
     rotate('rightWrist', 0, wave * 0.32 + pose * 0.4 + gesture.hand * .38,
-      wave * Math.sin(motionTime * 13) * 0.37 - pulse * 0.24 + .46 * throwKiss + .43 * heart);
-    rotate('leftArm', -0.07 - sway * 0.35 - gesture.oppositeHand * .46 - .64 * heart - .32 * stretch, .22 * heart,
-      -0.42 - armRest + leftBindDrop - .45 * wave + laugh * 0.18 + leftLift * 0.72 - sway * 0.51 + gesture.oppositeHand * .6 + .76 * happy - .18 * angry + .37 * heart + 1.4 * stretch);
+      wave * waveSwing(motionTime) * 0.24 - pulse * 0.24 + .46 * throwKiss + .43 * heart);
+    rotate('leftArm', -0.07 - sway * 0.35 - gesture.oppositeHand * .46 - .64 * heart - .22 * stretch, .22 * heart,
+      -0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gesture.oppositeHand * .6
+        + .10 * happy - .18 * angry + .37 * heart + .76 * stretch);
     rotate('leftElbow', -pet * 0.4, -0.05 - laugh * 0.50,
-      laugh * 0.20 + leftLift * 0.72 + pet * 0.5 + gesture.oppositeHand + 1.42 * heart + .42 * stretch);
+      laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gesture.oppositeHand + 1.42 * heart + .56 * stretch + .22 * happy);
     rotate('leftWrist', 0, 0, pulse * 0.24 - .43 * heart);
     rotate('rightLeg', -rightStep * 0.24, 0, sway * 0.12);
     rotate('leftLeg', -leftStep * 0.24, 0, sway * 0.12);
@@ -389,12 +404,13 @@ export async function loadAvatar(stage, model) {
     const fade = 1 - Math.exp(-dt * 19);
     const blinkTime = now % 4.6;
     const blink = Math.max(0, 1 - Math.abs(blinkTime - 0.14) / 0.14);
-    const mouth = Math.max(talking.open, laugh * (0.28 + bounce * 0.18));
+    const smiling = pmx ? pmxSmiles.some(name => weightFor(face.pmx, name) > 0) : weightFor(face.vrm, 'happy') > 0;
+    const mouth = blendMouthMotion(talking, laugh, chuckle, smiling);
     const automaticPmx = { まばたき: reducedMotion || face.pmx?.笑い ? 0 : blink,
-      あ: Math.max(0, mouth * .96 - talking.round * .34), お: talking.round * .52 + mouth * .09 };
+      あ: Math.max(0, mouth.open * .96 - mouth.round * .34), お: mouth.round * .52 + mouth.open * .09 };
     if (pmx) {
       for (const name of Object.keys(mesh.morphTargetDictionary ?? {})) {
-        const weight = (weightFor(face.pmx, name) ?? 0) * (name === 'にやり' ? 1 - mouth : name === '笑い' ? 1 - mouth * .55 : 1);
+        const weight = (weightFor(face.pmx, name) ?? 0) * (pmxSmiles.includes(name) ? mouth.smile : 1);
         morph(name, Math.max(weight, weightFor(automaticPmx, name) ?? 0), fade, dt);
       }
     }
@@ -404,11 +420,13 @@ export async function loadAvatar(stage, model) {
         if (chest && !mixer) chest.rotation.set(gesture.lean, gesture.hand * .12, -gesture.tilt * .3);
       }
       const automatic = { blink: reducedMotion ? 0 : blink,
-        aa: Math.max(0, mouth * .92 - talking.round * .3), oh: talking.round * .5 };
+        aa: Math.max(0, mouth.open * .92 - mouth.round * .3), oh: mouth.round * .5 };
       for (const name of new Set([...Object.keys(automatic), ...affectedVrm])) {
-        if (!expressionManager?.getExpression(name)) continue;
+        const expression = expressionManager?.getExpression(name);
+        if (!expression) continue;
         const target = weightFor(face.vrm, name);
-        const value = Math.max(target ?? 0, weightFor(automatic, name) ?? 0);
+        const weight = name === 'happy' && !expression.isBinary ? (target ?? 0) * mouth.smile : (target ?? 0);
+        const value = Math.max(weight, weightFor(automatic, name) ?? 0);
         const previous = expressionManager.getValue(name) ?? 0;
         const blended = name === 'aa' || name === 'oh' ? smoothMouthWeight(previous, value, dt)
           : THREE.MathUtils.lerp(previous, value, fade);
@@ -434,6 +452,7 @@ export async function loadAvatar(stage, model) {
         affectedMorphs.delete(name);
       }
     }
+    skirtMotion?.(dt, procedural);
     vrm?.update(dt);
     controls.update();
     renderer.render(scene, targetCamera);
@@ -479,10 +498,10 @@ export async function loadAvatar(stage, model) {
       clips: clips.filter(clip => clip.name && clip.duration > 0).slice(0, 256).map(clip => clip.name),
       bones: [...bones.keys()].slice(0, 1024),
       morphs: [...(pmxMorphs?.keys() ?? (vrm ? vrmMorphs : genericMorphs.keys()))].slice(0, 512),
-      motions: Object.keys(actions).filter(id => id === 'idle' || (rig.head && (speechActionStyles[id] || ['nod', 'sad', 'pet', 'idle-look'].includes(id))) ||
-        (rig.rightArm && ['wave', 'pose', 'pose-hero', 'kiss', 'happy', 'angry'].includes(id)) ||
+      motions: Object.keys(actions).filter(id => id === 'idle' || (rig.head && (speechActionStyles[id] || ['nod', 'sad', 'pet', 'idle-look', 'happy'].includes(id))) ||
+        (rig.rightArm && ['wave', 'pose', 'pose-hero', 'kiss', 'angry'].includes(id)) ||
         (rig.leftArm && rig.rightArm && ['pose-heart', 'idle-stretch'].includes(id)) ||
-        (rig.torso && ['bow', 'laugh'].includes(id)) ||
+        (rig.torso && ['bow', 'laugh', 'idle-shift'].includes(id)) ||
         (rig.leftArm && rig.rightArm && rig.torso && id.startsWith('dance') && (!Object.hasOwn(footworkDanceActions, id) || footwork))),
       mouthSync: pmx ? Object.hasOwn(mesh.morphTargetDictionary ?? {}, 'あ') : vrmMouthSync,
     },
@@ -494,7 +513,15 @@ export async function loadAvatar(stage, model) {
       renderer.setAnimationLoop(time => draw(time));
     },
     play,
+    playIdleMotion(next) {
+      if (plan !== idle || speech || reducedMotion) return false;
+      play(next);
+      idleMotion = true;
+      return true;
+    },
+    stopIdleMotion,
     speak(text, style, durationMs, audioLevel, face) {
+      stopIdleMotion();
       speech = { start: performance.now() / 1000, text, style, duration: durationMs / 1000, level: audioLevel, face };
       if (plan === idle && face) trackFace(face);
     },

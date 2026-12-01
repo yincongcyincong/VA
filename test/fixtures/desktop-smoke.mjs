@@ -156,11 +156,51 @@ async function prepare() {
     const avatarWindow = BrowserWindow.getAllWindows().find(window =>
       window.webContents.getURL() === 'va-app://desktop/index.html');
     assert.ok(avatarWindow);
+    const originalSend = avatarWindow.webContents.send;
+    const originalTimeout = globalThis.setTimeout;
+    let pendingIdleTimer;
+    const idleRequests = new Map();
+    const playedIdleMotions = [];
+    const observeIdleResult = (_event, id, response) => {
+      const motion = idleRequests.get(id);
+      if (motion && response.ok && response.data) playedIdleMotions.push(motion);
+    };
+    try {
+      globalThis.setTimeout = (callback, ms, ...args) => {
+        const timer = originalTimeout(callback, ms, ...args);
+        if (callback.name === 'playIdleMotion') pendingIdleTimer = { callback, timer };
+        return timer;
+      };
+      avatarWindow.webContents.send = function (...args) {
+        if (args[0] === 'va:request' && args[2]?.type === 'idle-motion') idleRequests.set(args[1], args[2].plan.motion);
+        return originalSend.apply(this, args);
+      };
+      ipcMain.on('va:response', observeIdleResult);
+      await command({ type: 'show' });
+      await waitFor(async () => (await command({ type: 'status' })).visible, 'the visible avatar');
+      const firstIdle = await waitFor(() => pendingIdleTimer, 'the visible avatar to schedule an idle motion');
+      clearTimeout(firstIdle.timer);
+      await firstIdle.callback();
+      assert.equal(playedIdleMotions.length, 1);
+      assert.match(playedIdleMotions[0], /^idle-(look|stretch|shift)$/);
+      const happy = await command({ type: 'perform', action: 'happy' });
+      assert.equal((await command({ type: 'status' })).performance?.id, happy.id);
+      await command({ type: 'stop' });
+      const secondIdle = await waitFor(() => pendingIdleTimer !== firstIdle && pendingIdleTimer, 'the next idle motion');
+      clearTimeout(secondIdle.timer);
+      await secondIdle.callback();
+      assert.equal(playedIdleMotions.length, 2);
+      assert.notEqual(playedIdleMotions[1], playedIdleMotions[0]);
+    } finally {
+      await command({ type: 'hide' });
+      ipcMain.off('va:response', observeIdleResult);
+      avatarWindow.webContents.send = originalSend;
+      globalThis.setTimeout = originalTimeout;
+    }
     await command({ type: 'configuration', operation: 'set', target: 'actions', value: {
       actions: { 'quick-wave': { label: '短挥手', motion: 'wave', seconds: 0.3 } },
     } });
     const selfiePlans = [];
-    const originalSend = avatarWindow.webContents.send;
     avatarWindow.webContents.send = function (...args) {
       if (args[0] === 'va:request' && args[2]?.selfie) selfiePlans.push(args[2].plan);
       return originalSend.apply(this, args);
@@ -326,16 +366,21 @@ async function prepare() {
     assert.equal(answer.data, undefined);
     assert.equal((await command({ type: 'configuration', operation: 'get', target: 'agent' })).localAgent.provider, 'claude');
 
-    await waitFor(() => evaluate(`(() => {
-      const toggle = document.getElementById('system-captions-enabled');
-      if (!toggle || toggle.disabled) return false;
-      document.getElementById('system-captions-language').value = 'en-US';
-      document.getElementById('system-captions-target').value = 'zh-CN';
-      toggle.click();
-      return true;
-    })()`), 'the system audio captions switch');
+    const runCaptions = (target, value) => command({ type: 'configuration', operation: 'run', target, value });
+    const idleCaptions = await runCaptions('system-captions-status');
+    assert.equal(idleCaptions.supported, true);
+    assert.equal(idleCaptions.phase, 'idle');
+    assert.ok(idleCaptions.languages.includes('en-US'));
+    assert.equal(systemCaptionHelper, undefined);
+    const captionLanguages = { language: 'en-US', translateTo: 'zh-CN' };
+    assert.equal((await runCaptions('system-captions-start', captionLanguages)).phase, 'starting');
     await waitFor(() => systemCaptionHelper, 'the system audio helper');
     assert.deepEqual(systemCaptionFlags, ['--system-audio', '--language', 'en-US', '--translate-to', 'zh-CN']);
+    await waitFor(() => evaluate(`document.getElementById('system-captions-enabled').checked
+      && document.getElementById('system-captions-language').value === 'en-US'
+      && document.getElementById('system-captions-target').value === 'zh-CN'`), 'the externally configured caption languages in Settings');
+    assert.equal((await runCaptions('system-captions-start', captionLanguages)).phase, 'starting');
+    await assert.rejects(runCaptions('system-captions-start', { language: 'ja-JP' }), { code: 'CAPTIONS_ACTIVE' });
     const systemCaption = event => systemCaptionHelper.stdout.write(JSON.stringify(event) + '\n');
     systemCaption({ type: 'ready', message: '等待系统声音' });
     systemCaption({ type: 'caption', text: 'A system caption', final: true, cue: 1 });
@@ -352,13 +397,16 @@ async function prepare() {
     systemCaption({ type: 'translation', text: '下一句', cue: 2 });
     await waitFor(() => evaluate("document.getElementById('system-captions-translation').textContent.includes('下一句')"),
       'the matching translation to display in Settings');
+    const { phase, text, translation } = await runCaptions('system-captions-status');
+    assert.deepEqual({ phase, text, translation }, { phase: 'active', text: 'The next sentence', translation: '下一句' });
 
     await chat('integration', { mode: 'doubao-client' });
     assert.equal((await evaluate('window.va.systemCaptions()')).phase, 'active');
     await assert.rejects(chat('doubao-caption-start', { autoActions: true, listen: false }), /请先关闭/);
-    await evaluate("document.getElementById('system-captions-enabled').click()");
+    assert.equal((await runCaptions('system-captions-stop')).phase, 'idle');
     await waitFor(() => systemCaptionHelper.signalCode === 'SIGTERM', 'the system audio helper to stop');
     assert.equal((await evaluate('window.va.systemCaptions()')).phase, 'idle');
+    await waitFor(() => evaluate("!document.getElementById('system-captions-enabled').checked"), 'the stopped captions switch');
     await waitFor(() => evaluate(`(() => {
       const copy = document.getElementById('doubao-voice-copy');
       return copy && !copy.closest('section').hidden && !copy.disabled;

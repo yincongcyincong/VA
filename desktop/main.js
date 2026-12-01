@@ -10,14 +10,14 @@ import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoRep
 import { createReplyPresenter } from './reply-presenter.js';
 import { ControlError, startControl } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
-import { mergeConfigEntries, modelVoiceSettings, parseConfigCommand } from '../lib/configuration.js';
+import { mergeConfigEntries, modelVoiceSettings, parseConfigCommand, systemCaptionLanguages } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
 import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
 import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
 import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
 import { clampAvatarPosition, defaultScale, isScale, minScale, maxScale, rolePromptLimit,
   parseCharacter, readCharacter, readConfig, readSettings, restoreAvatarPosition, settingsWriter } from './config.js';
-import { footworkDanceActions, speechActionStyles } from './actions.js';
+import { speechActionStyles } from './actions.js';
 import { defaultSpeakingStyle, isSpeakingStyle, speakingPreset } from './speech-motion.js';
 import { defaultScreenInterval, isScreenInterval, screenIntervalLabel, themes } from './preferences.js';
 import { createSenses } from './senses.js';
@@ -77,7 +77,7 @@ const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm',
 };
-const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'avatar.js', 'actions.js',
+const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'avatar.js', 'actions.js', 'garment-motion.js',
   'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'hand-gestures.js', 'footwork.js', 'limb-ik.js',
   'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js',
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
@@ -133,6 +133,8 @@ let tray;
 let server;
 let defaultCharacter;
 let performanceCatalog = compilePerformance({});
+let idleMotionTimer;
+let lastIdleAction;
 let performanceWarning;
 let characterName = 'VA';
 let rolePrompt = createRolePrompt();
@@ -151,7 +153,6 @@ let doubaoCaptions;
 let systemCaptions;
 let systemCaptionText = '';
 let systemCaptionTimer;
-const systemCaptionLanguages = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR', 'de-DE', 'es-ES'];
 let captionStartRevision = 0;
 let captionPromptStatus = '';
 let agentVoice;
@@ -857,21 +858,34 @@ ipcMain.handle('va:open-capture-privacy', event => {
 });
 ipcMain.handle('va:system-captions', (event, change) => {
   if (!settingsAuthorized(event)) throw new Error('无效的字幕设置请求。');
-  if (!change) return { platform: process.platform, supported: Boolean(systemCaptions),
-    languages: systemCaptionLanguages, ...systemCaptions?.state() };
-  if (!systemCaptions) throw new ControlError('UNSUPPORTED_PLATFORM', '系统音频字幕需要 macOS 26 或更新版本。');
-  if (change.enabled === false) {
-    systemCaptions.stop();
-    return systemCaptions.state();
-  }
+  if (!change) return systemCaptionStatus();
   const { enabled, language, translateTo } = change;
-  if (enabled !== true || !systemCaptionLanguages.includes(language) ||
-      (translateTo !== '' && (!systemCaptionLanguages.includes(translateTo) || translateTo === language))) {
-    throw new ControlError('INVALID_REQUEST', '请选择识别语言和不同的翻译语言。');
-  }
-  if (doubaoCaptions.running()) throw new ControlError('CAPTIONS_ACTIVE', '请先停止豆包通话字幕。');
-  return systemCaptions.start({ language, translateTo });
+  if (enabled === false) return stopSystemCaptions();
+  if (enabled !== true) throw new ControlError('INVALID_REQUEST', '请选择是否开启系统音频字幕。');
+  const { value } = parseConfigCommand({ operation: 'run', target: 'system-captions-start', value: { language, translateTo } });
+  return startSystemCaptions(value);
 });
+
+function systemCaptionStatus() {
+  return { platform: process.platform, supported: Boolean(systemCaptions), languages: systemCaptionLanguages,
+    phase: 'idle', ...systemCaptions?.state() };
+}
+
+function startSystemCaptions({ language, translateTo }) {
+  if (!systemCaptions) throw new ControlError('UNSUPPORTED_PLATFORM', '系统音频字幕需要 macOS 26 或更新版本。');
+  if (doubaoCaptions.running()) throw new ControlError('CAPTIONS_ACTIVE', '请先停止豆包通话字幕。');
+  const current = systemCaptions.state();
+  if (systemCaptions.running() && (current.language !== language || current.translateTo !== translateTo)) {
+    throw new ControlError('CAPTIONS_ACTIVE', '请先停止系统音频字幕，再切换识别或翻译语言。');
+  }
+  systemCaptions.start({ language, translateTo });
+  return systemCaptionStatus();
+}
+
+function stopSystemCaptions() {
+  if (systemCaptions?.running()) systemCaptions.stop();
+  return systemCaptionStatus();
+}
 
 function openPrivacySettings(kind) {
   if (!mac) throw new ControlError('UNSUPPORTED_PLATFORM', '此隐私设置入口仅支持 macOS。');
@@ -1180,8 +1194,7 @@ function performancePlan(action, selectedExpression) {
     throw new ControlError('INVALID_REQUEST', '动作或表情不存在。请用 va actions 查看可用编号。');
   }
   const { motion, seconds, clip, bones } = definition;
-  if ((clip || Object.keys(bones ?? {}).length || Object.hasOwn(footworkDanceActions, motion)) &&
-      state.state === 'ready' && !actionSupported(definition, state.media)) {
+  if (state.state === 'ready' && !actionSupported(definition, state.media)) {
     throw new ControlError('MODEL_ACTION', '当前模型缺少此动作需要的动画片段或骨骼。');
   }
   return { motion, seconds: seconds || (expression === 'neutral' ? 0 : 2), clip, bones,
@@ -1219,6 +1232,7 @@ async function perform(command, {
     getVoice: line ? getVoice ?? pinVoice(activeVoiceKey()) : undefined };
   if (line) activeSpeech = job;
   else activeMotion = job;
+  scheduleIdleMotion();
   let voicePlayback = false;
   const startedAt = Date.now();
   const context = { id: job.id, action, source };
@@ -1262,6 +1276,7 @@ async function perform(command, {
     if (voicePlayback) agentVoice?.setPlayback(false);
     updateTray();
     if (!job.canceled) drainAutomatic();
+    else scheduleIdleMotion();
   });
   job.finished = result;
   if (wait) return result;
@@ -1454,6 +1469,38 @@ function drainAutomatic() {
   drainAutomaticMotion();
   drainAutomaticSpeech();
   queuedReplies = queuedReplies.filter(item => item.effect || item.lines.length);
+  scheduleIdleMotion();
+}
+
+function canPlayIdleMotion() {
+  return !changingModel && !activeMotion && !activeSpeech && !petting && !voiceDanceTimer &&
+    state.state === 'ready' && window && !window.isDestroyed() && window.isVisible();
+}
+
+function scheduleIdleMotion() {
+  clearTimeout(idleMotionTimer);
+  idleMotionTimer = undefined;
+  if (!canPlayIdleMotion()) return;
+  idleMotionTimer = setTimeout(playIdleMotion, 18_000 + Math.random() * 14_000);
+  idleMotionTimer.unref();
+}
+
+async function playIdleMotion() {
+  idleMotionTimer = undefined;
+  if (!canPlayIdleMotion()) return;
+  const options = Object.entries(performanceCatalog.actions).filter(([id, action]) =>
+    id !== 'idle' && action.category === 'idle' && actionSupported(action, state.media));
+  const alternatives = options.filter(([id]) => id !== lastIdleAction);
+  const pool = alternatives.length ? alternatives : options;
+  if (!pool.length) return;
+  const [action] = pool[Math.floor(Math.random() * pool.length)];
+  try {
+    if (await renderer({ type: 'idle-motion', plan: performancePlan(action) })) lastIdleAction = action;
+  } catch (error) {
+    reportAutomaticError(error);
+  } finally {
+    scheduleIdleMotion();
+  }
 }
 
 function reportAutomaticError(error) {
@@ -2004,6 +2051,9 @@ async function handleConfiguration(command) {
     case 'doubao-voice-prompt': return { prompt: await currentDoubaoVoicePrompt() };
     case 'doubao-caption-start': return startDoubaoCaptions(value);
     case 'doubao-caption-stop': return stopDoubaoCaptions();
+    case 'system-captions-status': return systemCaptionStatus();
+    case 'system-captions-start': return startSystemCaptions(value);
+    case 'system-captions-stop': return stopSystemCaptions();
     case 'chat-sessions': return { sessions: (await localAgent.status()).sessionHistory };
     case 'chat-open-session': return openAgentSession(value.ref, { bind: value.bind });
     case 'chat-restore-session': return restoreAgentSession(value.ref);
@@ -2563,6 +2613,7 @@ function showAvatar() {
   if (!window || window.isDestroyed()) return;
   window.showInactive();
   trackControlsHover();
+  scheduleIdleMotion();
 }
 
 function stopControlsHover() {
@@ -2717,11 +2768,15 @@ function createWindow() {
     syncBubble();
     trackControlsHover();
     syncSenses();
+    setImmediate(scheduleIdleMotion);
   });
   window.on('hide', () => {
     syncBubble();
     stopControlsHover();
     syncSenses();
+    clearTimeout(idleMotionTimer);
+    idleMotionTimer = undefined;
+    if (state.state === 'ready') void renderer({ type: 'stop-idle-motion' }).catch(reportAutomaticError);
   });
   window.once('closed', stopControlsHover);
   window.webContents.on('render-process-gone', () => {

@@ -1,5 +1,18 @@
 import * as THREE from 'three';
 import { MMDLoader } from 'three/addons/loaders/MMDLoader.js';
+import { createSkirtMotion, stabilizeGarmentWeights } from './garment-motion.js';
+
+function softenGeneratedMouth(mesh) {
+  if (!mesh.isMesh) return;
+  for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+    // Match the untextured insert produced by the VA model exporter.
+    const { name, color, map, emissive, emissiveMap } = material;
+    if (name !== 'Mouth shadow' || map || emissiveMap || color?.getHex() !== 0 || !emissive ||
+        Math.abs(emissive.r - .018) > .0001 || Math.abs(emissive.g - .0018) > .0001 ||
+        Math.abs(emissive.b - .004) > .0001) continue;
+    emissive.setRGB(.075, .015, .028);
+  }
+}
 
 function preparePmx(mesh) {
   const base = mesh.geometry.attributes.position.array;
@@ -29,10 +42,19 @@ async function loadGltf(manager, model, renderer) {
       const vrm = asset.userData.vrm;
       if (!vrm) throw new Error('文件缺少 VRM 人形定义。');
       VRMUtils.rotateVRM0(vrm);
-      vrm.scene.traverse(object => { if (object.isSkinnedMesh) object.frustumCulled = false; });
-      const expressions = asset.parser.json.extensions?.VRMC_vrm?.expressions;
+      vrm.scene.traverse(object => {
+        if (object.isSkinnedMesh) object.frustumCulled = false;
+        softenGeneratedMouth(object);
+      });
+      const extensions = asset.parser.json.extensions;
+      let skirtMotion;
+      if (model.builtIn) {
+        stabilizeGarmentWeights(vrm);
+        if (!extensions?.VRMC_springBone?.springs?.length) skirtMotion = createSkirtMotion(vrm);
+      }
+      const expressions = extensions?.VRMC_vrm?.expressions;
       const vrmExpressions = expressions && { ...expressions.custom, ...expressions.preset };
-      return { object: vrm.scene, clips: asset.animations, vrm, vrmExpressions };
+      return { object: vrm.scene, clips: asset.animations, vrm, vrmExpressions, skirtMotion };
     }
     const asset = await loader.loadAsync(model.url);
     return { object: asset.scene, clips: asset.animations };

@@ -108,6 +108,15 @@ test('reference TTS settings support both global services and role-specific reco
   }
 });
 
+test('system captions accept a source language and optional translation into a different language', () => {
+  const start = value => parseConfigCommand({ operation: 'run', target: 'system-captions-start', value }).value;
+  assert.deepEqual(start({ language: 'en-US' }), { language: 'en-US', translateTo: '' });
+  assert.deepEqual(start({ language: 'en-US', translateTo: 'zh-CN' }), { language: 'en-US', translateTo: 'zh-CN' });
+  for (const value of [{}, { language: 'unsupported' }, { language: 'en-US', translateTo: 'en-US' }]) {
+    assert.throws(() => start(value), { code: 'CONFIG_VALUE' });
+  }
+});
+
 test('agent updates preserve inactive channels and store the role prompt apart from agent configuration', async () => {
   const before = {
     mode: 'local',

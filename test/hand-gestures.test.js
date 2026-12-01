@@ -13,6 +13,7 @@ function armsFixture(withTwist = false) {
     parent.add(child);
     return child;
   };
+  rig.head = joint(root, 0, 1.52);
   for (const [side, sign] of [['right', -1], ['left', 1]]) {
     const upper = joint(root, sign * .2, 1.25);
     const elbow = joint(upper, sign * .25, 0);
@@ -61,6 +62,16 @@ test('heart brings both wrists in front of and near the center of the chest', ()
   assert.ok(fingers.right.indexTip.quaternion.angleTo(neutral) > .6);
   reset();
   assert.ok(fingers.right.indexTip.quaternion.angleTo(neutral) < .001);
+});
+
+test('a kiss starts at the mouth and moves outward in front of the body', () => {
+  const { rig, apply } = armsFixture();
+  apply('kiss', .8, 1);
+  const near = rig.rightWrist.getWorldPosition(new Vector3());
+  assert.ok(Math.abs(near.x) < .1 && near.z > .1 && near.y > 1.4);
+  apply('kiss', 1.9, 1);
+  const outward = rig.rightWrist.getWorldPosition(new Vector3());
+  assert.ok(outward.x < near.x - .25 && outward.z > .15);
 });
 
 test('dance hands follow the forearm through sweeping poses on both sides', () => {

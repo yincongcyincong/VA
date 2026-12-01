@@ -1,5 +1,12 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { aimLimb, worldDirection } from './limb-ik.js';
+import { actions } from './actions.js';
+
+export const waveSwing = seconds => Math.sin(seconds * 8.5);
+export function releaseKiss(seconds) {
+  const t = Math.max(0, Math.min(1, (seconds / actions.kiss.seconds - .42) / .24));
+  return t * t * (3 - 2 * t);
+}
 
 function basis(direction, normal) {
   const x = direction.clone().normalize();
@@ -87,17 +94,26 @@ export function createHandGestures(rig, model, findFinger) {
       danceHands(action, elapsed, strength);
       return;
     }
-    if (!strength || (action !== 'wave' && action !== 'pose-heart') || !arms.right) return;
+    if (!strength || !['wave', 'pose-heart', 'kiss'].includes(action) || !arms.right) return;
     const rotation = model.getWorldQuaternion(new Quaternion());
     const vector = (x, y, z) => new Vector3(x, y, z).applyQuaternion(rotation);
     const front = vector(0, 0, 1);
     if (action === 'wave') {
       const arm = arms.right;
       const span = worldDirection(arm.upper, arm.lower).length() + worldDirection(arm.lower, arm.hand).length();
-      const sway = Math.sin(elapsed * 13);
+      const sway = waveSwing(elapsed);
       const target = arm.upper.getWorldPosition(new Vector3()).add(vector(span * (-.53 + sway * .065), span * .46, span * .32));
       aimArm(arm, target, vector(-.8, -.7, .05), vector(-.24 + sway * .32, 1, 0), front, strength);
-    } else if (arms.left) {
+    } else if (action === 'kiss' && rig.head) {
+      const arm = arms.right;
+      const span = worldDirection(arm.upper, arm.lower).length() + worldDirection(arm.lower, arm.hand).length();
+      const release = releaseKiss(elapsed);
+      const nearMouth = rig.head.getWorldPosition(new Vector3()).add(vector(-span * .13, -span * .09, span * .36));
+      const outward = arm.upper.getWorldPosition(new Vector3()).add(vector(-span * .55, span * .24, span * .54));
+      aimArm(arm, nearMouth.lerp(outward, release), vector(-1, -.75, 0),
+        vector(.24 - .58 * release, 1 - .75 * release, .58 * release), vector(0, .35 + .65 * release, -.94 + .88 * release),
+        strength);
+    } else if (action === 'pose-heart' && arms.left) {
       const gap = (arms.right.palmLength + arms.left.palmLength) * .50;
       const center = arms.right.upper.getWorldPosition(new Vector3()).lerp(arms.left.upper.getWorldPosition(new Vector3()), .5);
       for (const arm of [arms.right, arms.left]) {
