@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { createSenses } from '../desktop/senses.js';
+import { analyzeScreen } from '../desktop/vision-agent.js';
 import { ControlError } from '../lib/control.js';
 
 test('screen observation only uses selected route and discards a canceled result', { timeout: 3000 }, async t => {
@@ -103,6 +104,20 @@ test('screen permission denial is reported before Claude sees an image and recov
   assert.equal(sensor.status().screen.lastActivity, '阅读文档');
   assert.equal(sensor.status().screen.code, undefined);
   assert.equal(requests, 1);
+});
+
+test('screen observation matches the selected prompt language and keeps the JSON fields', async () => {
+  const signal = new AbortController().signal;
+  const result = await analyzeScreen({ language: 'en', prompt: 'A friendly avatar' }, {}, { activity: '阅读', speech: '' }, signal,
+    async ({ message, prompt, language }) => {
+      assert.equal(language, 'en');
+      assert.match(message, /^Observe this screenshot/u);
+      assert.ok(message.includes('阅读'));
+      assert.match(prompt, /Return only a JSON object/u);
+      assert.match(prompt, /Reply in English/u);
+      return '{"activity":"Reading","speech":"What are you reading?"}';
+    });
+  assert.deepEqual(result, { activity: 'Reading', speech: 'What are you reading?' });
 });
 
 test('music detection is independent of the screen route', {

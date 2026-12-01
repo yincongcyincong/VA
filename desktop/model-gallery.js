@@ -1,3 +1,6 @@
+import { translate } from './i18n.js';
+import { setText, t } from './ui-language.js';
+
 const byId = id => document.getElementById(id);
 const panel = byId('panel-models');
 const list = byId('gallery-list');
@@ -30,8 +33,8 @@ function syncButtons() {
 function clearPreview() {
   viewer?.dispose();
   viewer = selected = undefined;
-  byId('gallery-title').textContent = '3D 预览';
-  byId('gallery-details').textContent = '';
+  setText(byId('gallery-title'), '3D 预览');
+  setText(byId('gallery-details'), '');
   byId('gallery-placeholder').hidden = false;
   byId('gallery-controls').hidden = true;
   syncButtons();
@@ -39,13 +42,13 @@ function clearPreview() {
 
 async function openPage(operation, value) {
   try { await call(operation, value); }
-  catch (error) { status.textContent = errorText(error); }
+  catch (error) { setText(status, errorText(error)); }
 }
 
 function button(text, click) {
   const element = document.createElement('button');
   element.type = 'button';
-  element.textContent = text;
+  setText(element, text);
   element.addEventListener('click', click);
   return element;
 }
@@ -56,7 +59,8 @@ function searchName(value) {
 
 function renderList() {
   const query = searchName(search.value);
-  const models = query ? entries.filter(model => searchName(model.label).includes(query)) : entries;
+  const models = query ? entries.filter(model => searchName(model.label).includes(query) ||
+    (model.builtIn && searchName(translate('en', model.label)).includes(query))) : entries;
   empty.hidden = Boolean(query) || entries.some(model => !model.builtIn);
   noResults.hidden = !query || models.length > 0;
   list.replaceChildren();
@@ -64,13 +68,15 @@ function renderList() {
     const item = document.createElement('li');
     const title = document.createElement('h3');
     const info = document.createElement('p');
-    title.textContent = model.label;
+    if (model.builtIn) setText(title, model.label);
+    else title.textContent = model.label;
     const size = model.size < 1024 * 1024
       ? Math.ceil(model.size / 1024) + ' KB' : (model.size / 1024 / 1024).toFixed(1) + ' MB';
     const features = model.rigged ? '带骨骼' : '静态模型';
-    info.textContent = [model.format, size, features, model.isDefault && '默认角色',
-      model.mouthSync && '支持口型'].filter(Boolean).join(' · ');
-    const preview = button('预览', () => void showPreview(() => call('preview-pack', model.id), '正在加载 ' + model.label + '…'));
+    setText(info, () => [model.format, size, t(features), model.isDefault && t('默认角色'),
+      model.mouthSync && t('支持口型')].filter(Boolean).join(' · '));
+    const preview = button('预览', () => void showPreview(() => call('preview-pack', model.id),
+      () => t('正在加载 {0}…', model.builtIn ? t(model.label) : model.label)));
     preview.dataset.preview = '';
     item.append(title, info, preview);
     list.append(item);
@@ -90,16 +96,16 @@ async function showPreview(load, note, replace = false) {
   const current = ++revision;
   busy = true;
   syncButtons();
-  status.textContent = note;
+  setText(status, note);
   try {
     const model = await load();
     if (current !== revision) return;
     if (!model) {
-      status.textContent = '';
+      setText(status, '');
       return;
     }
     clearPreview();
-    status.textContent = '正在检测 ' + model.name + '…';
+    setText(status, '正在检测 {0}…', model.name);
     const { loadAvatar } = await import('./avatar.js');
     if (current !== revision) return;
     const candidate = await loadAvatar(stage, model);
@@ -114,32 +120,32 @@ async function showPreview(load, note, replace = false) {
     }
     viewer = candidate;
     selected = model;
-    byId('gallery-title').textContent = model.name;
-    byId('gallery-details').textContent = [model.format.toUpperCase(),
-      candidate.media.animationCount && candidate.media.animationCount + ' 段动画',
-      candidate.media.mouthSync && '支持口型'].filter(Boolean).join(' · ');
+    setText(byId('gallery-title'), () => model.name);
+    setText(byId('gallery-details'), () => [model.format.toUpperCase(),
+      candidate.media.animationCount && t('{0} 段动画', candidate.media.animationCount),
+      candidate.media.mouthSync && t('支持口型')].filter(Boolean).join(' · '));
     byId('gallery-placeholder').hidden = true;
     byId('gallery-controls').hidden = false;
-    status.textContent = candidate.textureWarning ? '模型可显示，部分贴图或材质缺失。' : '模型检测通过。';
+    setText(status, candidate.textureWarning ? '模型可显示，部分贴图或材质缺失。' : '模型检测通过。');
   } catch (error) {
-    if (current === revision) status.textContent = errorText(error) || '模型无法预览。';
+    if (current === revision) setText(status, errorText(error) || '模型无法预览。');
   } finally {
     if (current === revision) {
       busy = false;
-      if (!panel.hidden) await refreshList().catch(error => { status.textContent = errorText(error); });
+      if (!panel.hidden) await refreshList().catch(error => { setText(status, errorText(error)); });
       syncButtons();
     }
   }
 }
 
-window.va.onModelPreview(model => void showPreview(() => model, '正在加载 ' + model.name + '…', true));
+window.va.onModelPreview(model => void showPreview(() => model, () => t('正在加载 {0}…', model.name), true));
 local.addEventListener('click', () => void showPreview(() => call('preview-file'), '请选择一个模型文件。'));
 importPack.addEventListener('click', async () => {
   if (busy) return;
   const current = revision;
   busy = true;
   syncButtons();
-  status.textContent = '请选择解压目录。选定后会逐个检测模型…';
+  setText(status, '请选择解压目录。选定后会逐个检测模型…');
   try {
     const result = await call('import-pack');
     if (result && current === revision) {
@@ -147,9 +153,9 @@ importPack.addEventListener('click', async () => {
       await call('release');
     }
     if (!panel.hidden) await refreshList();
-    if (current === revision) status.textContent = result ? `已导入 ${result.count} 款可预览模型。` : '';
+    if (current === revision) setText(status, result ? '已导入 {0} 款可预览模型。' : '', result?.count);
   } catch (error) {
-    if (current === revision) status.textContent = errorText(error);
+    if (current === revision) setText(status, errorText(error));
   } finally {
     if (current === revision) {
       busy = false;
@@ -162,12 +168,12 @@ use.addEventListener('click', async () => {
   const current = revision;
   busy = true;
   syncButtons();
-  status.textContent = '正在检测并更换桌面角色…';
+  setText(status, '正在检测并更换桌面角色…');
   try {
     const model = await call('use', selected.url);
-    if (current === revision) status.textContent = '已设为桌面角色 · ' + model.name;
+    if (current === revision) setText(status, '已设为桌面角色 · {0}', model.name);
   } catch (error) {
-    if (current === revision) status.textContent = errorText(error);
+    if (current === revision) setText(status, errorText(error));
   } finally {
     if (current === revision) {
       busy = false;
@@ -188,10 +194,10 @@ function syncPanel() {
     revision++;
     busy = false;
     clearPreview();
-    status.textContent = '';
+    setText(status, '');
     void call('release').catch(() => {});
   } else {
-    void refreshList().catch(error => { status.textContent = errorText(error); });
+    void refreshList().catch(error => { setText(status, errorText(error)); });
   }
 }
 new MutationObserver(syncPanel).observe(panel, { attributes: true, attributeFilter: ['hidden'] });

@@ -45,6 +45,7 @@ else
   make dmg
 fi
 codesign --verify --deep --strict "$bundle"
+"$bundle/Contents/Resources/va" config list --json >/dev/null
 
 if [[ "$target" == dmg ]]; then
   image="VA-$version-mac-$arch.dmg"

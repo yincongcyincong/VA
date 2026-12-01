@@ -37,7 +37,7 @@ const releasePaths = [
   'node_modules(?:/.*)?',
 ];
 const excludedReleasePath = new RegExp(`^/(?!(?:${releasePaths.join('|')})$)`, 'u');
-const extraResource = [join(root, 'native', 'zipvoice-tts.py')];
+const extraResource = [join(root, 'native', 'zipvoice-tts.py'), join(root, 'native', mac ? 'va' : 'va.cmd')];
 if (platform === 'win32') extraResource.push(buildWindowsDoubaoHelper(join(root, 'build', 'va-doubao-client.exe')),
   buildWindowsDoubaoCaptions(join(root, 'build', 'va-doubao-captions.exe')), join(root, 'native', 'windows-sensevoice.py'),
   join(root, 'native', 'windows-music.py'));
@@ -62,7 +62,7 @@ const bundles = await packager({
     for (const path of paths) {
       if (excludedReleasePath.test(path)) throw new Error(`Unexpected release file: ${path}`);
     }
-    for (const path of ['/package.json', '/desktop/main.js', '/bin/va.js', '/assets/models/VA Cover.vrm',
+    for (const path of ['/package.json', '/desktop/main.js', '/bin/va.js', '/lib/doctor.js', '/assets/models/VA Cover.vrm',
       '/config/agent.json', '/config/character.json', '/config/voice.json',
       ...(platform === 'win32' ? ['/assets/models/ai-girls/LICENSE.md', ...windowsAiGirls] : [])]) {
       if (!paths.has(path)) throw new Error(`Missing release file: ${path}`);

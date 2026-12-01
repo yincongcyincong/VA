@@ -9,6 +9,8 @@ import { runInNewContext } from 'node:vm';
 import { readCharacter, readSettings, restoreAvatarPosition, settingsWriter } from '../desktop/config.js';
 import { bindModel, modelResource, restoreModelPath } from '../desktop/model-files.js';
 import { createModelLibrary, modelPage } from '../desktop/model-library.js';
+import { translate } from '../desktop/i18n.js';
+import { setText, t } from '../desktop/ui-language.js';
 
 async function temporary(t) {
   const folder = await mkdtemp(join(tmpdir(), 'va-model-test-'));
@@ -109,9 +111,11 @@ test('3D model gallery searches built-in and imported names', async () => {
     { label: '星神', builtIn: true, size: 20 },
     { label: 'Gemini', builtIn: true, size: 20 },
     { label: 'Claude', size: 20 },
+    { label: 'VA 封面角色', builtIn: true, size: 20 },
   ];
-  runInNewContext(await readFile(new URL('../desktop/model-gallery.js', import.meta.url), 'utf8'), {
-    document, MutationObserver: class { observe() {} },
+  const source = await readFile(new URL('../desktop/model-gallery.js', import.meta.url), 'utf8');
+  runInNewContext(source.replace(/^import .+;\n/gm, ''), {
+    document, translate, setText, t, MutationObserver: class { observe() {} },
     window: { va: { modelLibrary: async () => models, onModelPreview: () => {} } },
   });
   await setImmediate();
@@ -124,9 +128,10 @@ test('3D model gallery searches built-in and imported names', async () => {
   assert.deepEqual(filter(' ＧＥＭＩＮＩ '), ['Gemini']);
   assert.deepEqual(filter('星'), ['星神']);
   assert.deepEqual(filter('clau'), ['Claude']);
+  assert.deepEqual(filter('cover avatar'), ['VA 封面角色']);
   assert.deepEqual(filter('无此模型'), []);
   assert.equal(elements.get('gallery-no-results').hidden, false);
-  assert.deepEqual(filter(''), ['星神', 'Gemini', 'Claude']);
+  assert.deepEqual(filter(''), ['星神', 'Gemini', 'Claude', 'VA 封面角色']);
 });
 
 test('settings normalize old intervals and legacy character names', async t => {

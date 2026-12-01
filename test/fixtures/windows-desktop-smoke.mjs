@@ -194,6 +194,12 @@ async function verify() {
   await until(() => evaluate("!!document.getElementById('doubao-audio-source')"), 'audio source selector');
   assert.equal(await evaluate("document.getElementById('doubao-system-output').checked"), false);
   await until(() => evaluate("!document.getElementById('doubao-listen-actions').disabled"), 'SenseVoice microphone action controls');
+  const source = await evaluate("document.getElementById('doubao-audio-source').value");
+  await command({ type: 'configuration', operation: 'set', target: 'desktop', value: { language: 'en' } });
+  await until(() => evaluate("document.getElementById('tab-agent').textContent === 'Agent Integration'"), 'English Windows settings');
+  assert.equal(await evaluate("document.getElementById('windows-music-form').querySelector('h2').textContent"), 'Music detection model');
+  assert.equal(await evaluate("document.getElementById('doubao-audio-source').value"), source);
+  assert.equal(await evaluate("document.getElementById('doubao-system-output').checked"), false);
   hook.deregister();
   await writeFile(join(profile, 'result.json'), JSON.stringify({ camera: true, photoQuestion: true,
     isolatedAgent: true, selfie: true, independentPlayback: true, stopSpeaking: true,

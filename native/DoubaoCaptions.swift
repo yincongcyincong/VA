@@ -553,8 +553,10 @@ struct Main {
             await ActionClassifier().run()
             return
         }
-        let language = systemAudio ? option("--language") ?? "zh-CN" : "zh_CN"
-        let languageName = systemAudio ? Locale(identifier: "zh-CN").localizedString(forIdentifier: language) ?? language : "中文"
+        let agentInput = agentMode || agentPCM
+        let selectableLanguage = systemAudio || agentInput
+        let language = selectableLanguage ? option("--language") ?? "zh-CN" : "zh_CN"
+        let languageName = selectableLanguage ? Locale(identifier: "zh-CN").localizedString(forIdentifier: language) ?? language : "中文"
         let translateTo = systemAudio ? option("--translate-to") : nil
         let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: language))
         if arguments.contains("--probe") {
@@ -659,7 +661,7 @@ struct Main {
         } catch is CancellationError {
             return
         } catch {
-            fail(agentMode ? "本机中文转写无法启动。请检查语音资源和麦克风权限。"
+            fail(agentInput ? "本机\(languageName)转写无法启动。请检查语音资源和麦克风权限。"
                            : "本机\(languageName)转写无法启动。请检查语音资源和系统音频录制权限。")
         }
     }
