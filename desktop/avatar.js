@@ -316,7 +316,9 @@ export async function loadAvatar(stage, model) {
       smooth((length - elapsed) / Math.min(dancing ? .72 : .45, length / 3)) : 0;
     const progress = length ? elapsed / length : 0;
     const armOpening = actionStyle || relaxedArmMotions.has(action) ? 0 : dancing ? .68 : 1;
-    const armRest = supportedArmRig ? .65 * (1 - strength * armOpening) : 0;
+    const standing = action === 'idle-look' || action === 'idle-shift' ? 1 : 1 - strength;
+    const armRest = (supportedArmRig ? .65 * (1 - strength * armOpening) : 0) + .30 * standing;
+    const armForward = .19 * standing;
     const breathing = reducedMotion ? 0 : Math.sin(now * 1.65) * 0.017;
     const wave = action === 'wave' ? strength : 0;
     const nod = action === 'nod' ? Math.sin(Math.PI * progress) ** 2 : 0;
@@ -360,17 +362,17 @@ export async function loadAvatar(stage, model) {
       breathing * 1.6 - sway * 0.16 + pose * 0.14 + .36 * look - .32 * hero,
       wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * .17 + gesture.tilt + .16 * kiss + .14 * heart
         - .18 * hero - .07 * relax + .05 * happy);
-    rotate('rightArm', -0.06 - wave * 0.22 + sway * 0.35 - 0.24 * pose - gesture.hand * .53 - .64 * heart - .22 * stretch - 1.5 * thinking,
+    rotate('rightArm', -0.06 - armForward - wave * 0.22 + sway * 0.35 - 0.24 * pose - gesture.hand * .53 - .64 * heart - .22 * stretch - 1.5 * thinking,
       -wave * 0.22 - .3 * kiss - .22 * heart, 0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gesture.hand * .57
         - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - .76 * stretch - 2 * thinking);
-    rotate('rightElbow', 0.03, 0.08, -wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gesture.hand * 1.22
+    rotate('rightElbow', 0.03, 0.08 + .08 * standing, -wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gesture.hand * 1.22
       - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - .56 * stretch - 4.2 * thinking - .35 * happy);
     rotate('rightWrist', 0, wave * 0.32 + pose * 0.4 + gesture.hand * .38,
       wave * waveSwing(motionTime) * 0.24 - pulse * 0.24 + .46 * throwKiss + .43 * heart);
-    rotate('leftArm', -0.07 - sway * 0.35 - gesture.oppositeHand * .46 - .64 * heart - .22 * stretch, .22 * heart,
+    rotate('leftArm', -0.07 - armForward - sway * 0.35 - gesture.oppositeHand * .46 - .64 * heart - .22 * stretch, .22 * heart,
       -0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gesture.oppositeHand * .6
         + .10 * happy - .18 * angry + .37 * heart + .76 * stretch);
-    rotate('leftElbow', -pet * 0.4, -0.05 - laugh * 0.50,
+    rotate('leftElbow', -pet * 0.4, -0.05 - .08 * standing - laugh * 0.50,
       laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gesture.oppositeHand + 1.42 * heart + .56 * stretch + .22 * happy);
     rotate('leftWrist', 0, 0, pulse * 0.24 - .43 * heart);
     rotate('rightLeg', -rightStep * 0.24, 0, sway * 0.12);
