@@ -331,8 +331,10 @@ export async function loadAvatar(stage, model) {
     const feet = footwork && (pmx || procedural) ? dance.feet : undefined;
     const weightShift = feet ? feet.shift * footwork.legLength : 0;
     const kneeBend = feet ? feet.sink * footwork.legLength : 0;
+    const forwardShift = feet ? feet.advance * footwork.legLength : 0;
     if (pmx || vrm) {
-      modelRoot.position.set(origin.x + dance.x + weightShift, origin.y + dance.y - kneeBend - .16 * pet + .24 * happy, origin.z);
+      modelRoot.position.set(origin.x + dance.x + weightShift, origin.y + dance.y - kneeBend - .16 * pet + .24 * happy,
+        origin.z + forwardShift);
       modelRoot.rotation.y = dance.yaw - .12 * pose - .12 * kiss + .36 * hero;
     }
     rotate('torso', breathing + bow * 0.52 + gesture.lean * .35 + .22 * sad - .16 * stretch, .15 * look, sway * 0.06 - .12 * hero);
