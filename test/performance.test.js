@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Bone, Group, Vector3 } from 'three';
+import { Bone, Group, Quaternion, Vector3 } from 'three';
 import { actions, danceActions } from '../desktop/actions.js';
 import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
 import { danceMotion } from '../desktop/dance-motion.js';
@@ -192,7 +192,7 @@ test('dance steps have bounded lift and movement while the spin still completes 
 });
 
 test('full-body dances move one foot at a time and land on the beat', () => {
-  const routines = [['dance-step-touch', .45, 0, -.19], ['dance-knee-lift', .4, 1, .23], ['dance-front-back', .45, 2, .22]];
+  const routines = [['dance-step-touch', .45, 0, -.19], ['dance-knee-lift', .4, 1, .19], ['dance-front-back', .45, 2, .22]];
   for (const [motion, beat, axis, firstStep] of routines) {
     const mid = danceMotion(motion, beat / 2, 1).feet;
     assert.ok(mid.right[1] > .04, motion);
@@ -203,6 +203,12 @@ test('full-body dances move one foot at a time and land on the beat', () => {
     const finish = danceMotion(motion, actions[motion].seconds, 1).feet;
     assert.ok([...finish.right, ...finish.left].every(value => Math.abs(value) < 1e-7), motion);
   }
+  const rightKnee = danceMotion('dance-knee-lift', .4, 1);
+  const leftKnee = danceMotion('dance-knee-lift', 1.2, 1);
+  assert.ok(rightKnee.feet.shift > 0 && leftKnee.feet.shift < 0);
+  assert.ok(rightKnee.offsets.leftArm[1] < 0 && leftKnee.offsets.rightArm[1] > 0);
+  assert.ok(rightKnee.feet.sink < .025 && leftKnee.feet.sink < .025);
+  assert.ok(danceMotion('dance-front-back', .45, 1).feet.advance > 0);
 });
 
 test('a planted ankle stays put as the pelvis shifts and the other leg takes a step', () => {
@@ -227,6 +233,7 @@ test('a planted ankle stays put as the pelvis shifts and the other leg takes a s
   steps.apply({ left: [0, 0, 0, 0], right: [-.08, .12, .16, .12] });
   const expected = rightAnchor.add(new Vector3(-.08, .12, .16).multiplyScalar(steps.legLength));
   assert.ok(rig.leftFoot.getWorldPosition(new Vector3()).distanceTo(leftAnchor) < 1e-6);
+  assert.ok(rig.leftFoot.getWorldQuaternion(new Quaternion()).angleTo(new Quaternion()) < 1e-6);
   assert.ok(rig.rightFoot.getWorldPosition(new Vector3()).distanceTo(expected) < 1e-6);
   assert.ok(rig.rightKnee.getWorldPosition(new Vector3()).z > .4);
   assert.equal(createFootwork({ ...rig, rightFoot: undefined }, body), undefined);

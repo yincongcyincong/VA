@@ -3,6 +3,7 @@ import { aimLimb, worldDirection } from './limb-ik.js';
 
 const forward = new Vector3(0, 0, 1);
 const pitchAxis = new Vector3(1, 0, 0);
+const vertical = new Vector3(0, 1, 0);
 
 function isBelow(bone, ancestor) {
   for (let parent = bone?.parent; parent; parent = parent.parent) {
@@ -32,14 +33,18 @@ export function createFootwork(rig, model) {
     },
     apply(feet) {
       const facing = forward.clone().applyQuaternion(model.getWorldQuaternion(new Quaternion()));
+      const heading = Math.atan2(facing.x, facing.z);
       for (const { side, hip, knee, ankle, anchor, groundRotation } of legs) {
         const [x, y, z, pitch] = feet[side];
         // Contacts stay in scene coordinates while the hips move or turn.
         const target = new Vector3(x, y, z).multiplyScalar(legLength).add(anchor);
         if (!aimLimb(hip, knee, ankle, target, facing)) continue;
         const anklePitch = new Quaternion().setFromAxisAngle(pitchAxis, pitch);
+        // A raised foot can follow the body turn while a planted foot keeps its heading.
+        const lift = Math.min(1, y / .075);
+        const ankleYaw = new Quaternion().setFromAxisAngle(vertical, heading * lift * lift);
         const parent = ankle.parent.getWorldQuaternion(new Quaternion());
-        ankle.quaternion.copy(parent.invert().multiply(anklePitch).multiply(groundRotation));
+        ankle.quaternion.copy(parent.invert().multiply(ankleYaw).multiply(anklePitch).multiply(groundRotation));
       }
     },
   };
