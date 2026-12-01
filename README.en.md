@@ -197,6 +197,8 @@ blender --background --disable-autoexec --python-exit-code 1 --python scripts/ex
 
 ### Custom Actions and Expressions
 
+While idle, the avatar occasionally plays a short gesture alongside its usual breathing and blinking. VA chooses a supported action from the Idle category after roughly 18–32 seconds, avoiding consecutive repeats where possible. Idle gestures stay silent and yield to requested actions and speech.
+
 Open `performance.json` under **Settings → Actions** and reload it after editing. VA keeps the last valid configuration when an edit fails. Use `VA_PERFORMANCE_CONFIG` to select a different file. IDs start with a lowercase letter and may contain lowercase letters, numbers, and hyphens. You can reuse a built-in `motion`, bind a model `clip`, or give a `bones` map with X, Y, and Z angles. Use the bone, clip, and morph names reported by model inspection.
 
 ```json
@@ -411,6 +413,14 @@ For MCP, `va_camera` returns a JPEG to the caller. Pass `question` to have VA ru
 On macOS 26 or later, open **Settings → Voice → System Audio Captions**, choose the language spoken in the video or meeting, and turn on the switch. On first use, allow VA to record system audio in **Screen & System Audio Recording**. VA transcribes audio played by Mac apps and shows captions next to the avatar and in Settings. Captions continue with Settings closed. Turn off the switch or quit VA to stop capture. To switch between system audio captions and Doubao call captions, stop the current captions first.
 
 Speech recognition runs on the Mac and may download a speech model the first time you use a language. System audio captions process live playback audio. For optional on-device translation, choose a target language before enabling captions and download the required languages in macOS **General → Language & Region → Translation Languages**. Settings pairs each translation with its source caption. The source caption is available while a translation is pending or if a language pack is missing.
+
+```bash
+va config run system-captions-status --json
+va config run system-captions-start '{"language":"en-US","translateTo":"zh-CN"}' --json
+va config run system-captions-stop --json
+```
+
+The status operation returns supported languages and the current captions. Omit `translateTo` to show the source captions alone. MCP clients can use the same operations through `va_config_run` and pass the languages in `parameters`. [va-desktop Skill](skills/va-desktop/SKILL.md)
 
 ## Voice and Lip Sync
 

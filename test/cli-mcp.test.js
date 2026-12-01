@@ -28,6 +28,7 @@ test('the VA CLI exposes the configuration catalog and validates requests withou
   assert.ok(catalog.sections.desktop.input.properties.windowPosition);
   assert.ok(catalog.operations['model-preview']);
   assert.ok(catalog.operations['agent-voice-start']);
+  assert.ok(catalog.operations['system-captions-start'].input.properties.language);
   if (process.platform === 'win32') {
     assert.ok(catalog.operations['voice-recognition-status']);
     assert.ok(catalog.sections.voice.input.properties.recognition.properties.modelDirectory);
@@ -40,6 +41,7 @@ test('the VA CLI exposes the configuration catalog and validates requests withou
   assert.equal(execute(['config', 'set', 'desktop', '--file', configFile]).error.code, 'CONFIG_VALUE');
   assert.equal(execute(['config', 'set', 'desktop', '--stdin'], '{"scale":0}').error.code, 'CONFIG_VALUE');
   assert.equal(execute(['config', 'run', 'permissions-open', '{"kind":"location"}']).error.code, 'CONFIG_VALUE');
+  assert.equal(execute(['config', 'run', 'system-captions-start', '{"language":"en-US","translateTo":"en-US"}']).error.code, 'CONFIG_VALUE');
   assert.equal(execute(['bridge'], '["invalid"]').error.code, 'INVALID_ARGUMENTS');
   for (const args of [
     ['config', 'get', 'desktop', '{}'], ['config', 'set', 'desktop', '{bad json'],
@@ -80,7 +82,8 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   const catalog = JSON.parse(config.content[0].text);
   assert.equal(catalog.operations['chat-sessions'].description.includes('Agent'), true);
   for (const operation of ['chat-bind-current', 'agent-voice-status', 'agent-voice-start', 'agent-voice-stop', 'deepseek-install-role',
-    'model-preview', 'doubao-client-open', 'doubao-client-read', 'permissions-status', 'permissions-open']) {
+    'model-preview', 'doubao-client-open', 'doubao-client-read', 'permissions-status', 'permissions-open',
+    'system-captions-status', 'system-captions-start', 'system-captions-stop']) {
     assert.ok(Object.hasOwn(catalog.operations, operation));
   }
   const badSection = await call('va_config_get', { section: 'absent' });
@@ -91,6 +94,7 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
     ['va_config_run', { operation: 'chat-open-session', parameters: { ref: '' } }],
     ['va_config_run', { operation: 'model-preview', parameters: { id: 'va-cover', path: '/tmp/avatar.vrm' } }],
     ['va_config_run', { operation: 'chat-bind-current', parameters: { id: 'another-project' } }],
+    ['va_config_run', { operation: 'system-captions-start', parameters: { language: 'en-US', translateTo: 'en-US' } }],
   ]) {
     const result = await call(name, args);
     assert.equal(result.isError, true);

@@ -62,7 +62,7 @@ function dancePose(sway, step, strength, travel, yaw, offsets) {
   };
 }
 
-export function danceMotion(action, elapsed, strength) {
+export function danceMotion(action, elapsed, strength, strideScale = 1) {
   if (!strength) return still;
   switch (action) {
     case 'dance': {
@@ -77,14 +77,15 @@ export function danceMotion(action, elapsed, strength) {
       };
     }
     case 'dance-side': {
-      const beat = elapsed * fullTurn * .46;
-      const stride = Math.sin(beat);
-      const step = Math.cos(beat);
+      const beat = elapsed / .45;
+      const stride = -Math.sin(beat * Math.PI / 4);
+      const step = Math.cos(beat * Math.PI / 2);
       return {
         sway: stride * .68 * strength, pulse: step * .42 * strength,
         rightStep: stepLift(step) * .95 * strength, leftStep: stepLift(-step) * .95 * strength,
         rightLift: (.38 + stride * .25) * strength, leftLift: (.38 - stride * .25) * strength,
-        x: stride * .96 * strength, y: step * step * .11 * strength, yaw: stride * .15 * strength,
+        x: stride * .42 * strength, y: step * step * .06 * strength, yaw: stride * .15 * strength,
+        feet: danceFeet(sideSteps, beat, .042, strength * strideScale),
       };
     }
     case 'dance-spin': {
@@ -180,7 +181,7 @@ export function danceMotion(action, elapsed, strength) {
         rightWrist: [0, .17, .18 * accent],
         leftWrist: [0, -.17, -.18 * accent],
       });
-      return { ...pose, y: 0, feet: danceFeet(sideSteps, beat, .050, strength) };
+      return { ...pose, y: 0, feet: danceFeet(sideSteps, beat, .050, strength * strideScale) };
     }
     case 'dance-knee-lift': {
       const beat = elapsed / .40;
@@ -194,7 +195,7 @@ export function danceMotion(action, elapsed, strength) {
         rightElbow: [0, .09, -.40 + .15 * swing],
         leftElbow: [0, -.09, .40 + .15 * swing],
       });
-      return { ...pose, y: 0, feet: danceFeet(kneeSteps, beat, .022, strength) };
+      return { ...pose, y: 0, feet: danceFeet(kneeSteps, beat, .022, strength * strideScale) };
     }
     case 'dance-front-back': {
       const beat = elapsed / .45;
@@ -212,7 +213,7 @@ export function danceMotion(action, elapsed, strength) {
         rightWrist: [0, .15, -.16 * reach],
         leftWrist: [0, -.15, -.16 * reach],
       });
-      return { ...pose, y: 0, feet: danceFeet(tapSteps, beat, .060, strength) };
+      return { ...pose, y: 0, feet: danceFeet(tapSteps, beat, .060, strength * strideScale) };
     }
     default: return still;
   }
