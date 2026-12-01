@@ -122,7 +122,7 @@ VA 将运行日志写到启动目录下的 `logs/va.log`。通过 `va start` 启
 | `desktop` | 主题、说话风格、缩放、视角、窗口位置、鼠标穿透、屏幕观察、间隔和音乐 |
 | `character` | 显示名、角色 Prompt 和默认台词 |
 | `actions` | 按编号合并动作和表情，`null` 删除单个覆盖 |
-| `voice` | 系统音色、ZipVoice、火山 TTS 和动作朗读开关 |
+| `voice` | 系统音色、ZipVoice、GPT-SoVITS、CosyVoice2、火山 TTS 和动作朗读开关 |
 | `model-voice` | 查看当前角色使用的音色，按模型设置或清除专属朗读音色 |
 | `agent` | 接入方式、本地 Agent 的命令、机器人路由和豆包通话字幕选项 |
 | `model` | 使用模型文件或模型库编号，路径设为 `null` 恢复默认 |
@@ -347,7 +347,9 @@ va chat "我们刚才聊到哪里了？" --speak
 
 Windows 使用独立的本机语音识别通路，不依赖 macOS 助手。请在 Windows 语言选项中安装语音识别组件，并在麦克风隐私设置中允许桌面应用访问麦克风。优先使用已安装的简体中文识别引擎，其次使用系统界面语言或其他已安装引擎；监听状态会显示实际识别语言。只在点击「开始监听」后使用默认麦克风。[Windows 语音识别引擎](https://learn.microsoft.com/en-us/dotnet/api/system.speech.recognition.speechrecognitionengine?view=netframework-4.8.1)
 
-VA 在本机转写麦克风声音，将识别完成的文字自动发到绑定的会话。回复仍显示在角色旁，开启「自动朗读回复」即可听到回复。发送和朗读期间会暂停监听，结束后自动恢复。
+VA 在本机转写麦克风声音，将识别完成的文字自动发到当前绑定的会话。开启「自动朗读回复」后，看到「VA 正在说话，可以直接开口打断」时，直接说话即可停掉当前回复的朗读和剩余语音，角色正在做的动作会继续。VA 使用回声消除来减少把自身朗读识别成输入的情况。设备无法启用回声消除时，朗读结束后会恢复监听。
+
+macOS 的可插话模式检测到约 720 毫秒的连续静音时，会请求本机识别器提前输出最终转写。运行 `va config run agent-voice-status --json`，或用 MCP 的 `va_config_run` 调用 `agent-voice-status`，可查看当前设备是否可以插话（`canInterrupt`）以及是否正在处理插话（`interrupting`）。
 
 macOS 上，DeepSeek Harness 的桌面 `standard` 会话由已打开的桌面客户端继续处理。首次使用或升级后如果 VA 提示同步角色能力，点「同步角色能力」，退出并重新打开 DeepSeek Harness，再开启监听。桌面会话沿用自身的权限和审批设置。
 
@@ -464,19 +466,25 @@ va camera --ask '照片里有哪些物品？' --agent codex
 
 MCP 的 `va_camera` 可以把 JPEG 交给当前调用的 Agent。传入 `question` 时，由 VA 发起照片问答并返回文字答案。
 
+## 系统音频字幕
+
+在 macOS 26 或更新版本中，打开「设置 → 语音 → 系统音频字幕」，选择视频或会议使用的语言，再打开开关。首次使用时，按系统提示允许 VA 在「屏幕与系统音频录制」中录制系统音频。VA 会转写各应用播放的声音，字幕显示在角色旁和设置里。关闭设置窗口后仍可使用，关闭开关或退出 VA 会停止采集。在系统音频字幕与豆包通话字幕之间切换时，先关闭当前字幕。
+
+字幕在本机生成，首次使用某种语言时可能需要下载语音识别模型。系统音频字幕仅实时处理播放声音。想显示译文，可以在开启字幕前选择目标语言，并在 macOS「通用 → 语言与地区 → 翻译语言」下载对应的语言包。设置页只显示与当前原文对应的译文。翻译未完成或语言包缺失时，可以先看原文。
+
 ## 语音和口型
 
-「设置 → 语音」可选择**本机音色**、**本地音色复刻**或**火山 TTS**。选择本机音色后，点击「搜索本机音色或语言」即可浏览列表，也可以输入「中文」或「婷婷」来筛选。VA 会先显示上次读取的音色，再在后台更新列表。当前选择会自动保存，「试听当前音色」会播放测试台词。更多音色可在 macOS「系统设置 → 辅助功能 → 阅读与朗读 → 系统声音」中下载，完成后回到 VA 点「刷新」。命令行可用 `va config run system-voices --json` 查看音色名称，再用 `va config set voice '{"provider":"system","systemVoice":"Tingting"}' --json` 切换。[Apple 朗读音色设置](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
+「设置 → 语音」可选择**本机音色**、**本地音色复刻（ZipVoice）**、**GPT-SoVITS**、**CosyVoice2** 或 **火山 TTS**。选择本机音色后，点击「搜索本机音色或语言」即可浏览列表，也可以输入「中文」或「婷婷」来筛选。VA 会先显示上次读取的音色，再在后台更新列表。当前选择会自动保存，「试听当前音色」会播放测试台词。更多音色可在 macOS「系统设置 → 辅助功能 → 阅读与朗读 → 系统声音」中下载，完成后回到 VA 点「刷新」。命令行可用 `va config run system-voices --json` 查看音色名称，再用 `va config set voice '{"provider":"system","systemVoice":"Tingting"}' --json` 切换。[Apple 朗读音色设置](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
 
 ![语音设置中的说话风格和本机中文音色搜索结果](docs/screenshots/system-voice.png)
 
-同一页的「说话风格」可选自然聊天、活泼雀跃、轻声思考或舞台演说。风格会调整说话动作以及 VA 朗读的语速和音量。「活泼雀跃」说得更快、抬手更频繁，「轻声思考」会放慢、降低音量并歪头，「舞台演说」手势更开阔。豆包客户端通话的口型跟随客户端播放的原声。
+同一页的「说话风格」可选自然聊天、活泼雀跃、轻声思考或舞台演说。风格会调整说话动作，并按所选合成服务支持的参数改变语速和音量。「活泼雀跃」抬手更频繁，「轻声思考」会歪头，「舞台演说」手势更开阔。豆包客户端通话的口型跟随客户端播放的原声。
 
 收到台词时先显示气泡，音频就绪后开始朗读，口型跟随音频。语音合成会跳过 Emoji、颜文字和表情代码，字幕保留这些内容。长回复按句号等句末标点分段，第一段合成后即可播放。播放当前段时会提前合成下一段，字幕跟着切换。角色可以边做动作边说话。同一句台词使用相同的服务、音色和风格时会重用已经合成的音频。缓存只保留在本次 VA 运行的内存中。
 
 ### 为角色设置专属音色
 
-在「设置 → 语音」选择「当前角色」。默认跟随「全局默认」，可以给当前角色单独选择本机音色、ZipVoice 参考录音或火山 Speaker ID，再点「试听当前音色」。切换到另一个角色时自动使用它的音色。火山 API Key 和 ZipVoice 的运行路径在「全局默认」中维护。
+在「设置 → 语音」选择「当前角色」。默认跟随「全局默认」，可以给角色单独选合成模型、参考录音或音色，再点「试听当前音色」。切换角色时会自动切换音色。合成服务地址、火山 API Key 和 ZipVoice 的运行路径在「全局默认」中维护。
 
 ```bash
 va config get model-voice --json
@@ -500,6 +508,15 @@ VA 使用 **Sherpa-ONNX + ZipVoice-Distill INT8** 从参考录音复刻音色，
 ```bash
 va config set voice '{"provider":"zipvoice","zipvoice":{"referenceAudio":"/path/to/reference.wav","referenceText":"你好，我在这里。"}}' --json
 ```
+
+### 接入 GPT-SoVITS 或 CosyVoice2
+
+先按项目文档安装并启动所选服务。然后在「设置 → 语音」选对应的页签，填写服务地址、参考录音和录音原文，点击「保存并使用」，再试听。
+
+- **GPT-SoVITS** 默认地址是 `http://127.0.0.1:9880/tts`。使用 API V2 和普通话参考录音，录音文件路径必须能被服务读取。 [GPT-SoVITS API](https://github.com/RVC-Boss/GPT-SoVITS/blob/main/api_v2.py)
+- **CosyVoice2** 默认地址是 `http://127.0.0.1:50000/inference_zero_shot`。使用加载 CosyVoice2-0.5B 的 FastAPI 服务，VA 会发送参考录音，并将返回的 24 kHz PCM 封装为 WAV 播放。 [CosyVoice FastAPI](https://github.com/QwenAudio/CosyVoice/blob/main/runtime/python/fastapi/server.py)
+
+CLI 和 MCP 可通过 `voice` 配置组设置 `gpt-sovits` 或 `cosyvoice2`，填写同名字段中的 `endpoint`、`referenceAudio` 和 `referenceText`。使用自定义地址时，朗读文本和参考原文会发送给该服务。GPT-SoVITS 请求包含参考录音的文件路径，CosyVoice2 请求包含录音文件。
 
 ### 开启火山 TTS
 

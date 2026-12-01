@@ -35,15 +35,43 @@ def recognize(recognizer, samples):
     return re.sub(r'<\|[^|]*\|>', '', stream.result.text).strip()
 
 
-def drain_segments(recognizer, vad, microphone=False):
+def drain_segments(recognizer, vad, microphone=False, continuous=False):
     while not vad.empty():
         text = recognize(recognizer, vad.front.samples)
         vad.pop()
         if text:
             emit({'type': 'user-input' if microphone else 'caption', 'text': text[:2000], 'final': True})
-            if microphone:
+            if microphone and not continuous:
                 return True
     return False
+
+
+def listen_agent_pcm(recognizer, vad, np):
+    emit({'type': 'ready', 'message': 'SenseVoice 正在监听麦克风，说完后自动发送。'})
+    # SenseVoice decodes complete buffers. Sample an early window while Silero
+    # detects speech so VA can stop playback before the final silence boundary.
+    window = []
+    blocks = 0
+    previous = ''
+    while raw := sys.stdin.buffer.read(1024):
+        if len(raw) != 1024:
+            return
+        block = np.frombuffer(raw, dtype='<i2').astype(np.float32) / 32768
+        vad.accept_waveform(block)
+        if vad.is_speech_detected():
+            blocks += 1
+            if blocks >= 20 and (blocks - 20) % 12 == 0:
+                text = recognize(recognizer, np.concatenate(window + [block]))
+                if text and text != previous:
+                    emit({'type': 'user-partial', 'text': text[:2000]})
+                previous = text
+        else:
+            blocks = 0
+            previous = ''
+        window.append(block)
+        if len(window) > 39:
+            window.pop(0)
+        drain_segments(recognizer, vad, microphone=True, continuous=True)
 
 
 def main():
@@ -53,17 +81,21 @@ def main():
     parser.add_argument('--system-output', action='store_true')
     parser.add_argument('--doubao', action='store_true')
     parser.add_argument('--microphone', action='store_true')
+    parser.add_argument('--agent-pcm', action='store_true')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--test-wav', type=Path)
     args = parser.parse_args()
-    if sum((args.system_output, args.microphone, args.doubao)) > 1:
+    if sum((args.system_output, args.microphone, args.doubao, args.agent_pcm)) > 1:
         raise ValueError('请选择一种音频输入。')
-    if not (args.check or args.test_wav) and not (args.system_output or args.microphone or args.doubao):
+    if not (args.check or args.test_wav) and not (args.system_output or args.microphone or args.doubao or args.agent_pcm):
         raise ValueError('请先明确同意采集默认扬声器的混合声音。')
     import numpy as np
     recognizer, vad = load_models(args.model_directory)
     if args.check:
         emit({'type': 'check', 'ok': True, 'engine': 'sensevoice'})
+        return
+    if args.agent_pcm:
+        listen_agent_pcm(recognizer, vad, np)
         return
     if args.test_wav:
         import wave

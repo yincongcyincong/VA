@@ -106,7 +106,7 @@ Run `va config list --json` for available configuration groups, operations, sche
 | `desktop` | Theme, speaking style, scale, view, position, click-through, screen observation, and music-follow |
 | `character` | Display name, character prompt, and default dialogue |
 | `actions` | Actions and expressions by ID. Use `null` to clear a specific override |
-| `voice` | System voice, ZipVoice, Volcengine TTS, and action narration |
+| `voice` | System voices, ZipVoice, GPT-SoVITS, CosyVoice2, Volcengine TTS, and action narration |
 | `model-voice` | Inspect, set, or clear a model-specific voice |
 | `agent` | Integration mode, local agent command, bot routes, and Doubao caption settings |
 | `model` | Load a file or catalog ID. Set the path to `null` to restore the default |
@@ -290,7 +290,9 @@ Bind a session and use **Talk to Agent → Start Listening** (向 Agent 说话 �
 
 On Windows, install a speech recognition language and allow desktop app access to the microphone. VA prefers an installed Simplified Chinese recognizer, then the system UI language or another installed language. Settings displays the actual recognition language. The optional SenseVoice Small INT8 engine supports Mandarin and mixed Chinese/English. Check readiness with `va config run voice-recognition-status --json` before enabling it. [Windows recognition engine](https://learn.microsoft.com/en-us/dotnet/api/system.speech.recognition.speechrecognitionengine?view=netframework-4.8.1) · [SenseVoice setup (Chinese)](WIN.md#可选的-sensevoice-中文字幕)
 
-VA sends each finalized transcript to the current session. Listening pauses while a message is sent or a reply is read aloud, then resumes. Listening is off by default. Stop it from Settings, the VA menu, or the CLI. Quitting VA or changing the selected agent or binding stops the listener.
+VA sends each finalized transcript to the current session. With reply narration enabled and echo cancellation available, speak during a reply to stop its narration while the avatar continues its current action. If echo cancellation is unavailable, listening resumes after narration ends.
+
+On macOS, when voice interruption is available, VA requests a final transcript after detecting roughly 720 ms of continuous silence. The `agent-voice-status` command reports whether interruption is available (`canInterrupt`) and whether one is in progress (`interrupting`). Listening is off by default. Stop it from Settings, the VA menu, or the CLI. Quitting VA or changing the selected agent or binding stops the listener.
 
 ```bash
 va config run agent-voice-start --json
@@ -404,9 +406,15 @@ va camera --ask 'What objects are in this photo?' --agent codex
 
 For MCP, `va_camera` returns a JPEG to the caller. Pass `question` to have VA run the visual question and return a text answer.
 
+## System Audio Captions
+
+On macOS 26 or later, open **Settings → Voice → System Audio Captions**, choose the language spoken in the video or meeting, and turn on the switch. On first use, allow VA to record system audio in **Screen & System Audio Recording**. VA transcribes audio played by Mac apps and shows captions next to the avatar and in Settings. Captions continue with Settings closed. Turn off the switch or quit VA to stop capture. To switch between system audio captions and Doubao call captions, stop the current captions first.
+
+Speech recognition runs on the Mac and may download a speech model the first time you use a language. System audio captions process live playback audio. For optional on-device translation, choose a target language before enabling captions and download the required languages in macOS **General → Language & Region → Translation Languages**. Settings pairs each translation with its source caption. The source caption is available while a translation is pending or if a language pack is missing.
+
 ## Voice and Lip Sync
 
-Under **Settings → Voice** (设置 → 语音), choose a system voice, local voice cloning, or Volcengine TTS. The system voice picker searches installed voices by name or language. VA shows cached results while it refreshes the list. Choose a voice and click **Preview Current Voice** (试听当前音色). On macOS, you can download additional system voices in Accessibility settings, then refresh the list in VA. [Apple system voice settings](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
+Under **Settings → Voice** (设置 → 语音), choose a system voice, ZipVoice, GPT-SoVITS, CosyVoice2, or Volcengine TTS. The system voice picker searches installed voices by name or language. VA shows cached results while it refreshes the list. Choose a voice and click **Preview Current Voice** (试听当前音色). On macOS, you can download additional system voices in Accessibility settings, then refresh the list in VA. [Apple system voice settings](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
 
 ![Voice style settings and the installed voice picker](docs/screenshots/system-voice.png)
 
@@ -415,13 +423,13 @@ va config run system-voices --json
 va config set voice '{"provider":"system","systemVoice":"Tingting"}' --json
 ```
 
-Speaking styles include natural conversation, lively conversation, soft and thoughtful speech, and stage delivery. Each style changes the gestures, rate, and volume. During Doubao calls, lip sync follows the original playback.
+Speaking styles include natural conversation, lively conversation, soft and thoughtful speech, and stage delivery. Each style changes gestures and adjusts rate and volume where supported by the selected voice provider. During Doubao calls, lip sync follows the original playback.
 
 VA shows the dialogue bubble first and starts narration when audio is ready. Synthesis skips emoji and emoticons, which remain visible in subtitles. Long replies are split at sentence-ending punctuation. While one segment plays, VA prepares the next. Lip sync follows audio, and the avatar can speak and perform actions together. Audio for the same line, provider, voice, and style is reused from memory during the current app run.
 
 ### Set a Voice for Each Avatar
 
-Choose **Current Avatar** (当前角色) in Voice settings. Each avatar can inherit the global voice or use a system voice, ZipVoice reference recording, or Volcengine Speaker ID of its own. Switching avatars applies the saved voice. The global settings hold the Volcengine API key and ZipVoice runtime path.
+Choose **Current Avatar** (当前角色) in Voice settings. Each avatar can inherit the global voice or use its own provider, reference recording, or voice. Switching avatars applies the saved voice. The global settings hold the synthesis service addresses, Volcengine API key, and ZipVoice runtime path.
 
 ```bash
 va config get model-voice --json
@@ -445,6 +453,15 @@ The reference recording and speech text are processed on-device.
 ```bash
 va config set voice '{"provider":"zipvoice","zipvoice":{"referenceAudio":"/path/to/reference.wav","referenceText":"Hello, I am here."}}' --json
 ```
+
+### Connect GPT-SoVITS or CosyVoice2
+
+Install and start the service, then select its tab under **Settings → Voice**. Enter the service URL, reference recording, and exact transcript. Save and preview the voice.
+
+- **GPT-SoVITS** defaults to `http://127.0.0.1:9880/tts`. Use API V2 with a Mandarin reference recording at a path the service can read. [GPT-SoVITS API](https://github.com/RVC-Boss/GPT-SoVITS/blob/main/api_v2.py)
+- **CosyVoice2** defaults to `http://127.0.0.1:50000/inference_zero_shot`. Start the FastAPI server with CosyVoice2-0.5B. VA sends the reference recording and wraps the service's 24 kHz PCM output in a WAV for playback. [CosyVoice FastAPI](https://github.com/QwenAudio/CosyVoice/blob/main/runtime/python/fastapi/server.py)
+
+In the CLI or MCP, select `gpt-sovits` or `cosyvoice2` in the `voice` configuration group. Set `endpoint`, `referenceAudio`, and `referenceText` in the corresponding provider object. VA sends the narration text and reference transcript to the configured endpoint. GPT-SoVITS receives the reference audio path and CosyVoice2 receives the audio file.
 
 ### Enable Volcengine TTS
 

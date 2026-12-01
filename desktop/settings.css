@@ -117,7 +117,7 @@ legend { margin-bottom: 6px; }
 .choices button[aria-pressed=true] { background: var(--subtle); border-color: var(--accent); color: var(--accent); }
 .voice-picker { position: relative; width: min(100%, 440px); }
 .voice-picker > p { margin: 0 0 6px; }
-#zipvoice-form .reference-audio { flex: 1; min-width: 210px; }
+.reference-audio { flex: 1; min-width: 210px; }
 #system-voice-query { flex: 1; min-width: 0; }
 .voice-menu {
   position: absolute; z-index: 3; inset: calc(100% + 5px) 0 auto;

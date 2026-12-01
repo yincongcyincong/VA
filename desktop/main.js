@@ -32,6 +32,8 @@ import { deepSeekNavigation } from './deepseek-navigation.js';
 import { createSystemVoiceCatalog, defaultSystemVoice, displayDialogue, speechSegments, splitReplySpeech, systemSpeech } from './speech.js';
 import { createSpeechCache } from './speech-cache.js';
 import { createZipVoice, zipVoiceReference } from './zipvoice-tts.js';
+import { prepareReferenceVoice, referenceSpeech } from './reference-tts.js';
+import { referenceVoiceServices, validVoiceEndpoint } from '../lib/reference-voice.js';
 import { volcDefaults, volcKey, volcSpeech } from './volc-tts.js';
 import { callDoubaoClient, createDoubaoClient } from './doubao-client.js';
 import { createWindowsDoubaoRequest, openWindowsDoubao } from './windows-doubao-client.js';
@@ -79,7 +81,8 @@ const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'av
   'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'hand-gestures.js', 'footwork.js', 'limb-ik.js',
   'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js',
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
-  'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js', ...(windows ? ['windows-settings.js'] : [])]);
+  'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js',
+  'agent-microphone.js', 'agent-pcm-worklet.js', ...(windows ? ['windows-settings.js'] : [])]);
 const captureCamera = createCameraCapture(asset);
 
 protocol.registerSchemesAsPrivileged([{
@@ -145,6 +148,10 @@ const speechCache = createSpeechCache();
 let localAgent;
 let doubaoClient;
 let doubaoCaptions;
+let systemCaptions;
+let systemCaptionText = '';
+let systemCaptionTimer;
+const systemCaptionLanguages = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR', 'de-DE', 'es-ES'];
 let captionStartRevision = 0;
 let captionPromptStatus = '';
 let agentVoice;
@@ -315,11 +322,21 @@ async function getVoiceConfig() {
   const stored = await readConfig(voicePath, defaultVoice, 'VOICE_CONFIG', 'voice.json');
   const { provider, volc, systemVoice, zipvoice } = stored ?? {};
   return {
-    provider: ['volc', 'zipvoice'].includes(provider) ? provider : 'system',
+    provider: ['volc', 'zipvoice'].includes(provider) || Object.hasOwn(referenceVoiceServices, provider) ? provider : 'system',
     systemVoice: typeof systemVoice === 'string' ? systemVoice : defaultSystemVoice,
     volc: { ...volcDefaults, ...volc },
     zipvoice: Object.fromEntries([...Object.keys(zipVoiceDefaults), 'referenceText']
       .map(key => [key, typeof zipvoice?.[key] === 'string' ? zipvoice[key].trim() : ''])),
+    ...Object.fromEntries(Object.entries(referenceVoiceServices).map(([name, { endpoint }]) => {
+      const saved = stored?.[name];
+      const referenceAudio = saved?.referenceAudio ?? zipvoice?.referenceAudio;
+      const referenceText = saved?.referenceText ?? zipvoice?.referenceText;
+      return [name, {
+        endpoint: typeof saved?.endpoint === 'string' ? saved.endpoint.trim() : endpoint,
+        referenceAudio: typeof referenceAudio === 'string' ? referenceAudio.trim() : '',
+        referenceText: typeof referenceText === 'string' ? referenceText.trim() : '',
+      }];
+    })),
     modelVoices: Object.fromEntries(Object.entries(stored?.modelVoices ?? {}).flatMap(([key, profile]) => {
       if (!/^(?:id|path):.+$/u.test(key)) return [];
       const result = modelVoiceSettings.safeParse(profile);
@@ -408,6 +425,7 @@ function publicVoice(config) {
     provider,
     systemVoice,
     zipvoice: settings,
+    ...Object.fromEntries(Object.keys(referenceVoiceServices).map(provider => [provider, config[provider]])),
     zipvoicePreparation: preparation && { phase: preparation.phase, message: preparation.message },
     ...(windows ? { playbackWarning: windowsVoiceWarning } : {}),
     ...(windows ? { recognition: config.recognition } : {}),
@@ -509,6 +527,15 @@ async function synthesize(text, job) {
         if (windows) publishWindowsVoiceWarning(undefined, config);
         return transferAudio(audio);
       }
+      if (Object.hasOwn(referenceVoiceServices, config.provider)) {
+        const { provider } = config;
+        const settings = await prepareReferenceVoice(provider, config[provider]);
+        const { audio, cached } = await speechCache.get(text, [provider, settings, rate, volume], signal,
+          () => referenceSpeech(provider, text, settings, signal, prosody));
+        logger.write('info', 'speech.ready', { provider, cached });
+        if (windows) publishWindowsVoiceWarning(undefined, config);
+        return transferAudio(audio);
+      }
     } catch (error) {
       signal.throwIfAborted();
       if (preview) throw error;
@@ -565,6 +592,13 @@ ipcMain.on('va:stop-speaking', event => {
   queuedReplies = queuedReplies.filter(item => item.effect);
   queuedSpeech = undefined;
   void stopPerformance({ motion: false }).catch(reportAutomaticError).finally(drainAutomatic);
+});
+ipcMain.on('va:agent-audio', (event, id, bytes) => {
+  if (!authorized(event) || !(bytes instanceof ArrayBuffer) || bytes.byteLength !== 1280) return;
+  agentVoice?.acceptAudio(id, Buffer.from(bytes));
+});
+ipcMain.on('va:agent-audio-lost', (event, id) => {
+  if (authorized(event)) agentVoice?.captureLost(id);
 });
 ipcMain.on('va:nameplate-bounds', (event, bounds) => {
   if (!authorized(event) || !bounds ||
@@ -665,7 +699,7 @@ ipcMain.on('va:bubble', (event, text, page) => {
 });
 ipcMain.on('va:bubble-painted', (event, revision) => {
   if (event.sender === bubbleWindow?.webContents && event.senderFrame?.url === bubbleURL &&
-      revision === bubbleRevision && (captionText || bubblePage) && window.isVisible() && !bubbleWindow.isVisible()) {
+      revision === bubbleRevision && (captionText || systemCaptionText || bubblePage) && window.isVisible() && !bubbleWindow.isVisible()) {
     bubbleWindow.showInactive();
   }
 });
@@ -821,6 +855,23 @@ ipcMain.handle('va:open-capture-privacy', event => {
   if (windows) return;
   return openPrivacySettings('screen');
 });
+ipcMain.handle('va:system-captions', (event, change) => {
+  if (!settingsAuthorized(event)) throw new Error('无效的字幕设置请求。');
+  if (!change) return { platform: process.platform, supported: Boolean(systemCaptions),
+    languages: systemCaptionLanguages, ...systemCaptions?.state() };
+  if (!systemCaptions) throw new ControlError('UNSUPPORTED_PLATFORM', '系统音频字幕需要 macOS 26 或更新版本。');
+  if (change.enabled === false) {
+    systemCaptions.stop();
+    return systemCaptions.state();
+  }
+  const { enabled, language, translateTo } = change;
+  if (enabled !== true || !systemCaptionLanguages.includes(language) ||
+      (translateTo !== '' && (!systemCaptionLanguages.includes(translateTo) || translateTo === language))) {
+    throw new ControlError('INVALID_REQUEST', '请选择识别语言和不同的翻译语言。');
+  }
+  if (doubaoCaptions.running()) throw new ControlError('CAPTIONS_ACTIVE', '请先停止豆包通话字幕。');
+  return systemCaptions.start({ language, translateTo });
+});
 
 function openPrivacySettings(kind) {
   if (!mac) throw new ControlError('UNSUPPORTED_PLATFORM', '此隐私设置入口仅支持 macOS。');
@@ -928,14 +979,31 @@ async function configureVoice(change) {
         config.zipvoice[key] = value.trim();
       }
     }
+    for (const name of Object.keys(referenceVoiceServices)) {
+      if (!Object.hasOwn(change, name)) continue;
+      for (const [key, value] of Object.entries(change[name] ?? {})) {
+        const limit = { endpoint: 2048, referenceAudio: 4096, referenceText: 1000 }[key];
+        if (!Object.hasOwn(config[name], key) || typeof value !== 'string' || value.length > limit ||
+            value.includes('\0') || (key === 'endpoint' && !validVoiceEndpoint(value))) {
+          throw new ControlError('VOICE_CONFIG', `请检查 ${referenceVoiceServices[name].label} 的服务地址和参考录音。`);
+        }
+        config[name][key] = value.trim();
+      }
+    }
     if (Object.hasOwn(change, 'provider')) {
-      if (!['system', 'volc', 'zipvoice'].includes(change.provider)) throw new ControlError('VOICE_CONFIG', '无效的声音来源。');
+      if (!['system', 'volc', 'zipvoice'].includes(change.provider) && !Object.hasOwn(referenceVoiceServices, change.provider)) {
+        throw new ControlError('VOICE_CONFIG', '无效的声音来源。');
+      }
       if (change.provider === 'volc' && !volcKey(config.volc)) {
         throw new ControlError('VOICE_CONFIG', '请填写火山 TTS 的 API Key。');
       }
       config.provider = change.provider;
     }
     if (config.provider === 'zipvoice' && (change.provider === 'zipvoice' || change.zipvoice)) await requireZipVoice(config);
+    if (Object.hasOwn(referenceVoiceServices, config.provider) &&
+        (change.provider === config.provider || change[config.provider])) {
+      await prepareReferenceVoice(config.provider, config[config.provider]);
+    }
   });
   return voiceSnapshot(config);
 }
@@ -958,6 +1026,9 @@ async function configureModelVoice({ model, voice }) {
     }
     stored.modelVoices[key] = profile;
     if (profile.provider === 'zipvoice') await requireZipVoice(voiceForModel(stored, key));
+    if (Object.hasOwn(referenceVoiceServices, profile.provider)) {
+      await prepareReferenceVoice(profile.provider, voiceForModel(stored, key)[profile.provider]);
+    }
   });
   return modelVoiceSnapshot(config, target);
 }
@@ -1034,7 +1105,7 @@ function status() {
     screenWatch,
     musicDance,
     senses: senses?.status(),
-    speech: speechText || captionText || null,
+    speech: speechText || captionText || systemCaptionText || null,
     doubaoCaptions: currentMode === 'doubao-client' ? doubaoCaptions?.state() : undefined,
     settingsShortcut: shortcutRegistered ? (mac ? 'Control+Option+V' : 'Ctrl+Alt+V') : null,
     view,
@@ -1159,7 +1230,7 @@ async function perform(command, {
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
     if (segments.some(segment => segment.spokenText)) {
       voicePlayback = true;
-      agentVoice?.setPlayback(true);
+      agentVoice?.setPlayback(true, segments.map(segment => segment.spokenText || '').join(' '));
     }
     const automatedReply = ['local-agent', 'bot-chat'].includes(source);
     const request = line
@@ -1361,7 +1432,7 @@ function drainAutomaticMotion() {
 }
 
 function drainAutomaticSpeech() {
-  if (activeSpeech) return;
+  if (activeSpeech || agentVoice?.state().interrupting) return;
   const item = queuedReplies.find(item => item.lines.length);
   if (item) {
     const { lines, source, readAloud, scope } = item;
@@ -1635,6 +1706,7 @@ function createAgentSession(message) {
 async function startDoubaoCaptions(value) {
   if (windows && value?.systemOutput !== true) throw new ControlError('AUDIO_CAPTURE_CONSENT', '请先勾选允许采集所选来源的声音。');
   requireMode('doubao-client');
+  if (systemCaptions?.running()) throw new ControlError('CAPTIONS_ACTIVE', '请先关闭「语音 → 系统音频字幕」。');
   if (doubaoCaptions.running()) return doubaoCaptions.state();
   const revision = ++captionStartRevision;
   const stored = (await getAgentConfig()).doubaoClient;
@@ -1659,6 +1731,7 @@ async function startDoubaoCaptions(value) {
   } }));
   if (revision !== captionStartRevision) throw new ControlError('CANCELED', '已取消启动字幕。');
   requireMode('doubao-client');
+  if (systemCaptions?.running()) throw new ControlError('CAPTIONS_ACTIVE', '请先关闭「语音 → 系统音频字幕」。');
   captionAutoActions = autoActions;
   const started = doubaoCaptions.start({ autoActions, listen: listen && microphoneAllowed,
     ...(windows ? { systemOutput: true, audioSource, ...recognition } : {}),
@@ -2502,7 +2575,7 @@ function stopControlsHover() {
 
 function syncBubble() {
   if (!bubbleReady || !bubbleWindow || bubbleWindow.isDestroyed() || !window || window.isDestroyed()) return;
-  const page = bubblePage || (windows ? windowsCaptionDisplay.page() : dialoguePages(captionText).at(-1));
+  const page = bubblePage || (windows ? windowsCaptionDisplay.page() : dialoguePages(captionText || systemCaptionText).at(-1));
   if (!page || !window.isVisible()) {
     bubbleRevision++;
     if (bubbleWindow.isVisible()) bubbleWindow.hide();
@@ -2622,7 +2695,18 @@ function createWindow() {
   });
   if (mac) window.setVisibleOnAllWorkspaces(true);
   syncMousePassthrough();
-  localWindow(window.webContents);
+  const web = window.webContents;
+  localWindow(web);
+  if (mac || windows) {
+    const avatarMicrophone = (contents, permission, details) =>
+      contents === web && permission === 'media' && details.isMainFrame &&
+      details.requestingUrl === pageURL && agentVoice?.state().enabled === true;
+    web.session.setPermissionCheckHandler((contents, permission, _origin, details) =>
+      avatarMicrophone(contents, permission, details) && details.mediaType === 'audio');
+    web.session.setPermissionRequestHandler((contents, permission, callback, details) =>
+      callback(avatarMicrophone(contents, permission, details) &&
+        details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'));
+  }
   window.on('page-title-updated', event => event.preventDefault());
   window.on('move', () => {
     rememberWindowPosition();
@@ -2643,6 +2727,7 @@ function createWindow() {
   window.webContents.on('render-process-gone', () => {
     logger.write('error', 'avatar.renderer_exited');
     failPending('桌面渲染进程已退出。请重启 VA。');
+    stopAgentVoice();
   });
   window.once('ready-to-show', () => {
     if (!launchHidden) showAvatar();
@@ -2681,6 +2766,7 @@ if (!app.requestSingleInstanceLock()) {
     stopControlsHover();
     doubaoClient?.unbind();
     if (doubaoCaptions?.running()) doubaoCaptions.stop();
+    if (systemCaptions?.running()) systemCaptions.stop();
     stopAgentVoice();
     localAgent?.cancel();
     void localAgent?.monitorReplies(false);
@@ -2757,6 +2843,20 @@ if (!app.requestSingleInstanceLock()) {
         queueVoicePerformance({ action, expression }, 'local-classifier');
       },
     });
+    if (mac && Number(process.getSystemVersion().split('.')[0]) >= 26) {
+      systemCaptions = createDoubaoCaptions({
+        systemAudio: true,
+        binary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions'),
+        onState: value => settingsWindow?.webContents.send('va:system-captions', value),
+        onCaption: (text, final) => {
+          clearTimeout(systemCaptionTimer);
+          systemCaptionText = text;
+          syncBubble();
+          if (text) systemCaptionTimer = setTimeout(() => { systemCaptionText = ''; syncBubble(); }, final ? 4000 : 6000);
+        },
+        onLevel: () => {},
+      });
+    }
     await mkdir(app.getPath('userData'), { recursive: true });
     await reloadPerformance().catch(reportAutomaticError);
     defaultCharacter = JSON.parse(await readFile(join(root, 'config/character.json'), 'utf8'));
@@ -2834,14 +2934,28 @@ if (!app.requestSingleInstanceLock()) {
       onChange: () => settingsWindow?.webContents.send('va:chat-refresh'),
     });
     await localAgent.monitorReplies(currentMode === 'local');
+    let interruptionActive = false;
     agentVoice = (windows ? createWindowsAgentVoice : createAgentVoice)({
       ...(windows ? { captureBinary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions.exe'),
         senseVoiceScript: app.isPackaged ? join(process.resourcesPath, 'windows-sensevoice.py') : join(root, 'native/windows-sensevoice.py') } : {}),
       binary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions'),
+      capture: {
+        start: async captureId => renderer({ type: 'agent-audio-start', captureId }),
+        stop: captureId => {
+          if (window && !window.isDestroyed()) window.webContents.send('va:agent-audio-stop', captureId);
+        },
+      },
+      interrupt: () => {
+        clearSpeechContinuation();
+        void stopPerformance({ motion: false }).catch(reportAutomaticError).finally(drainAutomatic);
+      },
       send: (text, target) => sendChat(text, undefined, target),
       onState: value => {
         settingsWindow?.webContents.send('va:agent-voice', value);
         updateTray();
+        const wasInterrupted = interruptionActive;
+        interruptionActive = value.interrupting === true;
+        if (wasInterrupted && !interruptionActive) queueMicrotask(drainAutomatic);
       },
     });
     const sensorStates = new Map();

@@ -6,17 +6,18 @@ import { setTimeout } from 'node:timers/promises';
 import { createAgentVoice } from '../desktop/agent-voice.js';
 import { ControlError } from '../lib/control.js';
 
-function fixture(t, send) {
+function fixture(t, send, options = {}) {
   const children = [];
   const voice = createAgentVoice({
     binary: '/test/voice',
     launch: (binary, args) => {
       assert.equal(binary, '/test/voice');
-      assert.deepEqual(args, ['--agent-microphone']);
+      if (!options.capture) assert.deepEqual(args, ['--agent-microphone']);
       const child = new EventEmitter();
       child.stdin = new PassThrough();
       child.stdout = new PassThrough();
       child.kill = t.mock.fn();
+      child.args = args;
       child.emitLine = event => child.stdout.write(JSON.stringify(event) + '\n');
       children.push(child);
       return child;
@@ -24,6 +25,7 @@ function fixture(t, send) {
     onState: () => {},
     send,
     resumeDelay: 1,
+    ...options,
   });
   t.after(() => {
     voice.stop();
@@ -31,6 +33,85 @@ function fixture(t, send) {
   });
   return { voice, children };
 }
+
+test('barge-in filters echoed text, stops on a partial and only sends the final transcript', async t => {
+  const sent = [];
+  const interrupt = t.mock.fn();
+  const capture = { start: t.mock.fn(async () => true), stop: t.mock.fn() };
+  const { voice, children } = fixture(t, async (text, target) => sent.push([text, target]), { capture, interrupt });
+  const target = { sessionId: 'bound' };
+  voice.start(target);
+  const [mic] = children;
+  assert.deepEqual(mic.args, ['--agent-pcm']);
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  assert.equal(voice.state().canInterrupt, true);
+  const id = capture.start.mock.calls[0].arguments[0];
+  const blocks = [];
+  mic.stdin.on('data', bytes => blocks.push(bytes));
+  voice.acceptAudio(id + 1, Buffer.from([0, 0]));
+  voice.acceptAudio(id, Buffer.from([1, 0]));
+  assert.deepEqual(blocks, [Buffer.from([1, 0])]);
+
+  voice.setPlayback(true, '我们今天来讲，桌面角色。');
+  mic.emitLine({ type: 'user-partial', text: '今' });
+  mic.emitLine({ type: 'user-partial', text: '我们今天来讲' });
+  mic.emitLine({ type: 'user-input', text: '我们今天来讲桌面角色' });
+  assert.equal(interrupt.mock.callCount(), 0);
+  assert.deepEqual(sent, []);
+  mic.emitLine({ type: 'user-partial', text: '等等' });
+  assert.equal(voice.state().interrupting, true);
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, []);
+  voice.setPlayback(false);
+  mic.emitLine({ type: 'user-partial', text: '等等换个' });
+  mic.emitLine({ type: 'user-input', text: '桌面角色' }); // trailing echo
+  assert.deepEqual(sent, []);
+  mic.emitLine({ type: 'user-input', text: '等等，换个话题' });
+  assert.equal(voice.state().interrupting, false);
+  assert.deepEqual(sent, [['等等，换个话题', target]]);
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.equal(mic.kill.mock.callCount(), 0);
+  assert.equal(children.length, 1);
+  voice.stop();
+  assert.deepEqual(capture.stop.mock.calls[0].arguments, [id]);
+});
+
+test('barge-in without a final transcript clears the hold without sending a message', async t => {
+  const capture = { start: async () => true, stop() {} };
+  const { voice, children } = fixture(t, () => assert.fail('must not send a partial'),
+    { capture, interrupt() {}, interruptionTimeout: 5 });
+  voice.start({ sessionId: 'bound' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  voice.setPlayback(true, 'VA 在说话');
+  mic.emitLine({ type: 'user-partial', text: '打断一下' });
+  voice.setPlayback(false);
+  assert.equal(voice.state().interrupting, true);
+  await setTimeout(15);
+  assert.equal(voice.state().interrupting, false);
+});
+
+test('unsupported echo cancellation falls back to the default turn-taking microphone', async t => {
+  const capture = { start: async () => false, stop: t.mock.fn() };
+  const { voice, children } = fixture(t, () => assert.fail('stale capture must not send'),
+    { capture, interrupt() {} });
+  voice.start({ sessionId: 'bound' });
+  children[0].emitLine({ type: 'ready' });
+  await setTimeout(0);
+  children[1].emitLine({ type: 'ready', message: '正在监听' });
+  assert.equal(voice.state().canInterrupt, false);
+  assert.match(voice.state().message, /回声消除不可用/);
+  assert.deepEqual(children[1].args, ['--agent-microphone']);
+  assert.equal(children[0].kill.mock.callCount(), 1);
+  voice.setPlayback(true, '正在说话');
+  children[0].emitLine({ type: 'user-input', text: '前一个麦克风结果' });
+  assert.equal(children[1].kill.mock.callCount(), 1);
+  voice.setPlayback(false);
+  await setTimeout(15);
+  assert.deepEqual(children[2].args, ['--agent-microphone']);
+});
 
 test('VA forwards a final microphone transcript only once and pauses until playback ends', async t => {
   const sent = [];

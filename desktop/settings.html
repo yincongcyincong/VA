@@ -180,6 +180,22 @@
     </section>
 
     <section id="panel-voice" class="panel" role="tabpanel" aria-labelledby="tab-voice" hidden>
+      <section id="system-captions-panel" class="card settings-grid" hidden>
+        <h2>系统音频字幕</h2>
+        <p>为 Mac 上播放的视频、会议等声音生成字幕。转写在本机进行，不保存录音。</p>
+        <div class="row">
+          <label>识别语言 <select id="system-captions-language" disabled></select></label>
+          <label>本机翻译 <select id="system-captions-target" disabled></select></label>
+        </div>
+        <div class="row">
+          <label class="toggle"><input id="system-captions-enabled" type="checkbox" role="switch" disabled> 开启系统音频字幕</label>
+          <button id="system-captions-privacy" type="button">系统录制权限…</button>
+        </div>
+        <p id="system-captions-status" class="feedback" role="status"></p>
+        <p id="system-captions-translation-status" class="feedback" role="status"></p>
+        <p id="system-captions-text" hidden></p>
+        <p id="system-captions-translation" hidden></p>
+      </section>
       <div class="card settings-grid">
         <h2>说话风格</h2>
         <div id="speaking-style" class="choices" role="group" aria-label="说话风格"></div>
@@ -198,6 +214,8 @@
         <div id="voice-provider" class="choices" role="group" aria-label="朗读音色">
           <button type="button" data-choice="system" aria-pressed="false">本机音色</button>
           <button type="button" data-choice="zipvoice" aria-pressed="false">本地音色复刻</button>
+          <button type="button" data-choice="gpt-sovits" aria-pressed="false">GPT-SoVITS</button>
+          <button type="button" data-choice="cosyvoice2" aria-pressed="false">CosyVoice2</button>
           <button type="button" data-choice="volc" aria-pressed="false">火山 TTS</button>
         </div>
         <p id="active-voice-provider" role="status" hidden></p>
@@ -231,6 +249,21 @@
           </details>
           <div class="wide"><button type="submit" class="primary">保存并使用 ZipVoice</button></div>
         </form>
+        <form class="form-grid" data-reference-voice="gpt-sovits" hidden>
+          <p class="wide">先启动 GPT-SoVITS 的 API V2 服务。参考录音路径必须能被服务读取，录音原文使用普通话。</p>
+        </form>
+        <form class="form-grid" data-reference-voice="cosyvoice2" hidden>
+          <p class="wide">先启动 CosyVoice2 的零样本合成服务。合成时会把参考录音和原文发给配置的服务。</p>
+        </form>
+        <template id="reference-voice-fields">
+          <label class="wide">合成服务地址 <input name="endpoint" type="url" required maxlength="2048" spellcheck="false"></label>
+          <div class="row wide">
+            <label class="reference-audio">参考录音 <input name="referenceAudio" type="text" required maxlength="4096" spellcheck="false"></label>
+            <button type="button" data-select-reference>选择录音…</button>
+          </div>
+          <label class="wide">录音原文 <textarea name="referenceText" rows="2" required maxlength="1000" placeholder="逐字填写录音里的台词"></textarea></label>
+          <div class="wide"><button type="submit" class="primary">保存并使用</button></div>
+        </template>
         <form id="volc-form" class="form-grid" hidden>
           <label id="volc-api-key">API Key <input name="apiKey" type="password" autocomplete="off" maxlength="1024"></label>
           <label>音色 ID <input name="speaker" type="text" required maxlength="160"></label>

@@ -35,6 +35,45 @@ test('shared recognition migrates legacy caption settings and SenseVoice microph
 import { setTimeout } from 'node:timers/promises';
 import { createWindowsAgentVoice, launchWindowsAgentVoice } from '../desktop/windows-agent-voice.js';
 
+test('Windows routes echo-cancelled PCM to the selected recognizer and keeps the legacy capture on fallback', async t => {
+  for (const settings of [{ engine: 'system' }, { engine: 'sensevoice', python: 'python.exe', modelDirectory: 'model' }]) {
+    const children = [];
+    const voice = createWindowsAgentVoice({
+      senseVoiceScript: 'worker.py', captureBinary: 'capture.exe',
+      capture: { start: async () => false, stop() {} },
+      interrupt: () => assert.fail('no barge-in without echo cancellation'),
+      send: () => assert.fail('no transcript expected'),
+      onState() {},
+      launch(program, args, options) {
+        assert.equal(options.windowsHide, true);
+        const child = new EventEmitter();
+        child.stdin = new PassThrough();
+        child.stdout = new PassThrough();
+        child.kill = t.mock.fn();
+        children.push({ child, program, args });
+        return child;
+      },
+    });
+    t.after(() => {
+      voice.stop();
+      for (const { child } of children) child.stdout.end();
+    });
+    voice.start({ sessionId: 'bound' }, settings);
+    const [first] = children;
+    assert.equal(first.program, settings.python || 'capture.exe');
+    assert.equal(first.args.at(-1), '--agent-pcm');
+    first.child.stdout.write('{"type":"ready"}\n');
+    await setTimeout(0);
+    assert.equal(first.child.kill.mock.callCount(), 1);
+    assert.equal(voice.state().canInterrupt, false);
+    if (settings.engine === 'sensevoice') {
+      assert.deepEqual(children[1].args.slice(-3), ['--capture', 'capture.exe', '--microphone']);
+    } else {
+      assert.match(children[1].program, /powershell\.exe$/);
+    }
+  }
+});
+
 function fixture(t, send = async () => {}) {
   const children = [];
   const states = [];

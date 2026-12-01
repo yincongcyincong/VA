@@ -61,9 +61,10 @@ export function captionRecognition(value) {
   return { recognitionEngine: value.engine, recognitionPython: value.python, recognitionModelDirectory: value.modelDirectory };
 }
 
-export function senseVoiceMicrophone(config, script, binary, launch) {
+export function senseVoiceMicrophone(config, script, binary, launch, pcm = false) {
   if (!config.python || !config.modelDirectory || !script || !binary)
     throw new ControlError('ASR_SETUP', '请在「语音 → 语音识别」配置 Python 和 SenseVoice 模型目录。');
-  return launch(config.python, ['-I', '-u', '-X', 'utf8', script, config.modelDirectory,
-    '--capture', binary, '--microphone'], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  const input = pcm ? ['--agent-pcm'] : ['--capture', binary, '--microphone'];
+  return launch(config.python, ['-I', '-u', '-X', 'utf8', script, config.modelDirectory, ...input],
+    { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
 }

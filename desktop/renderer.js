@@ -3,11 +3,14 @@ import { createVoice } from './voice.js';
 import { textSpeechDuration } from './speech-motion.js';
 import { createDoubaoPlayback } from './doubao-playback.js';
 import { dialoguePages } from './dialogue-text.js';
+import { createAgentMicrophone } from './agent-microphone.js';
 
 const stage = document.getElementById('stage');
 const notice = document.getElementById('notice');
 const nameplate = document.getElementById('character-name');
 const voice = createVoice();
+const microphone = createAgentMicrophone({ write: window.va.agentAudio, lost: window.va.agentAudioLost });
+window.va.onAgentAudioStop(id => microphone.stop(id));
 let avatar;
 let portrait = false;
 let motionPlayback;
@@ -183,6 +186,7 @@ stage.addEventListener('pointerup', event => {
 });
 window.va.onCommand(async command => {
   switch (command.type) {
+    case 'agent-audio-start': return await microphone.start(command.captureId);
     case 'doubao-dance':
       if (motionPlayback) return false;
       if (command.replaceDance) doubao.stopDance();

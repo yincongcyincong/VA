@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ControlError } from '../lib/control.js';
+import { pcmToWav } from './speech.js';
 
 const endpoint = 'https://openspeech.bytedance.com/api/v3/tts/unidirectional';
 const sampleRate = 24_000;
@@ -47,23 +48,6 @@ async function* packets(body) {
   if ((pending + decoder.decode()).trim()) throw new Error('Interrupted response');
 }
 
-function toWav(chunks, length) {
-  const header = Buffer.alloc(44);
-  header.write('RIFF');
-  header.writeUInt32LE(36 + length, 4);
-  header.write('WAVEfmt ', 8);
-  header.writeUInt32LE(16, 16);
-  header.writeUInt16LE(1, 20);
-  header.writeUInt16LE(1, 22);
-  header.writeUInt32LE(sampleRate, 24);
-  header.writeUInt32LE(sampleRate * 2, 28);
-  header.writeUInt16LE(2, 32);
-  header.writeUInt16LE(16, 34);
-  header.write('data', 36);
-  header.writeUInt32LE(length, 40);
-  return Buffer.concat([header, ...chunks], header.length + length);
-}
-
 export async function volcSpeech(text, config, signal, { rate = 0, volume = 0 } = {}) {
   const key = volcKey(config);
   if (!key) throw new ControlError('VOICE_CONFIG', '请先填写火山 TTS 的 API Key。');
@@ -100,7 +84,7 @@ export async function volcSpeech(text, config, signal, { rate = 0, volume = 0 } 
       if (code === 20000000) break;
     }
     if (!length || length % 2 !== 0) throw new Error('Incomplete PCM');
-    return toWav(audio, length);
+    return pcmToWav(audio, length, sampleRate);
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof ControlError) throw error;

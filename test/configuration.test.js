@@ -92,6 +92,22 @@ test('role voice settings share the global API key and runtime but keep their ow
   assert.equal(voiceForModel(global, cover).provider, 'system');
 });
 
+test('reference TTS settings support both global services and role-specific recordings', () => {
+  const set = (target, value) => parseConfigCommand({ operation: 'set', target, value }).value;
+  for (const provider of ['gpt-sovits', 'cosyvoice2']) {
+    const settings = { endpoint: 'http://127.0.0.1:50000/tts', referenceAudio: '/voice.wav', referenceText: '录音原文' };
+    assert.deepEqual(set('voice', { provider, [provider]: settings }), { provider, [provider]: settings });
+    assert.throws(() => set('voice', { [provider]: { endpoint: 'file:///example' } }), { code: 'CONFIG_VALUE' });
+    assert.throws(() => set('model-voice', { voice: { [provider]: { endpoint: settings.endpoint } } }), { code: 'CONFIG_VALUE' });
+    const voice = { provider, [provider]: { referenceAudio: '/role.wav', referenceText: '当前角色' } };
+    const base = { [provider]: settings, zipvoice: { referenceAudio: '', referenceText: '' }, volc: {} };
+    const profile = modelVoiceProfile(base, set('model-voice', { voice }).voice);
+    assert.deepEqual(profile[provider], voice[provider]);
+    assert.deepEqual(voiceForModel({ ...base, modelVoices: { cover: profile } }, 'cover')[provider],
+      { ...voice[provider], endpoint: settings.endpoint });
+  }
+});
+
 test('agent updates preserve inactive channels and store the role prompt apart from agent configuration', async () => {
   const before = {
     mode: 'local',
