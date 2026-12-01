@@ -13,8 +13,8 @@ const sideSteps = {
   left: [home, home, sideFollow(-1), home, home, sideOut(1), sideOut(1), sideOut(1), home],
 };
 const kneeSteps = {
-  right: [home, [-.030, .23, .27], home, home, home],
-  left: [home, home, home, [.030, .23, .27], home],
+  right: [home, [-.024, .19, .23], home, home, home],
+  left: [home, home, home, [.024, .19, .23], home],
 };
 const forwardTap = [0, 0, .22];
 const backTap = [0, 0, -.17];
@@ -30,15 +30,22 @@ function danceFeet(steps, beat, lift, strength) {
     const start = track[index];
     const end = track[index + 1];
     const t = phase - index;
-    const ease = t * t * (3 - 2 * t);
+    const ease = t ** 3 * (10 + t * (-15 + 6 * t));
     const arc = start === end ? 0 : Math.sin(t * Math.PI) ** 2;
     const [x, y, z] = start.map((value, axis) => (value + (end[axis] - value) * ease) * strength);
     return [x, y + arc * lift * strength, z, y * .85 + arc * .17 * strength];
   }
   const right = sample(steps.right);
   const left = sample(steps.left);
-  return { right, left, shift: (right[0] + left[0]) * .5 + (right[1] - left[1]) * .42,
-    sink: (.027 + Math.max(right[1], left[1]) * .065) * strength };
+  const liftBalance = (right[1] - left[1]) / .075;
+  const leftLoad = .5 + .38 * Math.tanh(liftBalance);
+  const rightLoad = 1 - leftLoad;
+  return {
+    right, left,
+    shift: right[0] * rightLoad + left[0] * leftLoad + (leftLoad - .5) * .13 * strength,
+    advance: .58 * (right[2] * rightLoad + left[2] * leftLoad),
+    sink: .016 * strength + Math.max(right[1], left[1]) * .025,
+  };
 }
 
 function dancePose(sway, step, strength, travel, yaw, offsets) {
@@ -166,28 +173,28 @@ export function danceMotion(action, elapsed, strength) {
         hips: [0, -.08 * sweep, -.11 * sweep],
         chest: [.045 * accent, .16 * sweep, .08 * sweep],
         head: [0, -.12 * sweep, -.10 * sweep],
-        rightArm: [-.17 + .24 * sweep, -.31, -.35 - .24 * sweep],
-        leftArm: [-.17 - .24 * sweep, .31, .35 - .24 * sweep],
-        rightElbow: [0, .08, -.41 + .23 * sweep - .12 * accent],
-        leftElbow: [0, -.08, .41 + .23 * sweep + .12 * accent],
+        rightArm: [-.06, .18 - .18 * sweep, -.17 - .25 * sweep],
+        leftArm: [-.06, -.18 - .18 * sweep, .17 - .25 * sweep],
+        rightElbow: [0, .04, -.32 + .17 * sweep - .10 * accent],
+        leftElbow: [0, -.04, .32 + .17 * sweep + .10 * accent],
         rightWrist: [0, .17, .18 * accent],
         leftWrist: [0, -.17, -.18 * accent],
       });
-      return { ...pose, feet: danceFeet(sideSteps, beat, .050, strength) };
+      return { ...pose, y: 0, feet: danceFeet(sideSteps, beat, .050, strength) };
     }
     case 'dance-knee-lift': {
       const beat = elapsed / .40;
       const swing = Math.sin(beat * Math.PI / 2);
       const pose = dancePose(swing, 0, strength, 0, -.09 * swing, {
-        torso: [.065 * swing ** 2, .15 * swing, 0],
-        chest: [0, .10 * swing, .04 * swing],
-        head: [-.07 * swing ** 2, -.12 * swing, 0],
-        rightArm: [.29 * swing, -.18, -.20 + .12 * swing],
-        leftArm: [-.29 * swing, .18, .20 + .12 * swing],
-        rightElbow: [0, .15, -.48 + .27 * swing],
-        leftElbow: [0, -.15, .48 + .27 * swing],
+        torso: [.06 * swing ** 2, .11 * swing, 0],
+        chest: [0, .09 * swing, .04 * swing],
+        head: [-.055 * swing ** 2, -.12 * swing, 0],
+        rightArm: [-.04, .11 - .36 * swing, .20 + .10 * swing],
+        leftArm: [-.04, -.11 - .36 * swing, -.20 + .10 * swing],
+        rightElbow: [0, .09, -.40 + .15 * swing],
+        leftElbow: [0, -.09, .40 + .15 * swing],
       });
-      return { ...pose, feet: danceFeet(kneeSteps, beat, .018, strength) };
+      return { ...pose, y: 0, feet: danceFeet(kneeSteps, beat, .022, strength) };
     }
     case 'dance-front-back': {
       const beat = elapsed / .45;
@@ -198,14 +205,14 @@ export function danceMotion(action, elapsed, strength) {
         torso: [-.085 * reach, .13 * switchSide, 0],
         chest: [.035 * reach, -.16 * switchSide, .05 * switchSide],
         head: [0, -.15 * switchSide, -.08 * reach],
-        rightArm: [-.19 - .20 * reach, -.22, -.40 + .14 * switchSide],
-        leftArm: [-.19 + .20 * reach, .22, .40 + .14 * switchSide],
-        rightElbow: [0, .12, -.35 - .21 * reach],
-        leftElbow: [0, -.12, .35 - .21 * reach],
+        rightArm: [-.06, .11 - .25 * reach, .03 + .19 * switchSide],
+        leftArm: [-.06, -.11 - .25 * reach, -.03 + .19 * switchSide],
+        rightElbow: [0, .10, -.30 - .18 * reach],
+        leftElbow: [0, -.10, .30 - .18 * reach],
         rightWrist: [0, .15, -.16 * reach],
         leftWrist: [0, -.15, -.16 * reach],
       });
-      return { ...pose, feet: danceFeet(tapSteps, beat, .060, strength) };
+      return { ...pose, y: 0, feet: danceFeet(tapSteps, beat, .060, strength) };
     }
     default: return still;
   }
