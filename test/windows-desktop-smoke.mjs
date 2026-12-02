@@ -7,6 +7,25 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
+test('Windows dancing restores hips, knees and ankles after completing or stopping',
+  { skip: process.platform !== 'win32' || !!process.env.VA_TEST_ASAR, timeout: 60_000 }, async t => {
+    const { default: electron } = await import('electron');
+    const profile = await mkdtemp(join(tmpdir(), 'va-windows-dance-recovery-'));
+    t.after(async () => {
+      assert.equal(dirname(profile), tmpdir());
+      await rm(profile, { recursive: true, force: true });
+    });
+    const root = fileURLToPath(new URL('../', import.meta.url));
+    const fixture = fileURLToPath(new URL('./fixtures/windows-dance-recovery.mjs', import.meta.url));
+    const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+    try {
+      await promisify(execFile)(electron, [fixture, root, profile], { cwd: profile, env, windowsHide: true, timeout: 55_000 });
+    } catch (error) {
+      const result = await readFile(join(profile, 'result.json'), 'utf8').catch(() => '');
+      throw new Error(result || error.stderr || error.message, { cause: error });
+    }
+  });
+
 test('Windows desktop supports camera, independent playback, music dance and integration settings',
   { skip: process.platform !== 'win32', timeout: 90_000 }, async t => {
     const { default: electron } = await import('electron');
