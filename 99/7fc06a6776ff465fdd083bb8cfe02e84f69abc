@@ -1,0 +1,23 @@
+AGENTS.md
+  s_81f0acf3dd8e52::t_70ceb31e39729b 76
+assets/models/ATTRIBUTION.md
+  s_81f0acf3dd8e52::t_8ff96d3eabc303 5,7
+test/models.test.js
+  s_81f0acf3dd8e52::t_1a89c05c9b9ee1 202-206,208,210,212-251
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612021111.44",
+  "base_commit_sha": "997fc06a6776ff465fdd083bb8cfe02e84f69abc",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
