@@ -102,6 +102,8 @@ export async function loadAvatar(stage, model) {
   }
   const { object: mesh, textureWarning, clips, vrm, pmxMorphs, vrmExpressions, skirtMotion } = asset;
   const origin = modelRoot.position.clone();
+  const coverAvatar = model.builtIn && vrm?.meta?.name === 'VA 封面角色';
+  if (coverAvatar) camera.fov = 22;
   const portraitModel = pmx || Boolean(vrm);
   const head = vrm?.humanoid?.getNormalizedBoneNode('head');
   const chest = vrm?.humanoid?.getNormalizedBoneNode('chest') ?? vrm?.humanoid?.getNormalizedBoneNode('spine');
@@ -145,7 +147,8 @@ export async function loadAvatar(stage, model) {
         : Math.max(height * 1.14, width * 1.14 / aspect);
     const depth = pmx ? 0 : (bounds.max.z - bounds.min.z) * 0.6;
     const distance = Math.max(2, span / (2 * Math.tan(THREE.MathUtils.degToRad(targetCamera.fov / 2))) + depth);
-    targetCamera.position.set(distance * 0.075, targetY + distance * 0.025, distance);
+    const offset = coverAvatar ? 0 : distance;
+    targetCamera.position.set(offset * 0.075, targetY + offset * 0.025, distance);
     targetCamera.lookAt(0, targetY, 0);
     targetCamera.updateProjectionMatrix();
     return targetY;
