@@ -32,6 +32,8 @@ va actions --config-path --json
 
 ## 把用户意图翻译成配置
 
+内置动作定义、程序曲线、手部和腿部求解参数见 [动作预设配置](motion-presets.md)。
+
 在已有 JSON 的 `actions` 和 `expressions` 对象中增加或更新条目，保留用户的其他动作和表情。动作和表情编号以小写英文字母开头，后续可用小写字母、数字或连字符，最长 40 个字符。
 
 用 `va actions --json` 中的 `categories` 查看类别编号。自定义动作可通过 `category` 加入现有类别，省略时显示在「自定义」。`va actions --category 说话 --supported` 可筛选当前模型支持的说话动作。
@@ -40,6 +42,8 @@ va actions --config-path --json
 | --- | --- |
 | 把挥手、飞吻或跳舞改成自己的表演 | 用 `motion` 复用内置动作，加上 `seconds` 和默认 `expression` |
 | 做一个新的姿势，例如歪头打招呼 | 用 `bones` 为模型已有骨骼添加 X、Y、Z 轴的角度偏移。角度单位为度，取值 −180 到 180 |
+| 编排从一个姿势过渡到下一个姿势的舞步 | 用 `timeline.keyframes` 设置骨骼姿势、位移和转身 |
+| 让同一句「比心」在不同模型上用不同姿势 | 用 `models` 按 `va model --json` 返回的 `modelKey` 覆盖时间轴、手臂底姿势或手腕扭转分配 |
 | 播放模型里录好的完整动作 | 把 `clip` 设为 `model.clips` 中的原名，并填写播放时长 |
 | 让角色做新的表情 | 在 `expressions` 中为模型的表情目标指定 0 至 1 的权重 |
 
@@ -68,6 +72,50 @@ va actions --config-path --json
 ```
 
 `seconds` 的范围是 0.25 到 30。表情的目标分组用 `pmx`、`vrm` 或通用模型的 `morphs`。模型没有目标时，按实际支持情况选一个可用效果。模型带有 `Run` 片段时，动作也可以直接写成 `{"label":"小跑","seconds":3,"clip":"Run"}`。
+
+## 按模型调整比心和舞步
+
+内置比心姿势保存在 [动作预设](../config/action-presets.json)。在自己的 `performance.json` 中覆盖某个模型时，只需写该模型要改的字段。比如把 Claude 比心时向前臂分配扭转的比例调到默认值的一半：
+
+```json
+{
+  "actions": {
+    "pose-heart": {
+      "models": {
+        "builtin:Claude": { "wristRoll": 0.5 }
+      }
+    }
+  }
+}
+```
+
+- `models` 的键用 `va model --json` 返回的 `modelKey`，包括内置模型的 `builtin:` 前缀。为某个模型填 `null` 可取消它的专用配置，`models: null` 可取消该动作的所有模型专用配置。
+- `armBase: "idle"` 让时间轴从待机手臂姿势开始，`"motion"` 沿用所选动作的手臂。程序生成的动作可用 `wristRoll` 把手腕扭转分给前臂，范围为 0 到 1。
+- `timeline.keyframes` 最多 120 帧，`at` 是从 0 到 1 的动作进度，按递增顺序填写。每根骨骼在自己的关键帧之间插值，在首尾之外保持最近的姿势。`bones` 内填局部旋转，可用 XYZ 角度或 XYZW 四元数。
+- `root` 可填写 `[x, y, z, yaw]`，前三项以角色身高为单位，向右、向上、向前为正，`yaw` 是绕 Y 轴的角度。`fadeIn` 和 `fadeOut` 按秒设置，填 0 可直接使用关键帧结果。
+- 设为 `category: "dance"` 后，自定义时间轴会出现在常规舞蹈目录。指定 `motion` 可在已有动作上编排。省略 `motion` 时以待机为底，适合独立编辑舞步。
+
+下面的四秒舞步用手臂、腿部和根节点共同完成一次侧移转身。骨骼编号以当前模型的 `bones` 清单为准。
+
+```json
+{
+  "actions": {
+    "side-turn": {
+      "label": "侧移转身",
+      "category": "dance",
+      "seconds": 4,
+      "timeline": {
+        "fadeOut": 0,
+        "keyframes": [
+          { "at": 0, "bones": { "rightArm": [0, 0, 50], "rightLeg": [0, 0, 0] }, "root": [0, 0, 0, 0] },
+          { "at": 0.5, "bones": { "rightArm": [0, 0, 20], "rightLeg": [0, 0, 18] }, "root": [0.2, 0, 0, 180] },
+          { "at": 1, "bones": { "rightArm": [0, 0, 50], "rightLeg": [0, 0, 0] }, "root": [0, 0, 0, 360] }
+        ]
+      }
+    }
+  }
+}
+```
 
 ## 重载、验证和试演
 

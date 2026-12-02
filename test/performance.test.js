@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bone, Group, Quaternion, Vector3 } from 'three';
 import { actions, danceActions } from '../desktop/actions.js';
+import { createAnimationTimeline } from '../desktop/animation-timeline.js';
 import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt,
   localizeRolePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
 import { danceMotion } from '../desktop/dance-motion.js';
 import { createFootwork } from '../desktop/footwork.js';
-import { compilePerformance, describePerformance, performanceDefaults } from '../desktop/performance-config.js';
+import { compileAnimation } from '../desktop/motion-rig.js';
+import { compilePerformance, describePerformance, mergePerformanceActions, performanceDefaults,
+  resolvePerformanceAction } from '../desktop/performance-config.js';
 import { blendMouthMotion, createSpeechMotion, smoothMouthWeight, textSpeechDuration } from '../desktop/speech-motion.js';
 
 const model = { mode: 'vrm', clips: [], bones: ['head'], motions: Object.keys(actions), morphs: ['happy'] };
@@ -37,6 +40,80 @@ test('custom actions retain dialogue and require model clips and bones', () => {
   assert.throws(() => compilePerformance({ actions: { wave: { category: 'unknown' } } }), /category/);
   assert.throws(() => compilePerformance({ actions: { wave: { bones: { head: [181, 0, 0] } } } }), /bones/);
   assert.throws(() => compilePerformance({ expressions: { smile: { vrm: { happy: 2 } } } }), /权重/);
+});
+
+test('model-specific settings inherit defaults and can be overridden independently', () => {
+  const patch = mergePerformanceActions({ 'pose-heart': { models: { 'builtin:Claude': { wristRoll: .4 } } } }, {
+    'pose-heart': { models: { 'builtin:Qwen': { timeline: null, armBase: 'motion' } } },
+    'heart-photo': { label: '比心留影', seconds: 3, motion: 'pose-heart' },
+  });
+  const { actions } = compilePerformance({ actions: patch });
+  const resolve = (id, modelKey) => resolvePerformanceAction(actions[id], { modelKey });
+  assert.equal(resolve('pose-heart', 'builtin:Qwen').timeline, null);
+  assert.equal(resolve('pose-heart', 'builtin:Claude').wristRoll, .4);
+  assert.equal(resolve('heart-photo', 'builtin:Claude').wristRoll, .4);
+  assert.equal(resolve('heart-photo', 'Claude').wristRoll, undefined);
+  assert.equal(resolve('heart-photo', 'builtin:Kimi').timeline.keyframes.length, 1);
+  assert.throws(() => compilePerformance({ actions: { wave: { models: { Bad: 42 } } } }), /models/);
+});
+
+test('a configured dance interpolates bone rotations and root motion and respects model compatibility', () => {
+  const definitions = compilePerformance({ actions: { 'custom-step': {
+    label: '自定义舞步', seconds: 4, category: 'dance',
+    timeline: { fadeIn: 0, keyframes: [
+      { at: 0, bones: { head: [0, 0, 0] }, root: [0, 0, 0, 0] },
+      { at: .5, bones: { rightArm: [0, 0, 0, 1] } },
+      { at: 1, bones: { head: [0, 90, 0] }, root: [.4, 0, 0, 360] },
+    ] },
+    models: { 'Example VRM': { timeline: { keyframes: [{ at: 0, bones: { head: [0, 0, 0] } }] } } },
+  } } });
+  assert.equal(describePerformance(definitions, model).actions['custom-step'].supported, false);
+  assert.equal(describePerformance(definitions, { ...model, modelKey: 'Example VRM' }).actions['custom-step'].supported, true);
+  const bones = new Map([['head', new Bone()], ['rightArm', new Bone()]]);
+  const animation = createAnimationTimeline(definitions.actions['custom-step'].timeline, bones);
+  const root = animation.apply(.5, .5, () => {});
+  assert.deepEqual(root.toArray(), [.1, 0, 0, 90]);
+  const expected = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 8);
+  assert.ok(bones.get('head').quaternion.angleTo(expected) < 1e-6);
+  assert.ok(bones.get('rightArm').quaternion.angleTo(new Quaternion()) < 1e-6);
+  const frame = { at: .5, bones: { head: [0, 0, 0] } };
+  assert.throws(() => compilePerformance({ actions: { wave: { timeline: { keyframes: [frame, frame] } } } }), /\.at/);
+});
+
+test('shipped motion profiles and configurable procedural curves share the same sampler', () => {
+  const defaultCatalog = compilePerformance({});
+  assert.equal(Object.keys(defaultCatalog.actions).length, 29);
+  assert.ok(Object.values(defaultCatalog.actions).every(action => action.animation && action.motion));
+  const patch = {
+    'dance-side': { animation: { dance: { pose: { x: 'strength * 0.2' } } } },
+    idle: { seconds: 4, animation: { signals: { look: '0.5 * sin(tau * progress)' } } },
+    'pose-heart': { animation: { signals: { heart: 0 } }, models: {
+      'builtin:Qwen': { animation: { signals: { heart: 'strength * 0.5' } } },
+    } },
+  };
+  const catalog = compilePerformance({ actions: patch });
+  const side = catalog.actions['dance-side'];
+  const result = danceMotion(side.motion, .3, .5, 1, undefined, side.animation);
+  assert.equal(result.x, .1);
+  assert.ok(result.feet);
+  assert.equal(catalog.actions.idle.seconds, 4);
+  const base = catalog.actions['pose-heart'];
+  const variant = resolvePerformanceAction(base, { modelKey: 'builtin:Qwen' });
+  const sampleHead = action => {
+    let head;
+    compileAnimation(action.animation).sample({ strength: 1, sway: 0, gesture_tilt: 0 }, (bone, x, y, z) => {
+      if (bone === 'head') head = z;
+    });
+    return head;
+  };
+  assert.equal(sampleHead(base), 0);
+  assert.equal(sampleHead(variant), .07);
+  assert.throws(() => compilePerformance({ actions: { wave: {
+    animation: { signals: { wave: 'process.exit()' } },
+  } } }), /曲线/);
+  assert.throws(() => compilePerformance({ actions: { 'dance-side': {
+    animation: { dance: { feet: { right: [[0, 0, 0]] } } },
+  } } }), /程序动作配置/);
 });
 
 test('the current character and supported catalog drive input and reply actions', () => {
