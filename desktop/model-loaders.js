@@ -52,6 +52,10 @@ async function loadGltf(manager, model, renderer) {
         stabilizeGarmentWeights(vrm);
         if (!extensions?.VRMC_springBone?.springs?.length) skirtMotion = createSkirtMotion(vrm);
       }
+      if (model.platform === 'win32' && model.builtIn) {
+        const { stabilizeWindowsFootwear } = await import('./windows-footwear.js');
+        stabilizeWindowsFootwear(vrm);
+      }
       const expressions = extensions?.VRMC_vrm?.expressions;
       const vrmExpressions = expressions && { ...expressions.custom, ...expressions.preset };
       return { object: vrm.scene, clips: asset.animations, vrm, vrmExpressions, skirtMotion };

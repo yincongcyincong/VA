@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Group, Quaternion, Vector3 } from 'three';
+import { actions, danceActions } from '../desktop/actions.js';
+import { createWindowsFootwork, windowsDanceMotion } from '../desktop/windows-dance-motion.js';
+
+function fixture() {
+  const body = new Group(), hips = new Group();
+  hips.position.y = .9; body.add(hips);
+  const rig = { hips };
+  for (const [side, sign] of [['right', -1], ['left', 1]]) {
+    const upper = new Group(), knee = new Group(), foot = new Group();
+    hips.add(upper); upper.add(knee); knee.add(foot);
+    upper.position.x = sign * .1; knee.position.y = -.45; foot.position.y = -.45;
+    rig[side + 'Leg'] = upper; rig[side + 'Knee'] = knee; rig[side + 'Foot'] = foot;
+  }
+  const anchors = Object.fromEntries(['right', 'left'].map(side => [side, rig[side + 'Foot'].getWorldPosition(new Vector3())]));
+  return { body, hips, rig, anchors, footwork: createWindowsFootwork(rig, body) };
+}
+
+test('every Windows dance includes both legs, maintains support, and removes free root drift', () => {
+  for (const action of ['dance', ...danceActions]) {
+    let rightLift = 0, leftLift = 0;
+    for (let time = 0; time <= actions[action].seconds; time += .017) {
+      const pose = windowsDanceMotion(action, time, 1);
+      assert.ok(pose.feet, action);
+      assert.equal(pose.x, 0, action); assert.equal(pose.y, 0, action);
+      assert.ok(Math.min(pose.feet.right[1], pose.feet.left[1]) < 1e-8, action + ' needs a planted foot');
+      assert.ok(pose.feet.sink >= .035 && pose.feet.sink < .1, action);
+      rightLift = Math.max(rightLift, pose.feet.right[1]);
+      leftLift = Math.max(leftLift, pose.feet.left[1]);
+    }
+    assert.ok(rightLift > .08 && leftLift > .08, action + ' must visibly lift both legs');
+  }
+});
+
+test('Windows dance IK locks foot contacts in scene coordinates while hips shift and rotate', () => {
+  for (const action of ['dance', ...danceActions]) {
+    const { body, hips, rig, anchors, footwork } = fixture();
+    let maximumKneeBend = 0;
+    for (let time = .01; time < actions[action].seconds; time += .025) {
+      const pose = windowsDanceMotion(action, time, 1, 1, footwork.stance);
+      body.position.set(pose.feet.shift * footwork.legLength, -pose.feet.sink * footwork.legLength, pose.feet.advance * footwork.legLength);
+      body.rotation.y = pose.yaw;
+      hips.rotation.set(...(pose.offsets?.hips ?? [0, 0, 0]));
+      for (const side of ['right', 'left']) {
+        rig[side + 'Leg'].rotation.set(0, 0, 0); rig[side + 'Knee'].rotation.set(0, 0, 0);
+      }
+      footwork.apply(pose.feet);
+      for (const side of ['right', 'left']) {
+        const target = new Vector3(...pose.feet[side].slice(0, 3)).multiplyScalar(footwork.legLength).add(anchors[side]);
+        const actual = rig[side + 'Foot'].getWorldPosition(new Vector3());
+        assert.ok(actual.distanceTo(target) < .001, action + ' ' + side + ' contact drift: ' + actual.distanceTo(target));
+        maximumKneeBend = Math.max(maximumKneeBend, rig[side + 'Knee'].quaternion.angleTo(new Quaternion()));
+      }
+    }
+    assert.ok(maximumKneeBend > .25, action + ' needs visible knee motion');
+  }
+});
+
+test('Windows turns change foot headings only during steps and finish facing forward', () => {
+  const duration = actions['dance-spin'].seconds;
+  const previous = {};
+  for (let time = 0; time < duration; time += .01) {
+    const pose = windowsDanceMotion('dance-spin', time, 1);
+    for (const side of ['right', 'left']) {
+      const foot = pose.feet[side], heading = pose.feet.heading[side];
+      if (foot[1] === 0 && previous[side]?.planted) assert.equal(heading, previous[side].heading);
+      previous[side] = { planted: foot[1] === 0, heading };
+    }
+  }
+  const final = windowsDanceMotion('dance-spin', duration, 1);
+  assert.equal(final.yaw, Math.PI * 2);
+  for (const side of ['right', 'left']) {
+    assert.ok(Math.hypot(...final.feet[side].slice(0, 3)) < 1e-8);
+    assert.equal(final.feet.heading[side], Math.PI * 2);
+  }
+});
