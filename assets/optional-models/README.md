@@ -1,19 +1,18 @@
 # DeepSeek 其他形象
 
-两个形象均可下载为独立 VRM。在 VA 的「设置 → 模型库」点击「预览本机文件…」，选中下载的文件，再点击「设为桌面角色」。两款模型共用调整后的肩腰、髋部和腿部比例，以及过渡更平滑的膝部蒙皮，沿用 DeepSeek 鲸鱼娘的脸、发型、鲸尾、人形骨骼、手指动画、表情和口型。
+两套 V2 造型均可下载为独立 VRM。在 VA 的「设置 → 模型库」点击「预览本机文件…」，选中下载的文件，再点击「设为桌面角色」。两套模型按正、侧、背设定图调整了肩腰、髋部和腿部轮廓及皮肤颜色，修正了膝关节位置，沿用 DeepSeek 鲸鱼娘的脸、发型、鲸尾、表情和口型。[模型制作与重建说明](deepseek-reference-v2/README.md)
 
 ## 彩虹渐变细带泳装版
 
-<img src="deepseek-swimwear/preview.png" width="360" alt="DeepSeek 彩虹渐变细带泳装版在 VA 中挥手的全身预览">
+<img src="deepseek-reference-v2/swimwear-concept.png" width="640" alt="DeepSeek 彩虹泳装 V2 的正、侧、背设定图">
 
-彩虹渐变细带比基尼配有窄背带、同色包边、立体罩杯和蓝色小鲸鱼刺绣。改编版重做了肩颈、腰胯和腿部轮廓，沿用面部贴图的色阶绘制阴影，修整发丝上的浅色碎点，并将前臂与原手掌接为连续网格，改善挥手和摆拍时的过渡。[下载泳装版 VRM](deepseek-swimwear/DeepSeek-Swimwear.vrm?raw=true)
+[下载彩虹泳装 V2 VRM](deepseek-reference-v2/DeepSeek-Swimwear-Reference-V2.vrm?raw=true)
 
 ## 珍珠白蕾丝版
 
-<img src="deepseek-pearl-lace/preview.png" width="360" alt="DeepSeek 珍珠白蕾丝和过膝袜套装在 VA 中的全身预览">
-<img src="deepseek-pearl-lace/detail.png" width="360" alt="无肩带白蕾丝、半透明上缘和波浪滚边的 VA 实拍">
+<img src="deepseek-reference-v2/pearl-lace-concept.png" width="640" alt="DeepSeek 珍珠白蕾丝 V2 的正、侧、背设定图">
 
-无肩带上衣采用低杯线。罩杯主体为珍珠白内衬和花朵蕾丝，上缘用半透明菱形网纱、白色刺绣和立体波浪滚边。套装配有白色过膝袜、四条细吊袜带和浅蓝蝴蝶结。[下载珍珠白蕾丝版 VRM](deepseek-pearl-lace/DeepSeek-Pearl-Lace.vrm?raw=true)
+[下载珍珠白蕾丝 V2 VRM](deepseek-reference-v2/DeepSeek-Pearl-Lace-Reference-V2.vrm?raw=true)
 
 ## 署名与许可
 
