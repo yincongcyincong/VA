@@ -2,9 +2,9 @@
 
 ## VA 封面角色
 
-`VA Cover.vrm` 是从 VA 原始封面发展出的首版混元全身角色，使用银蓝双发髻、青绿色眼睛、银叶发夹和珍珠白立领外套。[原始封面](../app-icon.png)
+`VA Cover.vrm` 取自 VA 原始封面设计，使用银蓝双发髻、青绿色眼睛、银叶发夹和珍珠白立领外套。 [原始封面](../app-icon.png)
 
-头部与身体通过本机 Hunyuan3D-2mv 分别从四视图生成，再拼成一个全身模型。参考图的颜色烘焙到 UV 贴图，通过脚本拼接、蒙皮并导出 VRM。角色支持人形骨骼动作、眨眼、表情和元音口型。[Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D-2)
+身体和完整头部由本机 Hunyuan3D-2mv 生成。新版头部以原角色的 Tripo 正面预览为参考，补绘侧面和背面参考，并重绘正脸、侧脸和下颌至颈部的 UV 贴图。拼接后的 VRM 支持人形骨骼动作、眨眼、表情和元音口型。 [Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D-2)
 
 ## AI 娘动作版
 
