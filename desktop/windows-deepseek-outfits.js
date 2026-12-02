@@ -2,8 +2,6 @@ import { Quaternion, Vector3 } from 'three';
 import { aimLimb, worldDirection } from './limb-ik.js';
 
 const outfitNames = new Set(['DeepSeek — Rainbow Tide Swimwear', 'DeepSeek — Pearl Lace']);
-const resting = new Set(['idle', 'idle-look', 'idle-shift', 'wave', 'nod', 'happy', 'sad', 'laugh',
-  'angry', 'kiss', 'pose-heart', 'talk-natural', 'talk-lively', 'talk-thoughtful']);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const gaussian = (value, center, width) => Math.exp(-(((value - center) / width) ** 2));
 
@@ -98,8 +96,8 @@ export function createWindowsDeepSeekOutfits(vrm, rig, model) {
       for (const [bone, rotation] of saved) bone.quaternion.copy(rotation);
       saved.clear();
     },
-    stance(action, speaking = false) {
-      if (legLength < 1e-5 || !resting.has(action)) return;
+    stance() {
+      if (legLength < 1e-5) return;
       const scale = legLength;
       model.rotation.y += .22;
       model.position.x += scale * .035;

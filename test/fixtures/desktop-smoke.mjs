@@ -200,7 +200,12 @@ async function prepare() {
       globalThis.setTimeout = originalTimeout;
     }
     await command({ type: 'configuration', operation: 'set', target: 'actions', value: {
-      actions: { 'quick-wave': { label: '短挥手', motion: 'wave', seconds: 0.3 } },
+      actions: { 'quick-wave': {
+        label: '短挥手', motion: 'wave', seconds: 0.3,
+        animation: { signals: { wave: 'strength * 0.75' } },
+        timeline: { keyframes: [{ at: 0, bones: { head: [0, 0, 0] } }, { at: 1, bones: { head: [0, 0, 12] } }] },
+        models: { [status.model.modelKey]: { wristRoll: .4 } },
+      } },
     } });
     const selfiePlans = [];
     avatarWindow.webContents.send = function (...args) {
@@ -221,6 +226,10 @@ async function prepare() {
       assert.deepEqual(selfiePlans.map(({ motion, seconds, face }) => [motion, seconds, face.label]), [
         ['wave', 0.3, '微笑'], ['kiss', 2.6, '平静'],
       ]);
+      assert.equal(selfiePlans[0].animation.signals.wave, 'strength * 0.75');
+      assert.equal(selfiePlans[0].animation.hand.mode, 'aim');
+      assert.equal(selfiePlans[0].timeline.keyframes.length, 2);
+      assert.equal(selfiePlans[0].wristRoll, .4);
       await assert.rejects(command({ type: 'selfie', action: 'missing' }), { code: 'INVALID_REQUEST' });
     } finally {
       avatarWindow.webContents.send = originalSend;
