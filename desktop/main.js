@@ -87,7 +87,8 @@ const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'av
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
   'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js',
   'agent-microphone.js', 'agent-pcm-worklet.js', ...(windows ? ['windows-settings.js', 'windows-relaxed-arms.js', 'windows-dance-motion.js',
-    'windows-deepseek-outfits.js', 'windows-footwear.js'] : [])]);
+    'windows-deepseek-outfits.js', 'windows-footwear.js'] : []),
+  ...(mac ? ['grounded-dance-motion.js', 'relaxed-arms.js', 'vrm-footwear.js', 'vrm-leg-bindings.js'] : [])]);
 const captureCamera = createCameraCapture(asset);
 
 protocol.registerSchemesAsPrivileged([{
@@ -321,6 +322,9 @@ async function asset(request) {
       if (windows) {
         const { repairWindowsModelLegs } = await import('./windows-model-bindings.js');
         bytes = repairWindowsModelLegs(bytes);
+      } else if (mac) {
+        const { repairBundledModelLegs } = await import('./vrm-leg-bindings.js');
+        bytes = repairBundledModelLegs(bytes);
       }
     }
     return new Response(bytes, { headers: { 'Content-Type': mime[extension] } });
@@ -2413,7 +2417,7 @@ function publicModel({ url, format, name, builtIn, path }) {
   if (basename(path) === 'model.vrm' || basename(path) === 'model.glb') {
     name = aiGirlName(basename(dirname(path))) ?? name;
   }
-  return { url, format, name, builtIn, ...(windows ? { platform: 'win32' } : {}) };
+  return { url, format, name, builtIn, ...(mac || windows ? { platform: process.platform } : {}) };
 }
 
 function isBuiltInModel(path) {

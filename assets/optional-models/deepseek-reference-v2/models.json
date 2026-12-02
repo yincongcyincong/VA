@@ -3,14 +3,16 @@
     "file": "DeepSeek-Swimwear-Reference-V2.vrm",
     "bytes": 54978220,
     "sha256": "f9d24993057cd07cc83c0bb32fc6415e8bf7f59c206669dd228543ae2d7aec76",
-    "source": "assets\\optional-models\\deepseek-swimwear\\DeepSeek-Swimwear.vrm",
+    "source": "assets/optional-models/deepseek-swimwear/DeepSeek-Swimwear.vrm",
+    "sourceCommit": "fbc2b9e7fc36ad0fbde9619fced70eacc0ff8511",
     "meta": "DeepSeek - Rainbow Tide Reference V2 Windows"
   },
   {
     "file": "DeepSeek-Pearl-Lace-Reference-V2.vrm",
     "bytes": 51772564,
     "sha256": "341285f6e6c8ae87684ccdc1c4a04bc04de9da94c2e93265084de7a05850f000",
-    "source": "assets\\optional-models\\deepseek-pearl-lace\\DeepSeek-Pearl-Lace.vrm",
+    "source": "assets/optional-models/deepseek-pearl-lace/DeepSeek-Pearl-Lace.vrm",
+    "sourceCommit": "fbc2b9e7fc36ad0fbde9619fced70eacc0ff8511",
     "meta": "DeepSeek - Pearl Lace Reference V2 Windows"
   }
 ]

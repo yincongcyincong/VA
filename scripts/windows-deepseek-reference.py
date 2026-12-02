@@ -1,9 +1,8 @@
-"""Build Windows outfit variants from the saved front/side/back concept sheets.
+"""Build the optional DeepSeek variants from the saved front/side/back concept sheets.
 
 The original head, hair, expressions, topology and skin weights are retained.
 Body cross sections are measured in the swimwear image; its painted skin is
-sampled into linear vertex colours. This is an offline asset build, never a
-runtime modification of the macOS models. Requires numpy and Pillow.
+sampled into linear vertex colours. Requires Git history, numpy and Pillow.
 """
 
 import argparse
@@ -11,19 +10,20 @@ import hashlib
 import json
 import struct
 from pathlib import Path
+from subprocess import CalledProcessError, check_output
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / 'assets/windows-models/deepseek-reference-v2'
+OUTPUT = ROOT / 'assets/optional-models/deepseek-reference-v2'
+SOURCE_COMMIT = 'fbc2b9e7fc36ad0fbde9619fced70eacc0ff8511'
 SCALE, GROUND, FRONT, BACK, SIDE = 949., 965., 327., 1212., 824.6
 CENTER = .001952
 
 
 class Glb:
-    def __init__(self, path):
-        raw = path.read_bytes()
+    def __init__(self, raw):
         assert raw[:4] == b'glTF' and struct.unpack_from('<I', raw, 8)[0] == len(raw)
         length = struct.unpack_from('<I', raw, 12)[0]
         self.g = json.loads(raw[20:20 + length])
@@ -356,8 +356,15 @@ def rebind(asset):
                        for j, m in zip(skin['joints'], matrices)]) < 1e-6
 
 
-def build(flavour, source_path, reference, profiles):
-    a = Glb(source_path)
+def original_model(source_path):
+    spec = f'{SOURCE_COMMIT}:{source_path}'
+    try:
+        return Glb(check_output(['git', 'show', spec], cwd=ROOT))
+    except CalledProcessError as error:
+        raise SystemExit(f'Cannot read {spec}. Use a Git checkout with the original model commit.') from error
+
+
+def build(flavour, a, source_path, reference, profiles):
     src, target, landmarks = profiles
     body = a.g['meshes'][3]['primitives'][0]
     body_positions = reshape(a.read(body['attributes']['POSITION']), src, target)
@@ -428,7 +435,7 @@ def build(flavour, source_path, reference, profiles):
     a.save(OUTPUT / filename)
     return {'file': filename, 'bytes': (OUTPUT / filename).stat().st_size,
             'sha256': hashlib.sha256((OUTPUT / filename).read_bytes()).hexdigest(),
-            'source': str(source_path.relative_to(ROOT)), 'meta': meta['name']}
+            'source': source_path, 'sourceCommit': SOURCE_COMMIT, 'meta': meta['name']}
 
 
 def main():
@@ -440,10 +447,12 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     swim = Reference(OUTPUT / 'swimwear-concept.png')
     pearl = Reference(OUTPUT / 'pearl-lace-concept.png')
-    source = ROOT / 'assets/optional-models/deepseek-swimwear/DeepSeek-Swimwear.vrm'
-    profiles = body_profiles(Glb(source), swim)
-    result = [build('swimwear', source, swim, profiles),
-              build('pearl-lace', ROOT / 'assets/optional-models/deepseek-pearl-lace/DeepSeek-Pearl-Lace.vrm', pearl, profiles)]
+    swim_source = 'assets/optional-models/deepseek-swimwear/DeepSeek-Swimwear.vrm'
+    pearl_source = 'assets/optional-models/deepseek-pearl-lace/DeepSeek-Pearl-Lace.vrm'
+    swim_model = original_model(swim_source)
+    profiles = body_profiles(swim_model, swim)
+    result = [build('swimwear', swim_model, swim_source, swim, profiles),
+              build('pearl-lace', original_model(pearl_source), pearl_source, pearl, profiles)]
     (OUTPUT / 'models.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(result, ensure_ascii=False))
 

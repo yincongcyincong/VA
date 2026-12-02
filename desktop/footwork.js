@@ -28,6 +28,7 @@ export function createFootwork(rig, model) {
 
   return {
     legLength,
+    stance: legs[0].anchor.distanceTo(legs[1].anchor) / (2 * legLength),
     reset() {
       for (const { ankle, rest } of legs) ankle.quaternion.copy(rest);
     },
@@ -42,7 +43,7 @@ export function createFootwork(rig, model) {
         const anklePitch = new Quaternion().setFromAxisAngle(pitchAxis, pitch);
         // A raised foot can follow the body turn while a planted foot keeps its heading.
         const lift = Math.min(1, y / .075);
-        const ankleYaw = new Quaternion().setFromAxisAngle(vertical, heading * lift * lift);
+        const ankleYaw = new Quaternion().setFromAxisAngle(vertical, feet.heading?.[side] ?? heading * lift * lift);
         const parent = ankle.parent.getWorldQuaternion(new Quaternion());
         ankle.quaternion.copy(parent.invert().multiply(ankleYaw).multiply(anklePitch).multiply(groundRotation));
       }
