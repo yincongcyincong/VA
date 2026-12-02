@@ -177,6 +177,34 @@ async function verify() {
   await command({ type: 'stop' });
   assert.equal((await command({ type: 'status' })).performance, null);
 
+  // Every Windows dance runs through the real renderer and planted-foot path.
+  // Optional captures also exercise the user's model inside this isolated profile.
+  const { actions, danceActions } = await import(pathToFileURL(join(root, 'desktop/actions.js')).href);
+  const originalModel = (await command({ type: 'status' })).model.path;
+  if (process.env.VA_TEST_DANCE_MODEL) await command({ type: 'model', path: process.env.VA_TEST_DANCE_MODEL });
+  const avatarWindow = BrowserWindow.getAllWindows().find(window => window.webContents.getURL() === 'va-app://desktop/index.html');
+  assert.equal(await avatarWindow.webContents.executeJavaScript('(async () => (await window.va.initialModel()).platform)()'), 'win32');
+  const savePose = async name => {
+    if (!process.env.VA_TEST_DANCE_CAPTURE) return;
+    await mkdir(process.env.VA_TEST_DANCE_CAPTURE, { recursive: true });
+    const { png } = await command({ type: 'photo' });
+    await writeFile(join(process.env.VA_TEST_DANCE_CAPTURE, name + '.png'), Buffer.from(png, 'base64'));
+  };
+  await savePose('idle');
+  for (const action of ['dance', ...danceActions]) {
+    const state = await command({ type: 'status' });
+    assert.ok(state.model.motions.includes(action), action);
+    const job = await command({ type: 'perform', action, wait: false });
+    await until(async () => (await command({ type: 'status' })).performance?.id === job.id, action + ' started');
+    await delay(650);
+    await savePose(action + '-a');
+    await delay(650);
+    await savePose(action + '-b');
+    assert.equal((await command({ type: 'status' })).state, 'ready');
+    await command({ type: 'stop' });
+  }
+  if (process.env.VA_TEST_DANCE_MODEL) await command({ type: 'model', path: originalModel });
+
   // Exercise the Windows model settings and real dance/pause lifecycle with
   // classification events; audio stays synthetic and no hardware is opened.
   await command({ type: 'configuration', operation: 'set', target: 'agent', value: { mode: 'astrbot' } });

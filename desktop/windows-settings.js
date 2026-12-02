@@ -7,6 +7,7 @@ const languageName = language => new Intl.DisplayNames([currentLanguage()], { ty
 
 export function prepareWindowsRecognition(config) {
   const form = document.getElementById('speech-recognition-form');
+  form.classList.add('windows-recognition');
   const languages = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR', 'de-DE', 'es-ES'];
   if (!form.elements.language) {
     const label = document.createElement('label');

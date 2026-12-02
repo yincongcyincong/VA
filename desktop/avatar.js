@@ -174,8 +174,13 @@ export async function loadAvatar(stage, model) {
   const rig = Object.fromEntries(Object.entries(pmxBones).map(([key, name]) => [key, pmx
     ? mesh.skeleton?.getBoneByName(name) ?? mesh.skeleton?.getBoneByName(name.replace(/D$/u, ''))
     : vrm?.humanoid?.getNormalizedBoneNode(humanoid[key])]));
-  const footwork = createFootwork(rig, modelRoot);
+  const windowsDance = model.platform === 'win32' ? await import('./windows-dance-motion.js') : undefined;
+  const footwork = windowsDance ? windowsDance.createWindowsFootwork(rig, modelRoot) : createFootwork(rig, modelRoot);
   const supportedArmRig = Boolean(vrm && rig.leftArm && rig.rightArm);
+  const relaxWindowsArms = model.platform === 'win32' && supportedArmRig
+    ? (await import('./windows-relaxed-arms.js')).createWindowsRelaxedArms(rig, modelRoot) : undefined;
+  const windowsOutfit = model.platform === 'win32' && vrm
+    ? (await import('./windows-deepseek-outfits.js')).createWindowsDeepSeekOutfits(vrm, rig, modelRoot) : undefined;
   const proceduralIdle = supportedArmRig && !defaultClip;
   const rightBindDrop = vrm ? armBindDrop(rig.rightArm, rig.rightElbow) : 0;
   const leftBindDrop = vrm ? armBindDrop(rig.leftArm, rig.leftElbow) : 0;
@@ -300,7 +305,15 @@ export async function loadAvatar(stage, model) {
     procedural = Boolean(vrm && !clip && (action !== 'idle' || proceduralIdle));
     for (const [bone, rotation] of lastCustomPose) bone.rotation.copy(rotation);
     lastCustomPose.clear();
+    windowsOutfit?.reset();
     mixer?.update(dt);
+    if (model.platform === 'win32' && procedural) {
+      // These joints have no idle rotate() call. Rebuild their base pose each
+      // frame so transition blending decays toward rest instead of feeding
+      // the previous blended rotation back into itself after a dance ends.
+      if (rig.hips) rig.hips.rotation.copy(vrmRest.get(rig.hips));
+      footwork?.reset();
+    }
     const actionStyle = speechActionStyles[action];
     const style = actionStyle ?? speech?.style;
     if (speech && (!speech.sample || style !== speech.sampleStyle)) {
@@ -340,7 +353,8 @@ export async function loadAvatar(stage, model) {
     const throwKiss = kiss * releaseKiss(motionTime);
     const chuckle = Math.sin(motionTime * 9) * laugh;
     const strideScale = model.builtIn ? garmentFootworkScale(vrm, action) : 1;
-    const dance = danceMotion(action, motionTime, strength, strideScale);
+    const dance = windowsDance ? windowsDance.windowsDanceMotion(action, motionTime, strength, strideScale, footwork?.stance)
+      : danceMotion(action, motionTime, strength, strideScale);
     const { sway, pulse, rightStep, leftStep, rightLift, leftLift } = dance;
     const feet = footwork && (pmx || procedural) ? dance.feet : undefined;
     const weightShift = feet ? feet.shift * footwork.legLength : 0;
@@ -387,6 +401,8 @@ export async function loadAvatar(stage, model) {
         if (rotation) rotation.set(rotation.x + pitch, rotation.y + yaw, rotation.z + roll);
       }
     }
+    const outfitFeet = procedural && !offsets ? windowsOutfit?.stance(action, Boolean(speech)) : undefined;
+    if (procedural && relaxWindowsArms) relaxWindowsArms(action, Boolean(speech));
     if (motionTransition) {
       const decay = 1 - smooth((now - motionTransition.start) / motionTransition.duration);
       if (decay === 0) motionTransition = undefined;
@@ -399,9 +415,11 @@ export async function loadAvatar(stage, model) {
       }
     }
     if (feet) footwork.apply(feet);
+    else if (outfitFeet) windowsOutfit.plant(outfitFeet);
     else if (pmxFeetAnimated) footwork.reset();
     pmxFeetAnimated = Boolean(pmx && feet);
     if (!clip) handGestures.apply(action, motionTime, strength);
+    if (procedural) windowsOutfit?.wrists();
 
     const fade = 1 - Math.exp(-dt * 19);
     const blinkTime = now % 4.6;
@@ -504,7 +522,8 @@ export async function loadAvatar(stage, model) {
         (rig.rightArm && ['wave', 'pose', 'pose-hero', 'kiss', 'angry'].includes(id)) ||
         (rig.leftArm && rig.rightArm && ['pose-heart', 'idle-stretch'].includes(id)) ||
         (rig.torso && ['bow', 'laugh', 'idle-shift'].includes(id)) ||
-        (rig.leftArm && rig.rightArm && rig.torso && id.startsWith('dance') && (!Object.hasOwn(footworkDanceActions, id) || footwork))),
+        (rig.leftArm && rig.rightArm && rig.torso && id.startsWith('dance') &&
+          (model.platform === 'win32' ? footwork : (!Object.hasOwn(footworkDanceActions, id) || footwork)))),
       mouthSync: pmx ? Object.hasOwn(mesh.morphTargetDictionary ?? {}, 'あ') : vrmMouthSync,
     },
     mount() {
