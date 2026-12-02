@@ -25,6 +25,9 @@ const windowsAiGirls = platform === 'win32'
     .filter(entry => entry.isDirectory() && /^\d{2}_.+_V\d+$/u.test(entry.name))
     .map(entry => `/assets/models/ai-girls/${entry.name}/model.vrm`)
   : [];
+const windowsReferences = platform === 'win32' ? await import('./windows-reference-models.js') : undefined;
+if (windowsReferences) windowsAiGirls.push(...windowsReferences.windowsReferenceModels
+  .map(model => `/assets/models/ai-girls/${model.id}/model.vrm`));
 // Only runtime sources, shipped assets and npm dependencies belong in the archive.
 const releasePaths = [
   'LICENSE',
@@ -57,6 +60,9 @@ const bundles = await packager({
   icon: join(root, 'assets', mac ? 'app-icon.icns' : 'app-icon.ico'),
   electronZipDir: values['electron-zip-dir'],
   ignore: excludedReleasePath,
+  ...(windowsReferences ? { afterCopy: [async ({ buildPath }) => {
+    await windowsReferences.stageWindowsReferenceModels(root, buildPath);
+  }] } : {}),
   afterAsar: [async ({ buildPath }) => {
     const paths = new Set(listPackage(`${buildPath}.asar`).map(path => path.replaceAll(sep, '/')));
     for (const path of paths) {
