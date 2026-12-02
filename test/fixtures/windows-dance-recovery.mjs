@@ -22,7 +22,7 @@ window.verify=async id=>{
  draw(.1);const rest=Object.fromEntries(joints.map(j=>[j,d.rig[j].quaternion.clone()]));
  const origin=d.modelRoot.position.clone(),results=[];
  for(const action of ['dance-side','dance-twist','dance-spin'])for(const finish of ['natural','stop']){
-   avatar.play({motion:action,seconds:actions[action].seconds,face:{}});
+   avatar.play({motion:action,seconds:actions[action].seconds,animation:actions[action].animation,face:{}});
    draw(.3);draw(.6);draw(.3);
    if(finish==='stop')avatar.play();else draw(actions[action].seconds-1.2+.01);
    for(let frame=0;frame<12;frame++)draw(.25);
@@ -43,13 +43,14 @@ void app.whenReady().then(async () => {
       : path === 'three/three.module.js' ? join(root, 'node_modules/three/build/three.module.js')
       : path.startsWith('three/addons/') ? join(root, 'node_modules/three/examples/jsm', path.slice(13))
       : path === 'vendor/three-vrm.js' ? join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js')
+      : path.startsWith('config/') ? join(root, path)
       : join(root, 'desktop', path);
     try {
       let bytes = await readFile(file);
       if (id) bytes = repairWindowsModelLegs(bytes);
       if (path === 'avatar.js') bytes = Buffer.from(bytes.toString().replaceAll('\r\n', '\n')
         .replace('  return {\n    textureWarning,', '  return {\n    diagnostic: { renderer, rig, modelRoot, draw },\n    textureWarning,'));
-      return new Response(bytes, { headers: { 'Content-Type': id ? 'model/gltf-binary' : 'text/javascript' } });
+      return new Response(bytes, { headers: { 'Content-Type': id ? 'model/gltf-binary' : path.endsWith('.json') ? 'application/json' : 'text/javascript' } });
     } catch { return new Response(null, { status: 404 }); }
   });
   const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false } });
