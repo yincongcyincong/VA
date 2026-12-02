@@ -48,10 +48,15 @@ async function loadGltf(manager, model, renderer) {
       });
       const extensions = asset.parser.json.extensions;
       let skirtMotion;
-      if (model.builtIn) {
-        stabilizeGarmentWeights(vrm);
-        if (!extensions?.VRMC_springBone?.springs?.length) skirtMotion = createSkirtMotion(vrm);
+      if (model.builtIn) stabilizeGarmentWeights(vrm);
+      if (model.platform === 'darwin') {
+        const { isBundledAiGirl } = await import('./vrm-leg-bindings.js');
+        if (isBundledAiGirl(asset.parser.json)) {
+          const { stabilizeBundledFootwear } = await import('./vrm-footwear.js');
+          stabilizeBundledFootwear(vrm);
+        }
       }
+      if (model.builtIn && !extensions?.VRMC_springBone?.springs?.length) skirtMotion = createSkirtMotion(vrm);
       if (model.platform === 'win32' && model.builtIn) {
         const { stabilizeWindowsFootwear } = await import('./windows-footwear.js');
         stabilizeWindowsFootwear(vrm);

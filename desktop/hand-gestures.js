@@ -27,6 +27,23 @@ function aimArm({ upper, lower, hand, palmBasis }, wrist, elbowOut, fingers, pal
   hand.quaternion.slerp(facing, weight);
 }
 
+// Spread palm roll across the forearm to avoid pinching the skin at the
+// wrist. Rolling around the forearm axis keeps the grip and wrist in place.
+export function shareWristTwist(lower, hand, rest) {
+  const axis = worldDirection(lower, hand).normalize();
+  if (axis.lengthSq() < .5) return;
+  const parent = hand.parent.getWorldQuaternion(new Quaternion());
+  const localAxis = axis.clone().applyQuaternion(parent.clone().invert());
+  const delta = hand.quaternion.clone().multiply(rest.clone().invert()).normalize();
+  if (delta.w < 0) delta.set(-delta.x, -delta.y, -delta.z, -delta.w);
+  const angle = 2 * Math.atan2(localAxis.x * delta.x + localAxis.y * delta.y + localAxis.z * delta.z, delta.w);
+  if (Math.abs(angle) < 1e-5) return;
+  const palm = hand.getWorldQuaternion(new Quaternion());
+  const forearmAxis = axis.applyQuaternion(lower.parent.getWorldQuaternion(new Quaternion()).invert());
+  lower.quaternion.premultiply(new Quaternion().setFromAxisAngle(forearmAxis, angle * .8));
+  hand.quaternion.copy(hand.parent.getWorldQuaternion(parent).invert().multiply(palm));
+}
+
 export function createHandGestures(rig, model, findFinger) {
   const arms = {};
   const fingerRest = new Map();
@@ -126,5 +143,9 @@ export function createHandGestures(rig, model, findFinger) {
     }
   }
 
-  return { apply, reset };
+  function stabilizeWrists() {
+    for (const { lower, hand, restWrist } of Object.values(arms)) shareWristTwist(lower, hand, restWrist);
+  }
+
+  return { apply, reset, stabilizeWrists };
 }
