@@ -1,0 +1,47 @@
+config/model-actions/claude.json
+  s_81f0acf3dd8e52::t_95bbd0c08a3e1a 1-10
+config/model-actions/deepseek-pearl-lace-v3.json
+  s_81f0acf3dd8e52::t_610b734d4c1fed 1-153
+config/model-actions/deepseek-swimwear-v3.json
+  s_81f0acf3dd8e52::t_b812f5f9bf4b2e 1-153
+config/model-actions/deepseek.json
+  s_81f0acf3dd8e52::t_1ae13ad447a41e 1-4
+config/model-actions/doubao.json
+  s_81f0acf3dd8e52::t_d7729f5be5931a 1-13
+config/model-actions/gemini.json
+  s_81f0acf3dd8e52::t_3880d88e9c192c 1-55
+config/model-actions/glm.json
+  s_81f0acf3dd8e52::t_35170727bebc82 1-275
+config/model-actions/gpt.json
+  s_81f0acf3dd8e52::t_4de00d864f9a20 1-275
+config/model-actions/grok.json
+  s_81f0acf3dd8e52::t_b50bc93f0603fb 1-55
+config/model-actions/index.json
+  s_81f0acf3dd8e52::t_33496dd009c39b 1-16
+config/model-actions/kimi.json
+  s_81f0acf3dd8e52::t_57953fa4772b63 1-286
+config/model-actions/minimax.json
+  s_81f0acf3dd8e52::t_740a81ceae849f 1-343
+config/model-actions/qwen.json
+  s_81f0acf3dd8e52::t_a550facaf19427 1-55
+config/model-actions/va-cover.json
+  s_81f0acf3dd8e52::t_329f94102cfc49 1-368
+config/windows-motion.json
+  s_81f0acf3dd8e52::t_0d97382a4810fb 758,1666,1812,2014,2030,2037,2045
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "b700435992002dee6efb168be6d4802256649f90",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
