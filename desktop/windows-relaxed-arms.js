@@ -1,7 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
 
-const relaxedMotions = new Set(['idle', 'idle-look', 'idle-shift']);
-
 // Align by the rig's actual joint directions, so both T-pose and A-pose models
 // rest in an open A-pose without forward reach or bind-axis assumptions.
 export function createWindowsRelaxedArms(rig, model) {
@@ -13,11 +11,12 @@ export function createWindowsRelaxedArms(rig, model) {
   const start = new Vector3(), direction = new Vector3();
   const rotation = new Quaternion(), parent = new Quaternion(), swing = new Quaternion();
   const facing = new Quaternion();
-  return (motion, speaking = false) => {
-    if (speaking || !relaxedMotions.has(motion)) return;
+  return (motion, speaking = false, parameters) => {
+    if (speaking || !parameters) return;
     if (model) model.getWorldQuaternion(facing);
     for (const [bone, child, sign] of segments) {
-      down.set(sign * Math.sin(.65), -Math.cos(.65), 0).applyQuaternion(facing);
+      const angle = parameters.angle;
+      down.set(sign * Math.sin(angle), -Math.cos(angle), 0).applyQuaternion(facing);
       direction.copy(child.getWorldPosition(direction)).sub(bone.getWorldPosition(start));
       if (direction.lengthSq() < 1e-10) continue;
       swing.setFromUnitVectors(direction.normalize(), down);

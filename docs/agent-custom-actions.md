@@ -69,6 +69,78 @@ va actions --config-path --json
 
 `seconds` 的范围是 0.25 到 30。表情的目标分组用 `pmx`、`vrm` 或通用模型的 `morphs`。模型没有目标时，按实际支持情况选一个可用效果。模型带有 `Run` 片段时，动作也可以直接写成 `{"label":"小跑","seconds":3,"clip":"Run"}`。
 
+## Windows 完整动作参数
+
+Windows 的所有内置动作（含待机、说话、手势、摆拍和舞蹈）由 JSON 参数驱动。初始值在 [`config/windows-motion.json`](../config/windows-motion.json)：`base` 是共用参数，`motions` 是每个动作的覆盖；播放器只做算术采样、过渡和 IK 求解，不按动作编号写死舞步或角度。macOS 继续使用原有动作实现。
+
+日常调节修改运行时 `performance.json` 的 `actions.<编号>.parameters`，或通过 `va config set actions` 提交同样的补丁。`va config get actions --json` 返回合并后的完整有效参数（包括 `idle`），旧配置没有 `parameters` 时自动继承默认值。自定义动作继承其 `motion` 指向的参数。嵌套对象逐字段合并，数组整体替换；`parameters: null` 恢复整组默认参数，整个动作值为 `null` 则移除该动作的覆盖。直接编辑文件后执行 `va actions --reload --json`；配置错误会保留上一份有效动作。修改用于后续播放，正在播放的动作完成后采用新参数。
+
+例如先把侧步摇摆调得保守一些，保存以下内容为本机 `motion-patch.json`：
+
+```json
+{
+  "actions": {
+    "dance-side": {
+      "parameters": {
+        "feet": {
+          "stride": 0.65,
+          "lift": 0.04,
+          "sink": 0.018,
+          "sinkPulse": 0.008,
+          "kneeDirection": [0, 0, 1],
+          "maxKneeBend": 95,
+          "footYawLimit": 40
+        }
+      }
+    }
+  }
+}
+```
+
+```powershell
+node bin/va.js config set actions --file motion-patch.json --json
+```
+
+这组数值用于减小运动幅度，不代表已经修好具体模型的扭腿。需要按模型实测膝盖朝向、腿部蒙皮和足部朝向。角度约束超出可达范围时，求解器会优先保住关节约束，脚可能无法完全到达目标点。
+
+| 参数 | 含义与单位 |
+| --- | --- |
+| `envelope.fadeIn` / `fadeOut` | 动作进入、退出的秒数 |
+| `transition.seconds` / `secondsPerRadian` | 中断或结束后回到下一姿态的最短秒数、每弧度所需秒数 |
+| `signals` | 动作的命名标量信号，支持数字或算术表达式；可调整频率和幅度 |
+| `rotations` | 关节 X、Y、Z 的局部旋转，单位弧度；每项可填数字或表达式 |
+| `offsets` | 在 `rotations` 上叠加的关节旋转，单位弧度，**在腿部 IK 前**执行 |
+| `position` / `yaw` | 根节点 XYZ 位移、朝向；位移为模型场景单位，朝向为弧度 |
+| `feet.enabled` | 启用脚步 IK；`false` 时使用配置的关节旋转 |
+| `feet.mode` / `beats` | `steps` 按落脚点运动，`turn` 交替迈步转身；拍数为一次完整表演的拍数 |
+| `feet.track.right` / `left` | 落脚点序列，每点 `[x,y,z]`，以模型腿长为单位，相对于各脚初始落点 |
+| `feet.stride` / `lift` / `stepPitch` | 点步的整体步幅系数、抬脚高度、抬脚时脚掌俯仰弧度；转身模式的高度用 `lift`，转身半径取模型实际站距 |
+| `feet.sink` / `sinkPulse` / `bounce` | 基础下蹲、每拍下蹲、半拍弹跳幅度，均以腿长为单位 |
+| `feet.weightShift` / `advance` | 支撑脚切换时的横向重心位移、前后重心跟随比例 |
+| `feet.balanceHeight` / `balanceWeight` | 由两脚高度差计算承重变化时的灵敏度和权重幅度 |
+| `feet.kneeDirection` | 身体局部坐标中的膝盖弯曲参考方向；`[0,0,1]` 朝前 |
+| `feet.maxKneeBend` / `reach` | 最大膝盖弯曲角度（度）、最大伸展比例，避免极限折叠和完全伸直 |
+| `feet.footPitchLimit` / `footYawLimit` | 脚掌最大俯仰、相对身体的最大扭转角度，单位度 |
+| `feet.turn` / `stance` | 转身总弧度、没有实测站距时的半站距/腿长；转身总角度同时驱动身体与落脚朝向 |
+| `feet.modelStride` | 按 VRM 元数据模型名设置的步幅比例，乘在 `stride` 上，用于短裙等模型 |
+| `hands` | 手部模式；`null` 关闭手部 IK 与附加舞蹈手势 |
+| `hands.kind: "dance"` | `frequency`、`phase`、`forearmRoll`、`flex`、`bias` 控制频率、左右相位、前臂旋转和手腕摆动；角度为弧度 |
+| `hands.kind: "reach"` | `arms` 按左右手设置锚点、目标、肘弯朝向、指向与掌面；目标位移以臂长为单位，`release` 为开始进度和过渡长度 |
+| `hands.arms.<侧>.anchor` | `shoulder` 肩膀、`head` 头部、`center` 两肩中点；`target` 是 XYZ 偏移，`swing` 是摆动幅度 |
+| `hands.arms.<侧>.fingers` / `palm` | 手指和掌面的方向向量；`fingerSwing` 调节手指摆动方向 |
+| `hands.arms.<侧>.endAnchor` / `endTarget` / `endFingers` / `endPalm` | 手势释放时插值到的完整终点配置，例如飞吻从嘴边伸到身体前方 |
+| `hands.gap` / `arms.<侧>.gap` | 双手间距相对掌长的系数、每只手的间距方向，主要用于比心 |
+| `hands.curl` / `curlStep` | 弯指弧度和逐指增量 |
+| `relaxedArms.angle` | 静止时手臂与垂直向下的夹角，单位弧度；`null` 关闭对齐 |
+| `speechStyle` / `speech` | 说话动作风格，以及各风格的频率、点头、歪头、身体与手臂幅度及生成信号。口型同步独立保留 |
+| `wristTwist` | 把手腕轴向旋转分配到前臂的比例，0 到 1 |
+| `models` / `posture` | 按 VRM 元数据名称覆盖本动作参数，以及静止站姿的根位移、关节与足部目标；默认包含原有 DeepSeek 服装姿态 |
+
+表达式仅支持 `+ - * / **`、括号及 `sin`、`cos`、`tanh`、`abs`、`min`、`max`、`sqrt`、`clamp`、`smooth`、`ease`、`positiveSquare`；不执行 JavaScript。可引用 `pi`、`time`（按默认动作周期换算的秒数）、`now`、`progress`、`strength`、`turnAngle`、模型手臂标定值与说话姿态输入。`signals` 可互相引用，循环、未知变量或配置字段会被拒绝。整个动作的 `seconds` 改变播放速度，`parameters.seconds` 定义信号的参考周期。需要自由编辑腿部曲线时优先用 `parameters.rotations` 和 `offsets`；旧字段 `bones` 是 IK 完成后的角度叠加，可能破坏足部约束。
+
+Windows 默认配置还按模型区分舞步：`parameters.models.GLM`、`GPT` 保留脚步 IK 与左右交替迈步，减少下蹲、步幅和骨盆扭转，适应长裙；`Kimi` 使用小步幅和 35° 最大屈膝，转身使用 12 个交替步，避免快速碎步；`MiniMax` 保留小水平步幅，提高抬脚轨迹并使鞋掌保持水平。动作数值均为 JSON 覆盖。Windows 播放器另按真实落脚点和模型转轴计算转身接触位置；MiniMax 原网格连着左右鞋底的低位三角面在加载时分离，这项几何修复独立于动作参数，不修改 VRM 源文件。
+
+
 ## 重载、验证和试演
 
 ```bash
