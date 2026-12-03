@@ -58,6 +58,7 @@ void app.whenReady().then(async () => {
       : path === 'three/three.module.js' ? join(root, 'node_modules/three/build/three.module.js')
       : path.startsWith('three/addons/') ? join(root, 'node_modules/three/examples/jsm', path.slice(13))
       : path === 'vendor/three-vrm.js' ? join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js')
+      : path === 'config/action-presets.json' ? join(root, path)
       : /^[\w-]+\.js$/u.test(path) ? join(root, 'desktop', path) : undefined;
     if (!file) return new Response(null, { status: 404 });
     try {
@@ -69,7 +70,7 @@ void app.whenReady().then(async () => {
         bytes = Buffer.from(source.replace(marker,
           '  return {\n    diagnostic: {renderer,rig,draw,windowsHands},\n    textureWarning,'));
       }
-      return new Response(bytes, { headers: { 'Content-Type': name ? 'model/gltf-binary' : 'text/javascript' } });
+      return new Response(bytes, { headers: { 'Content-Type': name ? 'model/gltf-binary' : path.endsWith('.json') ? 'application/json' : 'text/javascript' } });
     } catch { return new Response(null, { status: 404 }); }
   });
   const window = new BrowserWindow({ show: false, webPreferences: {

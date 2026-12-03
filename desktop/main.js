@@ -5,7 +5,8 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { actionSupported, compilePerformance, describePerformance, performanceDefaults } from './performance-config.js';
+import { actionSupported, compilePerformance, describePerformance, mergePerformanceActions,
+  performanceDefaults, resolvePerformanceAction } from './performance-config.js';
 import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt,
   localizeRolePrompt, replyPerformance, requestedPerformance, requestsSelfie } from './character-performance.js';
 import { createReplyPresenter } from './reply-presenter.js';
@@ -19,7 +20,7 @@ import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
 import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
 import { clampAvatarPosition, defaultScale, isScale, minScale, maxScale, rolePromptLimit,
   parseCharacter, readCharacter, readConfig, readSettings, restoreAvatarPosition, settingsWriter } from './config.js';
-import { speechActionStyles } from './actions.js';
+import { actions as builtInActions } from './actions.js';
 import { defaultSpeakingStyle, isSpeakingStyle, speakingPreset } from './speech-motion.js';
 import { defaultLanguage, defaultScreenInterval, isScreenInterval, languages, macAgentMicLanguages, screenIntervalLabel, themes } from './preferences.js';
 import { translate } from './i18n.js';
@@ -78,18 +79,19 @@ const ahaFile = '星穹铁道-阿哈2.pmx';
 let defaultModelPath = coverModelPath;
 const mime = {
   ...modelMime,
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
   '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm',
 };
 const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'avatar.js', 'actions.js', 'garment-motion.js',
-  'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'hand-gestures.js', 'footwork.js', 'limb-ik.js',
+  'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'grounded-dance-motion.js', 'hand-gestures.js', 'footwork.js', 'limb-ik.js',
+  'motion-curves.js', 'motion-rig.js', 'animation-timeline.js',
   'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js', 'i18n.js', 'ui-language.js', 'messages-en.js',
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
   'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js',
   'agent-microphone.js', 'agent-pcm-worklet.js', ...(windows ? ['windows-settings.js', 'windows-relaxed-arms.js', 'windows-dance-motion.js',
     'windows-deepseek-outfits.js', 'windows-footwear.js', 'windows-cover-skin.js', 'windows-cover-hair.js', 'windows-motion.js',
     'windows-motion-schema.js', 'motion-expression.js', 'windows-hand-gestures.js'] : []),
-  ...(mac ? ['grounded-dance-motion.js', 'relaxed-arms.js', 'vrm-footwear.js', 'vrm-leg-bindings.js'] : [])]);
+  ...(mac ? ['relaxed-arms.js', 'vrm-footwear.js', 'vrm-leg-bindings.js'] : [])]);
 const captureCamera = createCameraCapture(asset);
 
 protocol.registerSchemesAsPrivileged([{
@@ -304,6 +306,7 @@ async function asset(request) {
   let local;
   const extension = extname(path).toLowerCase();
   if (pages.has(path)) local = join(root, 'desktop', path);
+  if (path === 'config/action-presets.json') local = join(root, path);
   if (path === 'app-icon.png') local = appIconPath;
   if (windows && path === 'windows-cover-face.png') local = join(root, 'assets/models/VA Cover Face Detail.png');
   if (path === 'three/three.module.js') local = join(root, 'node_modules/three/build/three.module.js');
@@ -592,6 +595,7 @@ ipcMain.on('va:ready', (event, value) => {
   });
   if (firstLoad && state.state === 'error' && !launchHidden) openSettings();
   updateTray();
+  syncAmbientIdle();
   drainAutomatic();
 });
 ipcMain.handle('va:initial-view', event => {
@@ -1244,6 +1248,7 @@ async function reloadPerformance() {
     if (windows && state.state === 'ready') await renderer({ type: 'windows-motion-profiles', profiles: windowsMotionProfiles() });
     performanceWarning = undefined;
     updateTray();
+    syncAmbientIdle();
   } catch (error) {
     performanceWarning = error.message;
     throw new ControlError('PERFORMANCE_CONFIG', error.message);
@@ -1254,19 +1259,30 @@ function performanceSnapshot(media = state.media) {
   return { ...describePerformance(performanceCatalog, media), warning: performanceWarning };
 }
 
-function performancePlan(action, selectedExpression) {
+function performancePlan(action, selectedExpression, media = state.media) {
   const definition = Object.hasOwn(performanceCatalog.actions, action) ? performanceCatalog.actions[action] : undefined;
   const expression = selectedExpression ?? definition?.expression;
   if (!definition || typeof expression !== 'string' || !Object.hasOwn(performanceCatalog.faces, expression)) {
     throw new ControlError('INVALID_REQUEST', '动作或表情不存在。请用 va actions 查看可用编号。');
   }
-  const { motion, seconds, clip, bones } = definition;
-  if (state.state === 'ready' && !actionSupported(definition, state.media)) {
+  const { motion, seconds, clip, bones, timeline, armBase, wristRoll, animation } = resolvePerformanceAction(definition, media);
+  if (media && !actionSupported(definition, media)) {
     throw new ControlError('MODEL_ACTION', '当前模型缺少此动作需要的动画片段或骨骼。');
   }
-  return { motion, seconds: seconds || (expression === 'neutral' ? 0 : 2), clip, bones,
+  return { motion, seconds: seconds || (expression === 'neutral' ? 0 : 2), clip, bones, timeline, armBase, wristRoll,
     ...(windows ? { parameters: definition.parameters } : {}),
-    face: performanceCatalog.faces[expression] };
+    animation, motionSeconds: builtInActions[motion].seconds, face: performanceCatalog.faces[expression] };
+}
+
+function ambientIdlePlan(media) {
+  const definition = performanceCatalog.actions.idle;
+  if (!actionSupported(definition, media)) return;
+  return { ...performancePlan('idle', undefined, media), seconds: definition.seconds };
+}
+
+function syncAmbientIdle() {
+  if (state.state === 'ready') void renderer({ type: 'ambient-idle', plan: ambientIdlePlan(state.media) })
+    .catch(reportAutomaticError);
 }
 
 function windowsMotionProfiles() {
@@ -1299,7 +1315,7 @@ async function perform(command, {
       throw new ControlError('MODEL_ACTION', `当前模型不支持表情「${catalog.expressions[expression]}」。`);
     }
   }
-  const style = speechActionStyles[plan.motion] ?? speakingStyle;
+  const style = plan.animation?.speechStyle ?? speakingStyle;
   const trace = replyStatus?.item.trace;
   const job = { id: ++nextId, action, speech: line, source, style, scope, trace,
     getVoice: line ? getVoice ?? pinVoice(activeVoiceKey()) : undefined };
@@ -2157,8 +2173,8 @@ function configureActions(change) {
   performanceEdits = performanceEdits.catch(() => {}).then(async () => {
     const previous = await readConfig(performancePath, performanceDefaults, 'PERFORMANCE_CONFIG', 'performance.json');
     const next = {
-      actions: mergeConfigEntries(previous.actions, windows
-        ? (await import('./windows-motion-config.js')).patchWindowsActions(previous.actions ?? {}, change.actions)
+      actions: mergePerformanceActions(previous.actions, windows
+        ? (await import('./windows-motion-config.js')).patchWindowsActions(previous.actions ?? {}, change.actions ?? {})
         : change.actions),
       expressions: mergeConfigEntries(previous.expressions, change.expressions),
     };
@@ -2170,6 +2186,7 @@ function configureActions(change) {
     if (windows && state.state === 'ready') await renderer({ type: 'windows-motion-profiles', profiles: windowsMotionProfiles() });
     performanceWarning = undefined;
     updateTray();
+    syncAmbientIdle();
     settingsWindow?.webContents.send('va:settings-changed', settingsSnapshot());
     return performanceSnapshot();
   });
@@ -2511,7 +2528,7 @@ async function changeModel(path, checkOnly = false) {
     if (checkOnly) return modelSnapshot(next, info);
     staged = true;
     if (activeMotion || activeSpeech || voiceDanceTimer) await stopPerformance();
-    await renderer({ type: 'model-activate', key: next.url, portrait: view === 'portrait' });
+    await renderer({ type: 'model-activate', key: next.url, portrait: view === 'portrait', idle: ambientIdlePlan(info.media) });
     staged = false;
     assets.delete(selectedModel.id);
     selectedModel = next;
