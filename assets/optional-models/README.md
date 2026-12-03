@@ -1,18 +1,12 @@
 # DeepSeek 其他形象
 
-两套 V2 造型均可下载为独立 VRM。在 VA 的「设置 → 模型库」点击「预览本机文件…」，选中下载的文件，再点击「设为桌面角色」。两套模型按正、侧、背设定图调整了肩腰、髋部和腿部轮廓及皮肤颜色，修正了膝关节位置，沿用 DeepSeek 鲸鱼娘的脸、发型、鲸尾、表情和口型。[模型制作与重建说明](deepseek-reference-v2/README.md)
+## 混元身体 V3 草稿
 
-## 彩虹渐变细带泳装版
+两套 V3 使用 Hunyuan3D-2mv 重建身体，保留 DeepSeek 原头部、头发、表情和鲸尾，并用原面部肤色校准身体材质。已完成 Windows 挥手、抬腿和站姿恢复检查。[制作记录与生成参数](deepseek-hunyuan-v3/README.md)
 
-<img src="deepseek-reference-v2/swimwear-concept.png" width="640" alt="DeepSeek 彩虹泳装 V2 的正、侧、背设定图">
+[泳装 V3 VRM](deepseek-hunyuan-v3/DeepSeek-Swimwear-Hunyuan-V3.vrm?raw=true) · [珍珠白蕾丝内衣 V3 VRM](deepseek-hunyuan-v3/DeepSeek-Pearl-Lace-Hunyuan-V3.vrm?raw=true)
 
-[下载彩虹泳装 V2 VRM](deepseek-reference-v2/DeepSeek-Swimwear-Reference-V2.vrm?raw=true)
-
-## 珍珠白蕾丝版
-
-<img src="deepseek-reference-v2/pearl-lace-concept.png" width="640" alt="DeepSeek 珍珠白蕾丝 V2 的正、侧、背设定图">
-
-[下载珍珠白蕾丝 V2 VRM](deepseek-reference-v2/DeepSeek-Pearl-Lace-Reference-V2.vrm?raw=true)
+<img src="deepseek-hunyuan-v3/body-comparison.png" width="960" alt="两套混元身体 V3 的实际 VRM 预览">
 
 ## 署名与许可
 
