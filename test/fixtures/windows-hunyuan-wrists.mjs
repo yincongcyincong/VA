@@ -21,7 +21,7 @@ window.clock=10000;Object.defineProperty(performance,'now',{value:()=>window.clo
 window.verify=async name=>{
  const avatar=await loadAvatar(document.getElementById('stage'),{url:'/models/'+name+'.vrm',format:'vrm',builtIn:false,platform:'win32',motionProfiles});
  const d=avatar.diagnostic;d.renderer.setAnimationLoop(null);
- if(!d.windowsHands)throw Error('V2 wrist controller is missing');
+ if(!d.windowsHands)throw Error('V3 wrist controller is missing');
  let calls=0,maxPositionError=0,maxFacingError=0;
  const stabilize=d.windowsHands.stabilizeWrists;
  d.windowsHands.stabilizeWrists=amount=>{
@@ -52,9 +52,9 @@ void app.whenReady().then(async () => {
     if (!path) return new Response(html, { headers: { 'Content-Type': 'text/html' } });
     const name = /^models\/(swimwear|pearl-lace)\.vrm$/.exec(path)?.[1];
     const file = name ? root.endsWith('.asar')
-      ? join(root, 'assets/models/ai-girls', name === 'swimwear' ? '11_DeepSeek泳装_V2' : '12_DeepSeek珍珠白蕾丝内衣_V2', 'model.vrm')
-      : join(root, 'assets/optional-models/deepseek-reference-v2',
-        name === 'swimwear' ? 'DeepSeek-Swimwear-Reference-V2.vrm' : 'DeepSeek-Pearl-Lace-Reference-V2.vrm')
+      ? join(root, 'assets/models/ai-girls', name === 'swimwear' ? '13_DeepSeek泳装混元_V3' : '14_DeepSeek珍珠白蕾丝内衣混元_V3', 'model.vrm')
+      : join(root, 'assets/optional-models/deepseek-hunyuan-v3',
+        name === 'swimwear' ? 'DeepSeek-Swimwear-Hunyuan-V3.vrm' : 'DeepSeek-Pearl-Lace-Hunyuan-V3.vrm')
       : path === 'three/three.module.js' ? join(root, 'node_modules/three/build/three.module.js')
       : path.startsWith('three/addons/') ? join(root, 'node_modules/three/examples/jsm', path.slice(13))
       : path === 'vendor/three-vrm.js' ? join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js')
@@ -93,7 +93,7 @@ void app.whenReady().then(async () => {
       assert.ok(result.maxFacingError < 1e-6, name + ' palm changed direction');
     }
     await writeFile(join(profile, 'result.json'), JSON.stringify(report));
-    console.log('Both V2 models stabilize wrists and preserve custom bone poses.');
+    console.log('Both V3 models stabilize wrists and preserve custom bone poses.');
     app.exit(0);
   } catch (error) {
     await writeFile(join(profile, 'result.json'), JSON.stringify({ error: error.stack }));

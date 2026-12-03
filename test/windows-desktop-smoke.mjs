@@ -7,16 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-test('Windows DeepSeek V2 wrists preserve palm placement and explicit custom bone poses',
+test('Windows DeepSeek Hunyuan V3 wrists preserve palm placement and explicit custom bone poses',
   { skip: process.platform !== 'win32', timeout: 45_000 }, async t => {
     const { default: electron } = await import('electron');
-    const profile = await mkdtemp(join(tmpdir(), 'va-windows-v2-wrists-'));
+    const profile = await mkdtemp(join(tmpdir(), 'va-windows-hunyuan-wrists-'));
     t.after(async () => {
       assert.equal(dirname(profile), tmpdir());
       await rm(profile, { recursive: true, force: true });
     });
     const root = process.env.VA_TEST_ASAR || fileURLToPath(new URL('../', import.meta.url));
-    const fixture = fileURLToPath(new URL('./fixtures/windows-v2-wrists.mjs', import.meta.url));
+    const fixture = fileURLToPath(new URL('./fixtures/windows-hunyuan-wrists.mjs', import.meta.url));
     const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
     try {
       await promisify(execFile)(electron, [fixture, root, profile], {

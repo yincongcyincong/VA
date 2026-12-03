@@ -1,8 +1,14 @@
 # Windows 版本适配与本机测试
 
+## 2026-12-03 混元身体 V3
+
+Windows 模型库加入 DeepSeek 泳装与珍珠白蕾丝内衣两套混元身体 V3，移除对应的 V2 模型及交付文件。两套 V3 使用本机 Hunyuan3D-2mv 生成身体，保留原头、头发、表情、口腔、鲸尾和可活动的手部，身体材质按原面部肤色校准。制作参数与预览见[模型说明](assets/optional-models/deepseek-hunyuan-v3/README.md)。
+
+V3 手腕参数直接存入 Windows 动作配置。回归检查覆盖挥手时的手掌朝向、腕部位置与显式自定义骨骼姿势；macOS 播放逻辑保持原有实现。
+
 ## 2026-12-02 更新对齐
 
-同步至 `fe4b124`，核对本日的 Windows 动作修复、DeepSeek 参考图 V2 与 macOS 动作更新。V2 资源已移至共用的 `assets/optional-models/deepseek-reference-v2`；Windows 打包脚本从新目录复制两套模型，保留模型库编号。
+同步至 `fe4b124`，核对当日的 Windows 动作修复、DeepSeek 参考图 V2 与 macOS 动作更新。当时的 Windows 打包包含两套 V2；现已由上面的 V3 替代。
 
 补齐 Windows 独立实现中的两项差异：
 

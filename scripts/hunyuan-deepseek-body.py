@@ -104,7 +104,7 @@ def main():
         if args.device != 'cpu':
             raise ValueError('--int8 is only supported for CPU inference')
         torch.backends.quantized.engine = 'fbgemm'
-        for name in ['model', 'conditioner', 'vae']:
+        for name in ['model', 'conditioner']:
             print(f'Quantizing {name} linear layers for CPU', flush=True)
             torch.ao.quantization.quantize_dynamic(getattr(pipe, name), {torch.nn.Linear}, dtype=torch.qint8, inplace=True)
         import gc
@@ -175,6 +175,7 @@ def main():
         manifest = {'model': 'Tencent-Hunyuan/Hunyuan3D-2mv', 'device': args.device,
                     'steps': args.steps, 'seed': 12345, 'resolution': args.resolution,
                     'encoderSize': args.encoder_size, 'dynamicInt8': args.int8,
+                    'vaePrecision': 'float32' if args.device == 'cpu' else 'float16',
                     'vertices': len(mesh.vertices), 'faces': len(mesh.faces),
                     'elapsedSeconds': previous_elapsed + time.monotonic() - inference_start,
                     'sha256': hashlib.sha256(mesh_path.read_bytes()).hexdigest(),
