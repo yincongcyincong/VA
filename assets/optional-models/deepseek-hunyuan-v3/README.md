@@ -2,7 +2,7 @@
 
 目标是用 Hunyuan3D-2mv 重新生成泳装、珍珠白蕾丝内衣两套身体，统一身体与 DeepSeek 原头部的比例、肤色和柔和卡通材质。头、头发、表情、口腔和鲸鱼尾巴保留源 VRM 的独立网格与绑定。
 
-两套 VRM 草稿已在本机 CPU 上生成，并通过 Windows 站立、挥手、抬腿和站姿恢复检查。`models.json` 记录文件校验值、来源、头尾指纹与检查结果。两套均可在 VA 的「设置 → 模型库 → 预览本机文件」中选择对应 VRM，再设为桌面角色。
+两套 VRM 草稿已在本机 CPU 上生成，并通过 Windows 站立、挥手、抬腿和站姿恢复检查。[`models.json`](models.json) 的文件字节数和 SHA-256 对应当前 VRM，来源、头尾指纹和检查项记录制作阶段。两套均可在 VA 的「设置 → 模型库 → 预览本机文件」中选择对应 VRM，再设为桌面角色。
 
 - [泳装 V3 VRM](DeepSeek-Swimwear-Hunyuan-V3.vrm)
 - [珍珠白蕾丝内衣 V3 VRM](DeepSeek-Pearl-Lace-Hunyuan-V3.vrm)

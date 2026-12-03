@@ -45,7 +45,7 @@ The first time you launch VA, it shows the **VA Cover Avatar**, with silver-blue
   <img src="docs/gallery/cover-avatar-back.png" width="246" alt="Back view of the default VA avatar">
 </p>
 
-The bundled model is a textured VRM with skeletal animation, lip sync, and facial expressions. Its source path is `assets/models/VA Cover.vrm`. On macOS the packaged app stores it at the same relative path inside `VA.app/Contents/Resources/app.asar`. Run `va model --json` to inspect the current model or `va model default` to return to the cover avatar. [Download the default avatar](assets/models/VA%20Cover.vrm) · [Model credits and production notes (Chinese)](assets/models/ATTRIBUTION.md)
+The bundled model supports skeletal animation, lip sync, and facial expressions. The full head was rebuilt locally with Hunyuan3D-2mv. The face, jawline, hair, and hand color corrections are embedded in the VRM used by both macOS and Windows. The source path is `assets/models/VA Cover.vrm`, with the same relative path inside the packaged `app.asar`. Run `va model --json` to inspect the current model or `va model default` to return to the cover avatar. [Download the default avatar](assets/models/VA%20Cover.vrm) · [Hunyuan modeling notes (Chinese)](docs/hunyuan3d-cover-notes.md) · [Model credits](assets/models/ATTRIBUTION.md)
 
 ## 3D Avatar Gallery
 
@@ -57,11 +57,13 @@ The bundled model is a textured VRM with skeletal animation, lip sync, and facia
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/gallery/grok.png" width="150" alt="Grok avatar in VA"> | <img src="docs/gallery/qwen.png" width="150" alt="Qwen avatar in VA"> | <img src="docs/gallery/kimi.png" width="150" alt="Kimi avatar in VA"> | <img src="docs/gallery/minimax.png" width="150" alt="MiniMax avatar in VA"> | <img src="docs/gallery/doubao.png" width="150" alt="Doubao avatar in VA"> |
 
-VA rendered all ten previews. ApprenTice built the models based on ZipZipPipe's character designs. The preview images are licensed under CC BY-NC-SA 4.0. [Original model pack](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [Model credits and license](assets/models/ai-girls/LICENSE.md)
+VA rendered all ten previews. Both platforms use the same VRMs, which include fixes to leg bind poses and skinning around shoes and clothing. ApprenTice built the models based on ZipZipPipe's character designs. The preview images are licensed under CC BY-NC-SA 4.0. [Original model pack](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [Model credits and license](assets/models/ai-girls/LICENSE.md)
 
-[Other DeepSeek appearances](assets/optional-models/README.md)
+**Other DeepSeek appearances** include the Hunyuan V3 swimwear and pearl-white lace models. Windows builds from the main branch include both in the Model Library. On macOS, download the VRM and use **Preview Local File**. [Previews and downloads](assets/optional-models/README.md)
 
 ## Installation
+
+This guide follows the `main` branch. For features in a specific download, see its release notes. [All releases](https://github.com/yincongcyincong/VA/releases)
 
 - **macOS.** On Apple silicon with macOS 13 or newer, open the DMG and drag `VA.app` into Applications. Doubao live captions require macOS 26 and on-device Chinese speech recognition.
 - **Windows.** Extract the entire Windows x64 portable ZIP and run `VA-win32-x64/VA.exe`. Keep the bundled files alongside the executable.
@@ -100,6 +102,8 @@ Runtime logs go to `logs/va.log` under the launch directory. `va start` uses the
 ## CLI and MCP
 
 Run `va config list --json` for available configuration groups, operations, schemas, and examples. While VA is running, use `get` to inspect settings, `set` to merge changes, and `run` for operations such as importing models or binding sessions. Reading voice or integration configuration shows whether secrets are set.
+
+Use **Settings → Agent Integration → Connection diagnostics**, `va doctor --json`, or the MCP tool `va_doctor` to inspect the selected integration, session, microphone and speech setup, and recent interaction stages. The check runs without recording audio or sending a message.
 
 | Group | Settings |
 | --- | --- |
@@ -202,6 +206,8 @@ blender --background --disable-autoexec --python-exit-code 1 --python scripts/ex
 While idle, the avatar occasionally plays a short gesture alongside its usual breathing and blinking. VA chooses a supported action from the Idle category after roughly 18–32 seconds, avoiding consecutive repeats where possible. Idle gestures stay silent and yield to requested actions and speech.
 
 Open `performance.json` under **Settings → Actions** and reload it after editing. VA keeps the last valid configuration when an edit fails. Use `VA_PERFORMANCE_CONFIG` to select a different file. IDs start with a lowercase letter and may contain lowercase letters, numbers, and hyphens. You can reuse a built-in `motion`, bind a model `clip`, or give a `bones` map with X, Y, and Z angles. Use the bone, clip, and morph names reported by model inspection.
+
+When editing the source, each avatar has its own JSON file under `config/model-actions/` for dances, poses, and gestures, including Windows-specific tuning. Shared defaults live in `config/action-presets.json`. Windows dances use alternating steps and blend back to idle when they finish or are stopped. Individual avatars can set their own stride and knee bend. [Avatar configuration index](config/model-actions/index.json) · [Motion presets (Chinese)](docs/motion-presets.md) · [Windows behavior (Chinese)](WIN.md#当前模型与动作)
 
 ```json
 {
@@ -311,7 +317,7 @@ On macOS, integration settings are stored in `~/Library/Application Support/VA D
 
 Link a session and use **Talk to your agent → Start listening**. On Mac, use **Settings → Voice → Agent microphone** to select Simplified Chinese or English (US). This requires macOS 26, microphone permission, and Apple’s on-device speech resources for that language. Start listening again after changing languages. CLI and MCP can set `voice.agentMicLanguage` to `zh-CN` or `en-US`. If a DeepSeek Harness desktop `standard` session needs its bridge updated, sync avatar capabilities and restart DeepSeek Harness before enabling listening. [Apple Speech](https://developer.apple.com/documentation/speech)
 
-On Windows, install a speech recognition language and allow desktop app access to the microphone. VA prefers an installed Simplified Chinese recognizer, then the system UI language or another installed language. Settings displays the actual recognition language. The optional SenseVoice Small INT8 engine supports Mandarin and mixed Chinese/English. Check readiness with `va config run voice-recognition-status --json` before enabling it. [Windows recognition engine](https://learn.microsoft.com/en-us/dotnet/api/system.speech.recognition.speechrecognitionengine?view=netframework-4.8.1) · [SenseVoice setup (Chinese)](WIN.md#可选的-sensevoice-中文字幕)
+On Windows, choose the system recognizer or SenseVoice and a language in **Settings → Voice → Speech Recognition**. This language applies to the agent microphone and Doubao captions. Restart listening after changing it. For system recognition, install the corresponding Windows speech component and allow desktop app access to the microphone. For SenseVoice, check readiness with `va config run voice-recognition-status --json`. Settings shows the active recognition language. [Windows recognition and SenseVoice setup (Chinese)](WIN.md#可选的-sensevoice-中文字幕)
 
 VA sends each finalized transcript to the current session. With reply narration enabled and echo cancellation available, speak during a reply to stop its narration while the avatar continues its current action. If echo cancellation is unavailable, listening resumes after narration ends.
 
@@ -442,6 +448,8 @@ va config run system-captions-stop --json
 ```
 
 The status operation returns supported languages and the current captions. Omit `translateTo` to show the source captions alone. MCP clients can use the same operations through `va_config_run` and pass the languages in `parameters`. [va-desktop Skill](skills/va-desktop/SKILL.md)
+
+On Windows, the same settings panel can transcribe playback from the default speaker locally using the Windows recognizer or SenseVoice. Choose the caption language in that panel. Windows shows source captions only, so omit `translateTo` or pass an empty string. Turn off the switch or quit VA to stop capture. System audio captions and Doubao captions run one at a time. [Windows caption and language settings (Chinese)](WIN.md#系统音频字幕与识别语言)
 
 ## Voice and Lip Sync
 

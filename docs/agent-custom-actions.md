@@ -138,11 +138,11 @@ node bin/va.js config set actions --file motion-patch.json --json
 | `relaxedArms.angle` | 静止时手臂与垂直向下的夹角，单位弧度；`null` 关闭对齐 |
 | `speechStyle` / `speech` | 说话动作风格，以及各风格的频率、点头、歪头、身体与手臂幅度及生成信号。口型同步独立保留 |
 | `wristTwist` | 把手腕轴向旋转分配到前臂的比例，0 到 1 |
-| `models` / `posture` | 按 VRM 元数据名称覆盖本动作参数，以及静止站姿的根位移、关节与足部目标；默认包含原有 DeepSeek 服装姿态 |
+| `models` / `posture` | 按 VRM 元数据名称覆盖本动作参数，以及静止站姿的根位移、关节与足部目标。可在 `parameters.models.<VRM 名称>.posture` 配置角色专属站姿 |
 
 表达式仅支持 `+ - * / **`、括号及 `sin`、`cos`、`tanh`、`abs`、`min`、`max`、`sqrt`、`clamp`、`smooth`、`ease`、`positiveSquare`；不执行 JavaScript。可引用 `pi`、`time`（按默认动作周期换算的秒数）、`now`、`progress`、`strength`、`turnAngle`、模型手臂标定值与说话姿态输入。`signals` 可互相引用，循环、未知变量或配置字段会被拒绝。整个动作的 `seconds` 改变播放速度，`parameters.seconds` 定义信号的参考周期。需要自由编辑腿部曲线时优先用 `parameters.rotations` 和 `offsets`；旧字段 `bones` 是 IK 完成后的角度叠加，可能破坏足部约束。
 
-Windows 默认配置还按模型区分舞步：`parameters.models.GLM`、`GPT` 保留脚步 IK 与左右交替迈步，减少下蹲、步幅和骨盆扭转，适应长裙；`Kimi` 使用小步幅和 35° 最大屈膝，转身使用 12 个交替步，避免快速碎步；`MiniMax` 保留小水平步幅，提高抬脚轨迹并使鞋掌保持水平。动作数值均为 JSON 覆盖。Windows 播放器另按真实落脚点和模型转轴计算转身接触位置；MiniMax 原网格连着左右鞋底的低位三角面在加载时分离，这项几何修复独立于动作参数，不修改 VRM 源文件。
+Windows 默认配置按模型区分舞步。GLM、GPT 保留脚步 IK 与左右交替迈步，并减少下蹲、步幅和骨盆扭转以适应长裙。Kimi 使用小步幅和 35° 最大屈膝，转身使用 12 个交替步。MiniMax 保留小水平步幅，提高抬脚轨迹并使鞋掌保持水平。动作参数在各模型的 JSON 中。Windows 播放器按实际落脚点和模型转轴计算转身接触位置。MiniMax 双脚鞋底的网格修复已写入两端共用的 VRM。[模型配置索引](../config/model-actions/index.json)
 
 
 

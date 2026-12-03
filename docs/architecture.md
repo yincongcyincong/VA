@@ -1,6 +1,6 @@
 # VA 代码结构
 
-VA 是 Electron 桌面应用。主进程管理角色窗口、设置、会话及设备权限，渲染进程用 Three.js 加载模型并播放动作。CLI、MCP 和机器人插件通过本机控制接口调用同一个主进程。macOS 的 Swift 助手负责设备音频、转写与豆包客户端联动。
+VA 是运行在 macOS 和 Windows 上的 Electron 桌面应用。主进程管理角色窗口、设置、会话及设备权限，渲染进程用 Three.js 加载模型并播放动作。CLI、MCP 和机器人插件通过本机控制接口调用同一个主进程。
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
     Tray["菜单栏 / 系统托盘"] --> Main
     Main --> Renderer["渲染窗口 · Three.js"]
     Main --> Agents["本地 Agent 和豆包客户端"]
-    Main <--> Native["macOS 原生助手"]
+    Main <--> Native["macOS / Windows 原生助手"]
     Main <--> Config["用户配置和会话状态"]
 ```
 
@@ -27,10 +27,10 @@ flowchart LR
 | [`desktop/actions.js`](../desktop/actions.js)、[`desktop/performance-config.js`](../desktop/performance-config.js)、[`desktop/character-performance.js`](../desktop/character-performance.js)、[`desktop/reply-presenter.js`](../desktop/reply-presenter.js) | 默认动作和表情，用户配置合并与校验，模型兼容性清单，把对话输入和输出映射为动作，以及把回复排入舞步或台词队列。 |
 | [`desktop/integration.js`](../desktop/integration.js)、[`desktop/local-agent.js`](../desktop/local-agent.js)、[`desktop/vision-agent.js`](../desktop/vision-agent.js) | 接入方式、频道路由、本地 Agent 子进程、会话绑定记录、续接和 Agent 协议适配。 |
 | [`desktop/senses.js`](../desktop/senses.js)、[`desktop/speech.js`](../desktop/speech.js)、[`desktop/volc-tts.js`](../desktop/volc-tts.js) | 屏幕观察与音乐检测调度、系统音色和火山 TTS。豆包客户端的联动、字幕和播放由 `doubao-client.js`、`doubao-captions.js` 与 `doubao-playback.js` 协作处理。 |
-| [`bin/va.js`](../bin/va.js)、[`lib/`](../lib) | 参数解析、MCP 工具注册、`va bridge`、桌面进程启动及本机控制协议。 |
+| [`bin/va.js`](../bin/va.js)、[`lib/`](../lib) | 参数解析、MCP 工具注册、`va bridge`、`va doctor`、桌面进程启动及本机控制协议。 |
 | [`integrations/`](../integrations)、[`skills/va-desktop/`](../skills/va-desktop) | AstrBot、OpenClaw 插件与 Docker 目录桥接，以及 Agent 使用 VA 的操作说明。 |
-| [`native/`](../native) | `AudioMonitor.swift` 负责系统音乐检测。`DoubaoClient.swift` 通过辅助功能访问本机豆包客户端。`DoubaoCaptions.swift` 负责音频采集、实时转写与设备端动作判断。 |
-| [`config/`](../config)、[`scripts/`](../scripts)、[`Makefile`](../Makefile) | 初始配置、Electron 打包、Swift 助手构建和 Blender 模型转换。 |
+| [`native/`](../native) | Swift 助手负责 macOS 的系统音频、实时转写及豆包客户端联动。Windows 有独立的豆包和音频采集助手，以及 SenseVoice 识别与音乐检测的 Python 入口。两端的安装包 CLI 启动器也位于此处。 |
+| [`config/`](../config)、[`scripts/`](../scripts)、[`Makefile`](../Makefile) | 初始配置、按模型拆分的动作预设、Electron 打包、原生助手构建，以及混元模型制作和原包转换工具。 |
 
 ## 常见链路
 
@@ -38,19 +38,23 @@ flowchart LR
 
 模型先由 `bindModel` 校验路径及格式，并登记在 `va-app://desktop/assets/` 下。渲染端加载模型后会试渲染并报告骨骼、动画、表情目标及口型能力。用户切换模型时，主进程先要求渲染端检查，确认后再激活并保存路径。`model-check` 走同一检查流程，检查完成后释放临时模型。
 
-`performance-config.js` 将内置目录与用户的 `performance.json` 合并。`va actions --reload`、设置页和 MCP 均可重载同一份配置。CLI 根据最新目录解析动作编号和显示名称，再把编号发给主进程。主进程把动作、默认或覆盖表情、骨骼偏移和对白组织为一次表演，渲染端据此播放。主进程同时管理手动任务、入站动作、回复表演及音乐跟随的调度。
+默认角色和 AI 娘的静态材质、腿部绑定与蒙皮修正随共用 VRM 提供。Windows 打包脚本额外将两套 DeepSeek 混元身体 V3 放入模型库，macOS 可从本机文件导入。[模型说明](../assets/models/ATTRIBUTION.md) · [可选 V3 模型](../assets/optional-models/README.md)
+
+`actions.js` 读取共用动作与表情，`model-action-presets.js` 从 `config/model-actions/` 加载各角色覆盖。Windows 通过 `windows-motion-config.js` 将同一批角色文件的 `windows`、`windowsStride` 合入对应动作。随后 `performance-config.js` 合并用户的 `performance.json`，主进程根据当前模型和兼容性选择生效参数。仓库内置预设在启动时加载。本机 `performance.json` 可通过设置、`va actions --reload` 或 MCP 热重载。[动作配置](motion-presets.md)
+
+主进程管理手动任务、入站动作、回复表演及音乐跟随的调度。渲染端根据动作时长、表情、骨骼偏移和关键帧采样姿态，并计算手部与脚步的接触位置。
 
 `va photo` 采集当前渲染画布。`va selfie` 先进入摆拍动作，再用专门的相机取景，输出透明 PNG。机器人插件将 PNG 转成频道附件。
 
 ### 对话与角色设定
 
-一次启用一种对话接入。Codex、Claude Code、DeepSeek Harness、OMP 和自定义 Agent 通过本机子进程运行。Codex 和 Claude Code 使用已绑定的会话，历史记录可在终端续接。主进程将桌面角色的 Prompt 展开为含当前角色名及动作命令的指令，交给 Agent。明确的动作请求可先在本机处理，Agent 的回复也可附动作与表情。
+一次启用一种对话接入。Codex、Claude Code、DeepSeek Harness、OMP、Antigravity 和自定义 Agent 由本机适配器管理。Antigravity 绑定前通过 ACP 验证 CLI 会话，使用 JSON 流接收由 VA 发起的对话回复。主进程将桌面角色的 Prompt、动作说明和回复语言要求交给 Agent，默认内容随界面语言选择。明确的动作请求可先在本机处理，Agent 的回复也可附动作与表情。[Antigravity 接入](../README.md#接入-google-antigravity)
 
 AstrBot 和 OpenClaw 使用各自的模型和频道发送能力。插件通过 `va bridge` 转交入站动作、Prompt 请求与已发送的频道回复。直连和 SSH 走标准输入输出，Docker 方式先写共享目录，再由宿主机调用同一入口。频道绑定存放在 `agent.json`。
 
 ### 麦克风、系统音频与屏幕
 
-豆包客户端通话的输出由 macOS 助手转写并回传字幕和音量。可单独开启麦克风动作请求识别或本机动作判断。
+豆包客户端通话的输出由对应平台的助手采集并回传字幕和音量。macOS 通过系统框架转写，Windows 可选择系统识别或 SenseVoice。系统音频字幕也使用本机识别，macOS 可再显示本机译文。Windows 的 Agent 麦克风和豆包字幕共用引擎与识别语言，系统音频字幕单独选择语言。[平台说明](../WIN.md#系统音频字幕与识别语言)
 
 屏幕观察由 `senses.js` 调度，`desktopCapturer` 获取主显示器图像，由当前本地 Agent 识别。切换接入会丢弃上一接入的在途截图和待播放观察结果。`va_observe` 通过相同链路发起一次观察并返回文字结果。
 
@@ -60,17 +64,17 @@ AstrBot 和 OpenClaw 使用各自的模型和频道发送能力。插件通过 `
 
 | 文件 | 内容 | 覆盖路径 |
 | --- | --- | --- |
-| `settings.json` | 模型路径、视角、缩放、主题、角色 Prompt、屏幕与音乐选项 | 使用 `userData` 下的默认路径 |
+| `settings.json` | 模型路径、视角、缩放、主题、界面语言、角色 Prompt、屏幕与音乐选项 | 使用 `userData` 下的默认路径 |
 | `agent.json` | 当前接入方式、Agent 和机器人频道 | `VA_AGENT_CONFIG` |
 | `character.json` | 角色名、默认台词 | `VA_CHARACTER_CONFIG` |
 | `performance.json` | 用户动作及表情 | `VA_PERFORMANCE_CONFIG` |
 | `voice.json` | 音色服务、上次选中的本机音色和动作发声设置 | `VA_VOICE_CONFIG` |
 | `ai-girls.json`、`local-agent-sessions.json` | 导入的模型目录和按 Agent 配置保存的会话绑定及历史 | 使用 `userData` 下的默认路径 |
 
-Electron 渲染窗口启用沙箱和上下文隔离，使用 preload 暴露受控 IPC。CLI 通过用户独占的 Unix socket 接入。机器人频道的身份来自机器人平台，VA 主进程提供频道路由和接入模式判断。
+Electron 渲染窗口启用沙箱和上下文隔离，使用 preload 暴露受控 IPC。CLI 在 macOS 通过用户独占的 Unix socket 接入，在 Windows 通过命名管道接入。机器人频道的身份来自机器人平台，VA 主进程提供频道路由和接入模式判断。
 
 主进程通过 [lib/logger.js](../lib/logger.js) 把运行事件写入启动目录的 `logs/va.log`。调用方只传入诊断字段，例如动作编号、接入方式、状态和错误码。运行日志和单测文件会在应用打包时排除。
 
 ## 开发入口
 
-`make dev` 编译 Swift 助手并从源码启动。`npm test` 运行 `test/` 下的单测。`make build` 通过 `scripts/build.js` 生成 macOS 应用。`make integrations` 单独打包两个机器人插件。动作配置示例见 [Agent 自定义动作指南](agent-custom-actions.md)，插件部署参数见 [机器人接入指南](../integrations/README.md)。
+`make dev` 编译 Swift 助手并从源码启动 macOS 应用。`npm test` 运行单测，`npm run test:desktop` 运行各平台的桌面回归场景。`bash scripts/package.sh app` 打包 macOS 应用，`npm run build:win` 打包 Windows 便携版。两端的 ASAR 打包校验都检查角色动作配置文件。`make integrations` 单独打包两个机器人插件。[Agent 自定义动作指南](agent-custom-actions.md) · [机器人接入指南](../integrations/README.md)

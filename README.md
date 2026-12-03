@@ -48,7 +48,7 @@ VA 快速使用
   <img src="docs/gallery/cover-avatar-back.png" width="246" alt="VA 默认 3D 角色的背面">
 </p>
 
-默认模型支持骨骼动作、表情和口型。文件在项目的 `assets/models/VA Cover.vrm`，macOS 打包后位于 `VA.app/Contents/Resources/app.asar` 内的同一相对路径。运行 `va model --json` 可以查看当前模型，运行 `va model default` 可以切回默认形象。[下载默认形象](assets/models/VA%20Cover.vrm) · [模型制作与署名](assets/models/ATTRIBUTION.md)
+默认模型支持骨骼动作、表情和口型。新版用本机 Hunyuan3D-2mv 重建了完整头部，脸部、下颌、发色和手部的校色内嵌在 VRM 中，macOS 和 Windows 共用同一个文件。源码路径为 `assets/models/VA Cover.vrm`，打包后位于 `app.asar` 内的同一相对路径。运行 `va model --json` 查看当前模型，用 `va model default` 切回默认形象。[下载默认形象](assets/models/VA%20Cover.vrm) · [混元建模心得](docs/hunyuan3d-cover-notes.md) · [模型署名](assets/models/ATTRIBUTION.md)
 
 ## 3D 角色展示
 
@@ -60,13 +60,15 @@ VA 快速使用
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/gallery/grok.png" width="150" alt="VA 中的 Grok 角色"> | <img src="docs/gallery/qwen.png" width="150" alt="VA 中的 Qwen 角色"> | <img src="docs/gallery/kimi.png" width="150" alt="VA 中的 Kimi 角色"> | <img src="docs/gallery/minimax.png" width="150" alt="VA 中的 MiniMax 角色"> | <img src="docs/gallery/doubao.png" width="150" alt="VA 中的豆包角色"> |
 
-以上十款 AI 娘的图片均由 VA 渲染。模型由 ApprenTice 制作，角色设计基于 ZipZipPipe 的《大 AI 与小 AI 们》，展示图沿用 CC BY-NC-SA 4.0。[AI 娘全家桶原帖](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [模型署名及许可](assets/models/ai-girls/LICENSE.md)
+以上十款 AI 娘的图片均由 VA 渲染。两端使用同一批 VRM，腿部初始姿态、鞋底和衣物蒙皮等静态修正随模型提供。模型由 ApprenTice 制作，角色设计基于 ZipZipPipe 的《大 AI 与小 AI 们》，展示图沿用 CC BY-NC-SA 4.0。[AI 娘全家桶原帖](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [模型署名及许可](assets/models/ai-girls/LICENSE.md)
 
-[DeepSeek 其他形象](assets/optional-models/README.md)
+**DeepSeek 其他形象**有泳装和珍珠白蕾丝两套混元身体 V3。Windows 从主分支打包后可在模型库直接选择，macOS 可下载 VRM 后用「预览本机文件…」导入。[预览及下载](assets/optional-models/README.md)
 
 ## 启动
 
 在发布页下载对应平台的文件。macOS 13 或更新版本的 Apple 芯片 Mac 使用 DMG，把 `VA.app` 拖到「应用程序」。豆包实时通话字幕需要 macOS 26 和可用的本机中文语音识别。Windows x64 使用便携 ZIP，完整解压后运行 `VA-win32-x64/VA.exe`。[GitHub Releases](https://github.com/yincongcyincong/VA/releases/latest)
+
+本文档跟随 `main` 分支更新。已安装版本包含哪些功能，请查看对应的发布说明。[版本列表](https://github.com/yincongcyincong/VA/releases)
 
 在仓库里安装依赖需要 Node.js 22.12 或更新版本。编译 Swift 助手和制作 DMG 需要目标架构的 Mac、Xcode Command Line Tools 和 macOS 26 SDK。
 
@@ -195,6 +197,8 @@ va stop
 
 侧步摆臂、交替抬膝和前后点步会同步抬脚、摆臂与转移重心，支撑脚在换重心时保持落点。这三支舞需要模型具备完整的双侧大腿、膝和脚踝骨骼。切到全身视角可看清脚步，例如 `va view full` 后执行 `va act dance-knee-lift`。
 
+Windows 版的内置舞蹈都使用双腿交替落脚，并为长裙或鞋型不同的角色分别调整步幅、屈膝和抬脚。完整播放或中途停止后，姿势会过渡回待机。[Windows 动作与平台差异](WIN.md#当前模型与动作)
+
 `va act`、`va express`、`va say` 和 `va perform` 默认在后台播放并立即返回任务 ID。用 `va status --json` 查看当前任务，或在动作进行时调用 `va photo` 拍照。需要等当前任务结束时，CLI 可加 `--wait`，MCP 可传 `wait: true`。动作和朗读可以同时播放，各自已有任务时同类命令返回 `BUSY`。用 `va stop` 可打断。
 
 照片是角色当前取景的透明 PNG。命令返回绝对路径，已有文件会保留。指定 `--clipboard` 时也会把图片放到系统剪贴板。更多命令见 `va --help`。
@@ -249,6 +253,8 @@ PMX 和 VRM 的内置动作取决于模型的骨骼和表情。GLB、glTF 和 FB
 角色空闲时会在原有呼吸和眨眼之间穿插待机动作。VA 每隔约 18–32 秒从当前模型支持的「待机」动作里选一个，例如左右观察、伸懒腰或放松站姿，连续两次会尽量选不同动作。待机动作保持静默，收到对白或动作指令时会让位。
 
 在「设置 → 动作」打开 `performance.json`。编辑并保存后点「重新加载配置」，也可执行 `va actions --reload`。配置出错时，VA 会保留上一份可用配置。配置路径可用 `VA_PERFORMANCE_CONFIG` 指定。
+
+从源码维护内置动作时，每个角色在 `config/model-actions/` 下有独立 JSON。调单个角色的舞步、比心或手势，只改对应文件。Windows 专用动作参数也放在同一份角色配置中。共用动作仍由 `config/action-presets.json` 提供。日常自定义可继续编辑本机的 `performance.json`。[角色配置索引](config/model-actions/index.json) · [字段与示例](docs/motion-presets.md)
 
 ![动作设置中的类别、舞步预览和重新加载配置按钮](docs/screenshots/actions.png)
 
@@ -372,7 +378,7 @@ MCP 客户端可用 `va_config_set` 的 `agent` 配置组传入 `{"mode":"local"
 
 在「设置 → 智能体接入 → 本地 Agent」选择 Agent 并绑定会话，然后在「向 Agent 说话」点「开始监听」。Mac 需要 macOS 26、麦克风权限以及所选语言的本机识别资源。在「设置 → 语音 → Agent 麦克风」选择简体中文或 English (US)。切换后再点「开始监听」，首次使用新语言时系统可能下载识别资源。CLI 可以执行 `va config set voice '{"agentMicLanguage":"en-US"}' --json`，MCP 对应 `va_config_set` 的 `voice` 配置组。[Apple Speech](https://developer.apple.com/documentation/speech)
 
-Windows 使用独立的本机语音识别通路，不依赖 macOS 助手。请在 Windows 语言选项中安装语音识别组件，并在麦克风隐私设置中允许桌面应用访问麦克风。优先使用已安装的简体中文识别引擎，其次使用系统界面语言或其他已安装引擎；监听状态会显示实际识别语言。只在点击「开始监听」后使用默认麦克风。[Windows 语音识别引擎](https://learn.microsoft.com/en-us/dotnet/api/system.speech.recognition.speechrecognitionengine?view=netframework-4.8.1)
+Windows 在「设置 → 语音 → 语音识别」选择 Windows 系统识别或 SenseVoice，以及识别语言。所选语言用于 Agent 麦克风和豆包字幕，切换后重新开启监听。使用系统识别时按需安装 Windows 对应语言的语音识别组件，并在麦克风隐私设置中允许桌面应用访问。使用 SenseVoice 时先运行 `va config run voice-recognition-status --json` 检查识别环境。监听状态会显示实际识别语言。[Windows 语音识别与 SenseVoice](WIN.md#可选的-sensevoice-中文字幕)
 
 VA 在本机转写麦克风声音，将识别完成的文字自动发到当前绑定的会话。开启「自动朗读回复」后，看到「VA 正在说话，可以直接开口打断」时，直接说话即可停掉当前回复的朗读和剩余语音，角色正在做的动作会继续。VA 使用回声消除来减少把自身朗读识别成输入的情况。设备无法启用回声消除时，朗读结束后会恢复监听。
 
@@ -506,6 +512,8 @@ va config run system-captions-stop --json
 ```
 
 状态查询返回支持的语言和当前字幕。省略 `translateTo` 时只显示原文。MCP 使用 `va_config_run` 的同名操作，启动时把语言放进 `parameters`。 [va-desktop Skill](skills/va-desktop/SKILL.md)
+
+Windows 也能在同一设置页为默认扬声器的播放声音生成本机字幕，识别使用 Windows 系统引擎或 SenseVoice，字幕语言在此单独选择。Windows 当前只显示原文，CLI 和 MCP 请省略 `translateTo` 或传空字符串。启用开关后开始采集，关闭开关或退出 VA 即停止。系统音频字幕与豆包字幕每次启用一种。[Windows 字幕与识别设置](WIN.md#系统音频字幕与识别语言)
 
 ## 语音和口型
 
