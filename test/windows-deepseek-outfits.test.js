@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { Bone, BufferGeometry, Float32BufferAttribute, Group, MeshBasicMaterial, Quaternion,
   Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three';
 import { createWindowsDeepSeekOutfits, shadeOutfitLegs, shareWristTwist } from '../desktop/windows-deepseek-outfits.js';
+import { compilePerformance } from '../desktop/performance-config.js';
 
 test('forearm roll preserves palm orientation and wrist location while removing the crushing hand twist', () => {
   for (const sign of [-1, 1]) for (const angle of [-2.2, 1.9]) {
@@ -62,11 +63,13 @@ test('anatomical shades define the knee and inner contour on both skin and stock
 });
 
 test('both outfits get a turned, asymmetric grounded stance and can restore edited joints before a clip', () => {
+  const { actions } = compilePerformance({});
   for (const name of ['DeepSeek — Rainbow Tide Swimwear', 'DeepSeek — Pearl Lace']) {
     const { vrm, scene, rig } = fixture(); vrm.meta.name = name;
     const outfit = createWindowsDeepSeekOutfits(vrm, rig, scene);
     const original = Object.values(rig).map(bone => bone.quaternion.clone());
-    const feet = outfit.stance('idle');
+    const stance = action => actions[action].animation.outfitStance ? outfit.stance() : undefined;
+    const feet = stance('idle');
     outfit.plant(feet);
     assert.equal(scene.rotation.y, .22);
     assert.notEqual(feet.right[2], feet.left[2]);
@@ -76,8 +79,8 @@ test('both outfits get a turned, asymmetric grounded stance and can restore edit
     }
     outfit.reset();
     Object.values(rig).forEach((bone, i) => assert.ok(bone.quaternion.angleTo(original[i]) < 1e-7));
-    assert.equal(outfit.stance('dance-spin'), undefined);
-    assert.equal(outfit.stance('pose-hero'), undefined);
+    assert.equal(stance('dance-spin'), undefined);
+    assert.equal(stance('pose-hero'), undefined);
   }
   const { vrm, rig, scene } = fixture(); vrm.meta.name = 'DeepSeek';
   const colors = scene.children.at(-1).geometry.attributes.color;

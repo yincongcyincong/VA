@@ -1,19 +1,13 @@
 import { Line3, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { actions } from './actions.js';
 
 const robeModels = new Set(['Claude', 'GPT', 'Gemini 娘', 'GLM', 'Grok', 'Qwen', 'Kimi', 'MiniMax']);
 const sides = ['left', 'right'];
 const axes = ['getX', 'getY', 'getZ', 'getW'];
 const thighNames = sides.flatMap(side => [side + 'UpperLeg', side + 'LowerLeg']);
 
-// These fitted skirts have no separate bones to move the hem out of an advancing thigh's way.
-const skirtFootwork = new Map([
-  ['MiniMax', { 'dance-knee-lift': .44, 'dance-front-back': .63, 'dance-side': .65, 'dance-step-touch': .65 }],
-  ['豆包', { 'dance-knee-lift': .32 }],
-]);
-
 export function garmentFootworkScale(vrm, action) {
-  const limits = skirtFootwork.get(vrm?.meta.name);
-  return limits && Object.hasOwn(limits, action) ? limits[action] : 1;
+  return actions[action]?.models?.['builtin:' + vrm?.meta.name]?.animation?.strideScale ?? 1;
 }
 
 function capsuleDistance(line, point, nearest) {

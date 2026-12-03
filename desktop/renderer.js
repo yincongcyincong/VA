@@ -195,6 +195,8 @@ window.va.onCommand(async command => {
     case 'agent-audio-start': return await microphone.start(command.captureId);
     case 'idle-motion':
       return !motionPlayback && !speechPlayback && avatar?.playIdleMotion(command.plan);
+    case 'ambient-idle':
+      return avatar?.setIdle(command.plan);
     case 'stop-idle-motion':
       avatar?.stopIdleMotion();
       return;
@@ -237,6 +239,7 @@ window.va.onCommand(async command => {
       portrait = command.portrait;
       doubao.stopDance();
       doubao.stopClientSpeech();
+      next.setIdle(command.idle);
       activateAvatar(next);
       return;
     }
