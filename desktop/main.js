@@ -88,10 +88,11 @@ const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'av
   'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js', 'i18n.js', 'ui-language.js', 'messages-en.js',
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
   'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js',
-  'agent-microphone.js', 'agent-pcm-worklet.js', ...(windows ? ['windows-settings.js', 'windows-relaxed-arms.js', 'windows-dance-motion.js',
-    'windows-deepseek-outfits.js', 'windows-footwear.js', 'windows-cover-skin.js', 'windows-cover-hair.js', 'windows-motion.js',
+  'agent-microphone.js', 'agent-pcm-worklet.js',
+  ...(windows ? ['windows-settings.js', 'windows-relaxed-arms.js', 'windows-dance-motion.js',
+    'windows-motion.js',
     'windows-motion-schema.js', 'motion-expression.js', 'windows-hand-gestures.js'] : []),
-  ...(mac ? ['relaxed-arms.js', 'vrm-footwear.js', 'vrm-leg-bindings.js'] : [])]);
+  ...(mac ? ['relaxed-arms.js'] : [])]);
 const captureCamera = createCameraCapture(asset);
 
 protocol.registerSchemesAsPrivileged([{
@@ -308,7 +309,6 @@ async function asset(request) {
   if (pages.has(path)) local = join(root, 'desktop', path);
   if (path === 'config/action-presets.json') local = join(root, path);
   if (path === 'app-icon.png') local = appIconPath;
-  if (windows && path === 'windows-cover-face.png') local = join(root, 'assets/models/VA Cover Face Detail.png');
   if (path === 'three/three.module.js') local = join(root, 'node_modules/three/build/three.module.js');
   if (path === 'vendor/three-vrm.js') local = join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js');
   if (path.startsWith('three/addons/') && (extension === '.js'
@@ -320,18 +320,7 @@ async function asset(request) {
   }
   if (!local) return new Response(null, { status: 404 });
   try {
-    let bytes = await readFile(local);
-    if (extension === '.vrm') {
-      const { repairWindowsDeepSeekVrm } = await import('./windows-vrm-materials.js');
-      bytes = repairWindowsDeepSeekVrm(bytes);
-      if (windows) {
-        const { repairWindowsModelLegs } = await import('./windows-model-bindings.js');
-        bytes = repairWindowsModelLegs(bytes);
-      } else if (mac) {
-        const { repairBundledModelLegs } = await import('./vrm-leg-bindings.js');
-        bytes = repairBundledModelLegs(bytes);
-      }
-    }
+    const bytes = await readFile(local);
     return new Response(bytes, { headers: { 'Content-Type': mime[extension] } });
   } catch (error) {
     if (error.code !== 'ENOENT') console.error(error);

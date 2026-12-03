@@ -51,7 +51,7 @@
 | `armOpening`、`standing` | 默认手臂展开比例 0 到 1，及是否保持站立强度为 1。 |
 | `relaxArms`、`bindArms` | 是否采用模型的松弛手臂姿势，或在静音时用默认绑定手臂。 `relaxArms: "always"` 也会在并行朗读时生效。 |
 | `speechStyle`、`liveSpeech` | 可用 `natural`、`lively` 或 `thoughtful` 选择说话样式。 `liveSpeech` 允许正在播放的语音驱动当前动作的说话姿势。 |
-| `strideScale`、`outfitStance` | 脚步幅度比例。 `outfitStance` 为支持此能力的服装启用站姿调整。 |
+| `strideScale` | 脚步幅度比例。 |
 | `signals`、`body` | 动作信号和局部骨骼曲线。 `body.bones` 是骨骼到 XYZ 曲线的映射，`body.yaw` 是根节点转角。单位为弧度。 |
 | `hand`、`dance` | 可选的手部瞄准和脚步驱动器。 |
 

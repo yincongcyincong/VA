@@ -41,14 +41,14 @@ VA 快速使用
 
 ## 默认形象
 
-首次启动 VA 时会显示 **VA 封面角色**。下面是默认模型在 VA 中渲染的正面和背面。
+首次启动 VA 时会显示 **VA 封面角色**。她梳着银蓝色双发髻，戴着银叶发夹，穿珍珠白立领外套。下图是当前内置 VRM 在 VA 中渲染的正面和背面。
 
 <p align="center">
   <img src="docs/gallery/cover-avatar.png" width="246" alt="VA 默认 3D 角色的正面">
   <img src="docs/gallery/cover-avatar-back.png" width="246" alt="VA 默认 3D 角色的背面">
 </p>
 
-安装包内置 VA 封面角色作为默认模型。文件在项目的 `assets/models/VA Cover.vrm`，打包后位于 `VA.app/Contents/Resources/app.asar` 内的同一相对路径。运行 `va model --json` 可以查看当前加载的模型和路径。[下载默认形象](assets/models/VA%20Cover.vrm)
+默认模型支持骨骼动作、表情和口型。文件在项目的 `assets/models/VA Cover.vrm`，macOS 打包后位于 `VA.app/Contents/Resources/app.asar` 内的同一相对路径。运行 `va model --json` 可以查看当前模型，运行 `va model default` 可以切回默认形象。[下载默认形象](assets/models/VA%20Cover.vrm) · [模型制作与署名](assets/models/ATTRIBUTION.md)
 
 ## 3D 角色展示
 

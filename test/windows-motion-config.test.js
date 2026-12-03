@@ -128,9 +128,13 @@ test('hand targets are driven by configuration and outfit overrides stay model s
   assert.ok(Math.abs(wrist.z - .47 * .6) < 1e-6);
   const base = windowsMotionParameters('idle');
   assert.equal(windowsMotionForModel(base, 'Gemini 娘').posture, null);
-  const outfit = windowsMotionForModel(base, 'DeepSeek — Pearl Lace');
-  assert.equal(outfit.posture.yaw, .22);
-  assert.equal(outfit.wristTwist, .8);
+  for (const name of ['DeepSeek - Swimwear Hunyuan V3', 'DeepSeek - Pearl-Lace Hunyuan V3']) {
+    const outfit = windowsMotionForModel(base, name);
+    assert.equal(outfit.posture, null);
+    assert.equal(outfit.wristTwist, .8);
+  }
+  assert.equal(windowsMotionForModel(base, 'DeepSeek — Pearl Lace'), base);
+  assert.equal(windowsMotionForModel(base, 'DeepSeek - Rainbow Tide Reference V2 Windows'), base);
   assert.equal(base.posture, null);
   assert.equal(windowsMotionForModel(base, 'constructor'), base);
 });

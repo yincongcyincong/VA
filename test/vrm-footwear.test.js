@@ -1,66 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Bone, BufferGeometry, Float32BufferAttribute, Group, Matrix4, MeshBasicMaterial,
-  Quaternion, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three';
-import { stabilizeBundledFootwear } from '../desktop/vrm-footwear.js';
-import { loadBundledVrmRig } from './fixtures/mac-vrm-rig.mjs';
+import { Group, Matrix4, Vector3 } from 'three';
+import { loadVrmRig } from './fixtures/vrm-rig.mjs';
 import { actions, danceActions } from '../desktop/actions.js';
 import { createFootwork } from '../desktop/footwork.js';
 import { groundedDanceMotion } from '../desktop/grounded-dance-motion.js';
 
-function fixture(name = 'GPT') {
-  const scene = new Group(), calf = new Bone(), foot = new Bone(), toes = new Bone(), hips = new Bone();
-  scene.add(hips); hips.add(calf); calf.add(foot); foot.add(toes);
-  calf.position.y = 1; foot.position.y = -1; toes.position.z = .25;
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute([
-    0, -.1, .1, .1, -.1, .1, 0, .1, 0, 0, .27, 0, 0, 1.2, 0, .7, 0, 0,
-  ], 3));
-  geometry.setIndex([0, 1, 2]);
-  geometry.setAttribute('skinIndex', new Uint16BufferAttribute([
-    0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2, 0, 0, 1, 3, 0,
-  ], 4));
-  geometry.setAttribute('skinWeight', new Float32BufferAttribute([
-    .3, .4, .3, 0, .4, .5, .1, 0, .5, .5, 0, 0, .5, .5, 0, 0, .8, .2, 0, 0, .2, .3, .5, 0,
-  ], 4));
-  const mesh = new SkinnedMesh(geometry, new MeshBasicMaterial()); scene.add(mesh);
-  scene.updateMatrixWorld(true); mesh.bind(new Skeleton([calf, foot, toes, hips]));
-  const bones = { leftLowerLeg: calf, leftFoot: foot, leftToes: toes };
-  return { scene, mesh, calf, foot, vrm: { scene, meta: { name }, humanoid: { getRawBoneNode: name => bones[name] } } };
-}
-
-test('shoe soles stay rigid during calf motion, with a soft cuff and untouched skirt weights', () => {
-  const { vrm, scene, mesh, calf, foot } = fixture();
-  const original = mesh.geometry.attributes.skinWeight.clone();
-  const before = Array.from({ length: 6 }, (_, i) => mesh.getVertexPosition(i, new Vector3()));
-  stabilizeBundledFootwear(vrm);
-  const { skinWeight, skinIndex } = mesh.geometry.attributes;
-  for (const i of [0, 1, 2]) {
-    assert.equal(skinIndex.getX(i), 1); assert.equal(skinWeight.getX(i), 1);
-    assert.ok(mesh.getVertexPosition(i, new Vector3()).distanceTo(before[i]) < 1e-7, 'bind pose must not change');
-  }
-  assert.ok(skinWeight.getX(3) > 0 && skinWeight.getX(3) < 1, 'cuff must blend');
-  for (const i of [4, 5]) for (let slot = 0; slot < 4; slot++) {
-    assert.equal(skinWeight.getComponent(i, slot), original.getComponent(i, slot));
-  }
-  for (const yaw of [-2.5, -.8, 1.7]) {
-    calf.rotation.set(.8, yaw, .3);
-    foot.quaternion.copy(foot.parent.getWorldQuaternion(new Quaternion()).invert());
-    scene.updateMatrixWorld(true);
-    const a = mesh.getVertexPosition(0, new Vector3()), b = mesh.getVertexPosition(1, new Vector3());
-    assert.ok(Math.abs(a.distanceTo(b) - before[0].distanceTo(before[1])) < 1e-7);
-  }
-});
-
-test('custom VRMs keep their authored weights', () => {
-  const { vrm, mesh } = fixture('Custom avatar');
-  const original = mesh.geometry.attributes.skinWeight;
-  stabilizeBundledFootwear(vrm);
-  assert.equal(mesh.geometry.attributes.skinWeight, original);
-});
-
-// Bounds are measured on the source shoe surfaces, independently of repaired
-// weights. They include heels, flowers and other vertices wrongly on the hips.
 const shoes = [
   ['02_Claude_V3', [[.050, -.501, .014], [.103, -.420, .137]], [[-.100, -.501, .014], [-.047, -.420, .137]]],
   ['03_GPT_V2', [[.012, -.501, .056], [.059, -.442, .181]], [[-.082, -.501, .056], [-.035, -.442, .181]]],
@@ -71,11 +16,11 @@ const shoes = [
 ];
 
 for (const [id, ...bounds] of shoes) test(`${id} preserves the complete shoes through every dance and leaves the rest mesh intact`, async t => {
-  const vrm = await loadBundledVrmRig(id), root = new Group(); root.add(vrm.scene); root.updateMatrixWorld(true);
+  const vrm = await loadVrmRig(id), root = new Group(); root.add(vrm.scene); root.updateMatrixWorld(true);
   const meshes = [];
   vrm.scene.traverse(mesh => {
     if (!mesh.isSkinnedMesh) return;
-    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    const { position } = mesh.geometry.attributes;
     const vertices = [];
     for (let i = 0; i < position.count; i++) {
       const point = mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld);
@@ -84,29 +29,9 @@ for (const [id, ...bounds] of shoes) test(`${id} preserves the complete shoes th
     }
     const rest = Array.from({ length: Math.ceil(position.count / 17) }, (_, i) =>
       mesh.getVertexPosition(Math.min(i * 17, position.count - 1), new Vector3()));
-    meshes.push({ mesh, vertices, rest, skinIndex, skinWeight });
+    meshes.push({ mesh, vertices, rest });
   });
-  stabilizeBundledFootwear(vrm);
   root.updateMatrixWorld(true);
-  let pelvisVertices = 0;
-  for (const { mesh, rest, skinIndex, skinWeight } of meshes) {
-    for (let i = 0; i < rest.length; i++) {
-      const vertex = Math.min(i * 17, mesh.geometry.attributes.position.count - 1);
-      assert.ok(mesh.getVertexPosition(vertex, new Vector3()).distanceTo(rest[i]) < 1e-5, 'rest mesh changed');
-      const point = rest[i].clone().applyMatrix4(mesh.matrixWorld);
-      if (Math.abs(point.x) < .18 || point.y > -.1) continue;
-      for (let slot = 0; slot < 4; slot++) {
-        const bone = mesh.skeleton.bones[skinIndex.getComponent(vertex, slot)];
-        if (bone !== vrm.humanoid.getRawBoneNode('hips') || skinWeight.getComponent(vertex, slot) < .9) continue;
-        for (let j = 0; j < 4; j++) {
-          assert.equal(mesh.geometry.attributes.skinIndex.getComponent(vertex, j), skinIndex.getComponent(vertex, j), 'dress hem reattached');
-          assert.equal(mesh.geometry.attributes.skinWeight.getComponent(vertex, j), skinWeight.getComponent(vertex, j), 'dress hem weights changed');
-        }
-        pelvisVertices++;
-      }
-    }
-  }
-  if (id !== '09_MiniMax_V2') assert.ok(pelvisVertices > 10, 'dress hem coverage');
   const rig = { hips: vrm.humanoid.getNormalizedBoneNode('hips') };
   for (const side of ['left', 'right']) for (const [part, bone] of [['Leg', 'UpperLeg'], ['Knee', 'LowerLeg'], ['Foot', 'Foot']]) {
     rig[side + part] = vrm.humanoid.getNormalizedBoneNode(side + bone);
