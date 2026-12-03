@@ -37,6 +37,24 @@ class Glb:
         self.g['accessors'].append(a)
         return len(self.g['accessors']) - 1
 
+    def replace(self, index, values):
+        """Replace a dense accessor without disturbing other meshes or UVs."""
+        a = self.g['accessors'][index]
+        if a.get('sparse') or a.get('normalized'):
+            raise ValueError('Only dense, unnormalized accessors can be replaced')
+        v = self.g['bufferViews'][a['bufferView']]
+        original = self.read(index)
+        values = np.asarray(values, dtype=original.dtype)
+        if values.shape != original.shape:
+            raise ValueError('Accessor replacement must retain its shape')
+        output = np.ndarray(original.shape, dtype=original.dtype, buffer=self.binary,
+                            offset=v.get('byteOffset', 0) + a.get('byteOffset', 0),
+                            strides=(v.get('byteStride', original.dtype.itemsize * original.shape[1]),
+                                     original.dtype.itemsize))
+        output[:] = values
+        if 'min' in a or 'max' in a:
+            a.update(min=values.min(0).tolist(), max=values.max(0).tolist())
+
     def save(self, path):
         self.binary.extend(b'\0' * (-len(self.binary) % 4))
         self.g['buffers'][0]['byteLength'] = len(self.binary)
