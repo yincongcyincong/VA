@@ -6,11 +6,15 @@
 
 身体和完整头部由本机 Hunyuan3D-2mv 生成。新版头部以原角色的 Tripo 正面预览为参考，补绘侧面和背面参考，并重绘正脸、侧脸和下颌至颈部的 UV 贴图。拼接后的 VRM 支持人形骨骼动作、眨眼、表情和元音口型。 [Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D-2)
 
-Windows 版使用 `VA Cover Face Detail.png` 精修眼线、虹膜、鼻口与脸部阴影。该图由内置 imagegen 根据原模型的正交渲染编辑，通过头部绑定坐标映射，保留原 VRM、头发材质和面部变形。生成提示词见 [记录](VA%20Cover%20Face%20Detail.prompt.txt)。
+封面 VRM 的内嵌贴图包含脸部细节、发色、下颌阴影和手部肤色修正，两端直接加载同一套材质。脸部细节参考图 `VA Cover Face Detail.png` 由内置 imagegen 根据原模型的正交渲染编辑。烘焙时保留放大后的眼部网格和贴图。生成提示词见 [记录](VA%20Cover%20Face%20Detail.prompt.txt)。
+
+[封面角色的混元建模心得](../../docs/hunyuan3d-cover-notes.md)
 
 ## AI 娘动作版
 
 [`ai-girls/`](ai-girls/) 收录十款源自同一模型包的动作版 VRM。DeepSeek 复用原骨骼，其余九款由 VA 添加人形骨骼和蒙皮。十款均适配基础表情和口型，并沿用原包的 CC BY-NC-SA 4.0 授权。[动作版授权与改动说明](ai-girls/LICENSE.md) · [原模型包](https://www.aplaybox.com/details/model/3uR3BbUTlkUW)
+
+腿部初始姿态、鞋底与衣物蒙皮权重、DeepSeek 的脸部贴图及口腔材质修正都保存在各自的 VRM 中。
 
 ## 原包署名说明
 

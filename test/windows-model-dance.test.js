@@ -5,16 +5,14 @@ import { actions } from '../desktop/actions.js';
 import { windowsMotionParameters } from '../desktop/windows-motion-config.js';
 import { windowsMotionForModel, sampleWindowsMotion, sampleWindowsFeet } from '../desktop/windows-motion.js';
 import { createWindowsFootwork } from '../desktop/windows-dance-motion.js';
-import { stabilizeWindowsFootwear } from '../desktop/windows-footwear.js';
-import { stabilizeGarmentWeights } from '../desktop/garment-motion.js';
-import { loadWindowsVrmRig } from './fixtures/vrm-rig.mjs';
+import { loadVrmRig } from './fixtures/vrm-rig.mjs';
 
 const dances = Object.keys(actions).filter(id => id.startsWith('dance'));
 const boneNames = { hips: 'hips', rightLeg: 'rightUpperLeg', leftLeg: 'leftUpperLeg',
   rightKnee: 'rightLowerLeg', leftKnee: 'leftLowerLeg', rightFoot: 'rightFoot', leftFoot: 'leftFoot' };
 async function fixture(id) {
-  const vrm = await loadWindowsVrmRig(id), root = new Group(); root.add(vrm.scene);
-  stabilizeGarmentWeights(vrm); stabilizeWindowsFootwear(vrm); root.updateMatrixWorld(true);
+  const vrm = await loadVrmRig(id), root = new Group(); root.add(vrm.scene);
+  root.updateMatrixWorld(true);
   const rig = Object.fromEntries(Object.entries(boneNames).map(([key, name]) => [key, vrm.humanoid.getNormalizedBoneNode(name)]));
   const footwork = createWindowsFootwork(rig, root);
   return { vrm, root, rig, footwork };
@@ -116,11 +114,10 @@ test('Kimi completes a turn with deliberate steps rather than the previous rapid
 test('MiniMax soles contain no triangles or elastic edges connecting left and right shoes', async () => {
   const f = await fixture('09_MiniMax_V2');
   const feet = ['right', 'left'].map(side => f.vrm.humanoid.getRawBoneNode(side + 'Foot'));
-  let removed = 0, checked = 0;
+  let checked = 0;
   const edges = [];
   f.vrm.scene.traverse(mesh => {
     if (!mesh.isSkinnedMesh) return;
-    removed += mesh.userData.vaSeparatedSoles ?? 0;
     const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
     const index = mesh.geometry.index;
     const footFor = (vertex, minimum = .98) => {
@@ -155,7 +152,7 @@ test('MiniMax soles contain no triangles or elastic edges connecting left and ri
       else components.set(key, side);
     }
   });
-  assert.ok(removed > 0 && checked > 500);
+  assert.ok(checked > 500);
   const parameters = windowsMotionForModel(windowsMotionParameters('dance-knee-lift'), 'MiniMax');
   pose(f, parameters, .2);
   for (const { mesh, a, b, length } of edges) {

@@ -10,8 +10,7 @@
         "requires": [],
         "armOpening": 0,
         "relaxArms": true,
-        "liveSpeech": true,
-        "outfitStance": true
+        "liveSpeech": true
       },
       "models": {
         "builtin:VA 封面角色": {
@@ -34,8 +33,7 @@
         "relaxArms": true,
         "signals": {
           "look": "sin(progress * 2 * pi) * strength"
-        },
-        "outfitStance": true
+        }
       }
     },
     "idle-stretch": {
@@ -65,8 +63,7 @@
         "relaxArms": true,
         "signals": {
           "relax": "strength * sin(pi * progress)"
-        },
-        "outfitStance": true
+        }
       }
     },
     "wave": {
@@ -118,8 +115,7 @@
             "palm": [0, 0, 1]
           },
           "frequency": 8.5
-        },
-        "outfitStance": true
+        }
       }
     },
     "nod": {
@@ -133,8 +129,7 @@
         "armOpening": 0,
         "signals": {
           "nod": "sin(pi * progress) ** 2"
-        },
-        "outfitStance": true
+        }
       }
     },
     "bow": {
@@ -163,8 +158,7 @@
         "signals": {
           "laugh": "strength",
           "chuckle": "sin(elapsed * 9) * laugh"
-        },
-        "outfitStance": true
+        }
       }
     },
     "dance": {
@@ -1182,8 +1176,7 @@
       "animation": {
         "requires": ["head"],
         "armOpening": 0,
-        "speechStyle": "natural",
-        "outfitStance": true
+        "speechStyle": "natural"
       }
     },
     "talk-lively": {
@@ -1195,8 +1188,7 @@
       "animation": {
         "requires": ["head"],
         "armOpening": 0,
-        "speechStyle": "lively",
-        "outfitStance": true
+        "speechStyle": "lively"
       }
     },
     "talk-thoughtful": {
@@ -1208,8 +1200,7 @@
       "animation": {
         "requires": ["head"],
         "armOpening": 0,
-        "speechStyle": "thoughtful",
-        "outfitStance": true
+        "speechStyle": "thoughtful"
       }
     },
     "pose": {
@@ -1251,8 +1242,7 @@
             "palm": [0.18, 0, 1],
             "curl": [0.73, 0.14]
           }
-        },
-        "outfitStance": true
+        }
       },
       "models": {
         "builtin:Gemini 娘": {
@@ -1396,8 +1386,7 @@
         "signals": {
           "happy": "strength",
           "happyNod": "happy * sin(pi * progress) ** 4"
-        },
-        "outfitStance": true
+        }
       }
     },
     "angry": {
@@ -1411,8 +1400,7 @@
         "armOpening": 0,
         "signals": {
           "angry": "strength"
-        },
-        "outfitStance": true
+        }
       }
     },
     "sad": {
@@ -1426,8 +1414,7 @@
         "armOpening": 0,
         "signals": {
           "sad": "strength"
-        },
-        "outfitStance": true
+        }
       }
     },
     "kiss": {
@@ -1461,8 +1448,7 @@
             "palmRelease": [0, 0.65, 0.88]
           },
           "release": [0.42, 0.24]
-        },
-        "outfitStance": true
+        }
       }
     }
   },

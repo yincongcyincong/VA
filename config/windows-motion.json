@@ -198,116 +198,6 @@
         "angle": 0.65
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -333,116 +223,6 @@
         "angle": 0.65
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -466,18 +246,6 @@
         "armOpening": 0
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "VA 封面角色": {
           "feet": {
             "enabled": true
@@ -785,116 +553,6 @@
         "angle": 0.65
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -958,116 +616,6 @@
         }
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -1089,116 +637,6 @@
         "armOpening": 0
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -1220,18 +658,6 @@
         "armOpening": 0
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -1253,116 +679,6 @@
         "armOpening": 0
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -1490,18 +806,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -1757,18 +1061,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -1984,18 +1276,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -2214,18 +1494,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -2489,18 +1757,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -2756,18 +2012,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -3031,18 +2275,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -3342,18 +2574,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -3603,18 +2823,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -3919,18 +3127,6 @@
         "bias": -0.065
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "GPT": {
           "feet": {
             "enabled": true,
@@ -4038,116 +3234,6 @@
       },
       "speechStyle": "natural",
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4169,116 +3255,6 @@
       },
       "speechStyle": "lively",
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4301,116 +3277,6 @@
       },
       "speechStyle": "thoughtful",
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4431,18 +3297,6 @@
         "pose": "strength"
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4524,116 +3378,6 @@
         }
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4654,18 +3398,6 @@
         "hero": "strength"
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4687,18 +3419,6 @@
         "armOpening": 0
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4720,116 +3440,6 @@
         "armOpening": 0
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4851,116 +3461,6 @@
         "armOpening": 0
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -4982,116 +3482,6 @@
         "armOpening": 0
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },
@@ -5161,116 +3551,6 @@
         }
       },
       "models": {
-        "DeepSeek — Rainbow Tide Swimwear": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek — Pearl Lace": {
-          "wristTwist": 0.8,
-          "posture": {
-            "yaw": 0.22,
-            "position": [
-              0.035,
-              -0.012,
-              0
-            ],
-            "rotations": {
-              "torso": [
-                0,
-                0,
-                0.025
-              ],
-              "chest": [
-                0,
-                0,
-                -0.035
-              ]
-            },
-            "feet": {
-              "right": [
-                -0.028,
-                0,
-                -0.015,
-                0
-              ],
-              "left": [
-                0.055,
-                0,
-                0.055,
-                0
-              ],
-              "heading": {
-                "right": -0.07,
-                "left": 0.12
-              },
-              "constraints": {
-                "kneeDirection": [
-                  0,
-                  0,
-                  1
-                ],
-                "maxKneeBend": 150,
-                "reach": 0.995,
-                "footPitchLimit": 35,
-                "footYawLimit": 80
-              }
-            }
-          }
-        },
-        "DeepSeek - Rainbow Tide Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl Lace Reference V2 Windows": {
-          "wristTwist": 0.8
-        },
         "DeepSeek - Swimwear Hunyuan V3": {
           "wristTwist": 0.8
         },

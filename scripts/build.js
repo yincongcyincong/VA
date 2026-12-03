@@ -33,7 +33,6 @@ const releasePaths = [
   'LICENSE',
   'package\\.json',
   'assets(?:/app-icon\\.png|/models(?:/VA Cover\\.vrm|/ATTRIBUTION\\.md)?)?',
-  ...(platform === 'win32' ? ['assets/models/VA Cover Face Detail\\.png'] : []),
   ...(platform === 'win32' ? ['assets/models/ai-girls(?:/(?:\\d{2}_[^/]+_V\\d+(?:/model\\.vrm)?|LICENSE\\.md))?'] : []),
   'config(?:/(?:action-presets|agent|character|voice)\\.json)?',
   ...(platform === 'win32' ? ['config/windows-motion\\.json'] : []),
@@ -72,7 +71,7 @@ const bundles = await packager({
     }
     for (const path of ['/package.json', '/desktop/main.js', '/bin/va.js', '/lib/doctor.js', '/assets/models/VA Cover.vrm',
       '/config/action-presets.json', '/config/agent.json', '/config/character.json', '/config/voice.json',
-      ...(platform === 'win32' ? ['/config/windows-motion.json', '/assets/models/VA Cover Face Detail.png', '/assets/models/ai-girls/LICENSE.md', ...windowsAiGirls] : [])]) {
+      ...(platform === 'win32' ? ['/config/windows-motion.json', '/assets/models/ai-girls/LICENSE.md', ...windowsAiGirls] : [])]) {
       if (!paths.has(path)) throw new Error(`Missing release file: ${path}`);
     }
   }],

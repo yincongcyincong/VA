@@ -38,7 +38,6 @@ window.verify=async id=>{
 
 void app.whenReady().then(async () => {
   await mkdir(profile, { recursive: true });
-  const { repairWindowsModelLegs } = await import(pathToFileURL(join(root, 'desktop/windows-model-bindings.js')).href);
   protocol.handle('va-recovery', async request => {
     const path = decodeURIComponent(new URL(request.url).pathname.slice(1));
     if (!path) return new Response(html, { headers: { 'Content-Type': 'text/html' } });
@@ -51,7 +50,6 @@ void app.whenReady().then(async () => {
       : join(root, 'desktop', path);
     try {
       let bytes = await readFile(file);
-      if (id) bytes = repairWindowsModelLegs(bytes);
       if (path === 'avatar.js') bytes = Buffer.from(bytes.toString().replaceAll('\r\n', '\n')
         .replace('  return {\n    textureWarning,', '  return {\n    diagnostic: { renderer, rig, modelRoot, draw },\n    textureWarning,'));
       return new Response(bytes, { headers: { 'Content-Type': id ? 'model/gltf-binary' : path.endsWith('.json') ? 'application/json' : 'text/javascript' } });

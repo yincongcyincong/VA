@@ -38,14 +38,14 @@ Start VA on this computer, bind it to the session in which you are replying, and
 
 ## Default Avatar
 
-The first time you launch VA, it shows the **VA Cover Avatar**. These are front and back views rendered in VA.
+The first time you launch VA, it shows the **VA Cover Avatar**, with silver-blue twin buns, a silver leaf hair clip, and a pearl-white stand-collar coat. These front and back views show the current bundled VRM rendered in VA.
 
 <p align="center">
   <img src="docs/gallery/cover-avatar.png" width="246" alt="Front view of the default VA avatar">
   <img src="docs/gallery/cover-avatar-back.png" width="246" alt="Back view of the default VA avatar">
 </p>
 
-The bundled model is a textured VRM with skeletal animation, lip sync, and facial expressions. Its source path is `assets/models/VA Cover.vrm`. On macOS the packaged app stores it at the same relative path inside `VA.app/Contents/Resources/app.asar`. Run `va model --json` to inspect the current model or `va model default` to return to the cover avatar. [Download the default avatar](assets/models/VA%20Cover.vrm)
+The bundled model is a textured VRM with skeletal animation, lip sync, and facial expressions. Its source path is `assets/models/VA Cover.vrm`. On macOS the packaged app stores it at the same relative path inside `VA.app/Contents/Resources/app.asar`. Run `va model --json` to inspect the current model or `va model default` to return to the cover avatar. [Download the default avatar](assets/models/VA%20Cover.vrm) · [Model credits and production notes (Chinese)](assets/models/ATTRIBUTION.md)
 
 ## 3D Avatar Gallery
 

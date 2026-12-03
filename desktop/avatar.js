@@ -202,8 +202,6 @@ export async function loadAvatar(stage, model) {
   const relaxMacArms = macVrm && supportedArmRig
     ? (await import('./relaxed-arms.js')).createRelaxedArms(rig, modelRoot) : undefined;
   const relaxArms = relaxWindowsArms ?? relaxMacArms;
-  const windowsOutfit = windowsDance && vrm
-    ? (await import('./windows-deepseek-outfits.js')).createWindowsDeepSeekOutfits(vrm, rig, modelRoot) : undefined;
   const proceduralIdle = supportedArmRig && !defaultClip;
   const rightBindDrop = vrm ? armBindDrop(rig.rightArm, rig.rightElbow) : 0;
   const leftBindDrop = vrm ? armBindDrop(rig.leftArm, rig.leftElbow) : 0;
@@ -371,7 +369,6 @@ export async function loadAvatar(stage, model) {
     const motionTime = length ? elapsed * (duration || length) / length : 0;
     procedural = Boolean(vrm && !clip && (action !== 'idle' || proceduralIdle || timeline || hasMotionTracks(animation)));
     restoreCustomPose();
-    windowsOutfit?.reset();
     mixer?.update(dt);
     if (useGroundedFootwork && (procedural || (windowsMotion && pmx))) {
       // Idle does not otherwise reset the hips or ankles. Reset before
@@ -400,7 +397,7 @@ export async function loadAvatar(stage, model) {
     const progress = length ? elapsed / length : 0;
     const [entry, exit] = animation.blend ?? [.38, .45];
     const restingArms = !clip && armBase === 'idle';
-    let strength, laugh, chuckle, feet, outfitFeet;
+    let strength, laugh, chuckle, feet;
     if (!windowsMotion) {
       const blend = (remaining, window) => window ? smooth(remaining / window) : 1;
       strength = length ? blend(elapsed, Math.min(entry, length / 3)) *
@@ -440,7 +437,6 @@ export async function loadAvatar(stage, model) {
           rotation.set(rotation.x + pitch, rotation.y + yaw, rotation.z + roll);
         }
       }
-      outfitFeet = procedural && !offsets && animation.outfitStance ? windowsOutfit?.stance() : undefined;
       if (restingArms) {
         rotate('rightArm', -.25, 0, 1.37 - rightBindDrop);
         rotate('leftArm', -.26, 0, -1.37 + leftBindDrop);
@@ -509,7 +505,6 @@ export async function loadAvatar(stage, model) {
       }
     }
     if (feet) footwork.apply(feet);
-    else if (outfitFeet) windowsOutfit.plant(outfitFeet);
     else if (pmxFeetAnimated) footwork.reset();
     pmxFeetAnimated = Boolean(pmx && feet);
     if (!clip && !restingArms) {

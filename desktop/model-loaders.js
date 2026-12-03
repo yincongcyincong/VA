@@ -1,18 +1,6 @@
 import * as THREE from 'three';
 import { MMDLoader } from 'three/addons/loaders/MMDLoader.js';
-import { createSkirtMotion, stabilizeGarmentWeights } from './garment-motion.js';
-
-function softenGeneratedMouth(mesh) {
-  if (!mesh.isMesh) return;
-  for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-    // Match the untextured insert produced by the VA model exporter.
-    const { name, color, map, emissive, emissiveMap } = material;
-    if (name !== 'Mouth shadow' || map || emissiveMap || color?.getHex() !== 0 || !emissive ||
-        Math.abs(emissive.r - .018) > .0001 || Math.abs(emissive.g - .0018) > .0001 ||
-        Math.abs(emissive.b - .004) > .0001) continue;
-    emissive.setRGB(.075, .015, .028);
-  }
-}
+import { createSkirtMotion } from './garment-motion.js';
 
 function preparePmx(mesh) {
   const base = mesh.geometry.attributes.position.array;
@@ -44,25 +32,9 @@ async function loadGltf(manager, model, renderer) {
       VRMUtils.rotateVRM0(vrm);
       vrm.scene.traverse(object => {
         if (object.isSkinnedMesh) object.frustumCulled = false;
-        softenGeneratedMouth(object);
       });
       const extensions = asset.parser.json.extensions;
-      let skirtMotion;
-      if (model.builtIn) stabilizeGarmentWeights(vrm);
-      if (model.platform === 'darwin') {
-        const { isBundledAiGirl } = await import('./vrm-leg-bindings.js');
-        if (isBundledAiGirl(asset.parser.json)) {
-          const { stabilizeBundledFootwear } = await import('./vrm-footwear.js');
-          stabilizeBundledFootwear(vrm);
-        }
-      }
-      if (model.builtIn && !extensions?.VRMC_springBone?.springs?.length) skirtMotion = createSkirtMotion(vrm);
-      if (model.platform === 'win32' && model.builtIn) {
-        const { stabilizeWindowsFootwear } = await import('./windows-footwear.js');
-        stabilizeWindowsFootwear(vrm);
-        const { repairWindowsCoverSkin } = await import('./windows-cover-skin.js');
-        await repairWindowsCoverSkin(vrm);
-      }
+      const skirtMotion = model.builtIn && !extensions?.VRMC_springBone?.springs?.length ? createSkirtMotion(vrm) : undefined;
       const expressions = extensions?.VRMC_vrm?.expressions;
       const vrmExpressions = expressions && { ...expressions.custom, ...expressions.preset };
       return { object: vrm.scene, clips: asset.animations, vrm, vrmExpressions, skirtMotion };
