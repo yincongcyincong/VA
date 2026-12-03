@@ -72,6 +72,24 @@ def arm_transforms(asset):
     return transforms
 
 
+def arm_chains(asset):
+    world = world_matrices(asset)
+    human = asset.g['extensions']['VRMC_vrm']['humanoid']['humanBones']
+    skin = asset.g['skins'][0]
+    def descendants(index):
+        result = {index}
+        for child in asset.g['nodes'][index].get('children', []):
+            result.update(descendants(child))
+        return result
+    chains = []
+    for side in ['left', 'right']:
+        nodes = [human[side + part]['node'] for part in ['UpperArm', 'LowerArm', 'Hand']]
+        arm = descendants(nodes[0])
+        chains.append({'side': side, 'positions': [world(node)[:3, 3] for node in nodes],
+                       'joints': [i for i, node in enumerate(skin['joints']) if node in arm]})
+    return chains
+
+
 def arm_weights(joints, weights, transforms):
     return [(mask[joints] * weights).sum(1) for mask, _, _ in transforms]
 
@@ -181,6 +199,7 @@ def main():
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(f'Refusing to overwrite {args.output}')
+    label = 'Swimwear' if args.outfit == 'swimwear' else 'Pearl-Lace'
     asset, source_path, source_commit = source_template(args.outfit)
     preserved = {str(i): fingerprint_mesh(asset, i) for i in [0, 1, 2]}
     expressions = copy.deepcopy(asset.g['extensions']['VRMC_vrm'].get('expressions'))
@@ -243,6 +262,9 @@ def main():
         body_mesh, hand_reports = hand_module.join_original_hands(body_mesh, original_body, wrists)
         t_points, faces = np.asarray(body_mesh.vertices), np.asarray(body_mesh.faces)
         new_joints, new_weights, _ = transfer_skin(t_points, positions, joints, weights)
+        t_points, arm_reports = hand_module.straighten_arm_centerlines(
+            t_points, new_joints, new_weights, arm_chains(asset))
+        new_joints, new_weights, _ = transfer_skin(t_points, positions, joints, weights)
         stabilize_shoe_weights(asset, t_points, new_joints, new_weights)
         points = to_a_pose(t_points, new_joints, new_weights, transforms)
         a_normals = np.asarray(trimesh.Trimesh(points, faces, process=False).vertex_normals)
@@ -286,6 +308,7 @@ def main():
         'preservedMeshSha256': preserved, 'rawBounds': original_bounds,
         'skinCorrespondence95': distance95, 'armPoseDegrees': 55,
         'skinPaletteCalibration': calibration, 'originalHandTopology': hand_reports,
+        'armCenterlineAlignment': arm_reports if args.original_hands else [],
         'smoothingIterations': args.smooth,
         'generatedMeshSha256': hashlib.sha256(args.mesh.read_bytes()).hexdigest()}
     assert preserved == {str(i): fingerprint_mesh(asset, i) for i in [0, 1, 2]}
