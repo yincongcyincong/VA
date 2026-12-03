@@ -1,11 +1,6 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
-import { actions } from './actions.js';
 
 const sides = ['left', 'right'];
-
-export function garmentFootworkScale(vrm, action) {
-  return actions[action]?.models?.['builtin:' + vrm?.meta.name]?.animation?.strideScale ?? 1;
-}
 
 // DeepSeek's skirt has authored chains around the waist and no spring bones.
 export function createSkirtMotion(vrm) {

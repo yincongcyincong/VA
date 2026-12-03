@@ -3,10 +3,9 @@ import { test } from 'node:test';
 import { Group, Matrix4, Vector3 } from 'three';
 import { loadVrmRig } from './fixtures/vrm-rig.mjs';
 import { actions, danceActions } from '../desktop/actions.js';
-import { createWindowsFootwork, windowsDanceMotion as sampleDance } from '../desktop/windows-dance-motion.js';
+import { createWindowsFootwork } from '../desktop/windows-dance-motion.js';
 import { windowsMotionParameters } from '../desktop/windows-motion-config.js';
-const windowsDanceMotion = (action, time, strength, stride, stance) =>
-  sampleDance(action, time, strength, stride, stance, windowsMotionParameters(action));
+import { sampleWindowsMotion, sampleWindowsFeet } from '../desktop/windows-motion.js';
 
 const shoes = [
   ['02_Claude_V3', [[.050, -.501, .014], [.103, -.420, .137]], [[-.100, -.501, .014], [-.047, -.420, .137]]],
@@ -54,15 +53,17 @@ for (const [id, ...bounds] of shoes) test(`${id} keeps the baked shoes rigid thr
   assert.ok(counts.every(count => count > 200), 'both complete shoe surfaces must be checked');
   let maxError = 0, maxSupportBend = 0;
   for (const action of ['dance', ...danceActions]) for (let frame = 1; frame < 16; frame++) {
-    const pose = windowsDanceMotion(action, actions[action].seconds * frame / 16, 1, 1, footwork.stance);
-    root.position.set(pose.feet.shift * footwork.legLength, -pose.feet.sink * footwork.legLength, pose.feet.advance * footwork.legLength);
-    root.rotation.y = pose.yaw; rig.hips.rotation.set(...(pose.offsets?.hips ?? [0, 0, 0]));
+    const profile = windowsMotionParameters(action);
+    const pose = sampleWindowsMotion(profile, actions[action].seconds * frame / 16, profile.seconds, { strength: 1 });
+    const targets = sampleWindowsFeet(profile.feet, pose.inputs.progress, 1, 1, footwork.stance);
+    root.position.set(targets.shift * footwork.legLength, -targets.sink * footwork.legLength, targets.advance * footwork.legLength);
+    root.rotation.y = pose.yaw; rig.hips.rotation.set(...(pose.rotations.hips ?? [0, 0, 0]));
     for (const side of ['left', 'right']) {
       rig[side + 'Leg'].quaternion.identity(); rig[side + 'Knee'].quaternion.identity();
     }
-    footwork.apply(pose.feet); vrm.update(0); root.updateMatrixWorld(true);
+    footwork.apply(targets); vrm.update(0); root.updateMatrixWorld(true);
     if (id === '02_Claude_V3' && action === 'dance-side') for (const side of ['left', 'right']) {
-      if (pose.feet[side][1] < .001) maxSupportBend = Math.max(maxSupportBend, bendAngle(side));
+      if (targets[side][1] < .001) maxSupportBend = Math.max(maxSupportBend, bendAngle(side));
     }
     const deltas = feet.map((foot, side) => new Matrix4().multiplyMatrices(foot.matrixWorld, inverse[side]));
     for (const { mesh, vertices } of meshes) for (const { i, point, side } of vertices) {
