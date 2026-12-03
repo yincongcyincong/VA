@@ -13,7 +13,7 @@ export function windowsMotionForModel(parameters, modelName) {
   if (!models.has(modelName)) models.set(modelName, mergeMotionParameters({ ...parameters, models: {} }, parameters.models[modelName]));
   return models.get(modelName);
 }
-export function compiledWindowsMotion(parameters) {
+function compiledWindowsMotion(parameters) {
   if (!cache.has(parameters)) cache.set(parameters, prepareWindowsMotion(parameters));
   return cache.get(parameters);
 }
@@ -46,13 +46,11 @@ export function sampleWindowsMotion(parameters, elapsed, duration, context = {})
   };
   for (const [name, expression] of profile.signals) inputs[name] = value(expression);
   const rotations = Object.fromEntries(Object.entries(profile.rotations).map(([joint, axes]) => [joint, axes.map(value)]));
-  const offsets = {};
   for (const [joint, axes] of Object.entries(profile.offsets)) {
-    offsets[joint] = axes.map(value);
-    rotations[joint] ??= [0, 0, 0];
-    offsets[joint].forEach((angle, axis) => rotations[joint][axis] += angle);
+    const base = rotations[joint] ?? [0, 0, 0];
+    rotations[joint] = axes.map((expression, axis) => base[axis] + value(expression));
   }
-  return { profile, inputs, strength, rotations, offsets, position: profile.position.map(value), yaw: value(profile.yaw) };
+  return { profile, inputs, strength, rotations, position: profile.position.map(value), yaw: value(profile.yaw) };
 }
 
 export function sampleWindowsFeet(parameters, progress, strength, strideScale = 1, stance = parameters.stance) {

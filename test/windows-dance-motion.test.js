@@ -2,11 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Quaternion, Vector3 } from 'three';
 import { actions, danceActions } from '../desktop/actions.js';
-import { createWindowsFootwork, windowsDanceMotion as sampleDance } from '../desktop/windows-dance-motion.js';
+import { createWindowsFootwork } from '../desktop/windows-dance-motion.js';
 import { windowsMotionParameters } from '../desktop/windows-motion-config.js';
+import { sampleWindowsMotion, sampleWindowsFeet } from '../desktop/windows-motion.js';
+
 const parameters = Object.fromEntries(Object.keys(actions).map(id => [id, windowsMotionParameters(id)]));
-const windowsDanceMotion = (action, time, strength, stride = 1, stance) =>
-  sampleDance(action, time, strength, stride, stance, parameters[action]);
+function windowsDanceMotion(action, time, strength, stride = 1, stance) {
+  const profile = parameters[action];
+  const sample = sampleWindowsMotion(profile, time, profile.seconds, { strength });
+  const feet = sampleWindowsFeet(profile.feet, sample.inputs.progress, strength, stride, stance);
+  return { ...sample, feet };
+}
 
 function fixture() {
   const body = new Group(), hips = new Group();
@@ -28,7 +34,7 @@ test('every Windows dance includes both legs, maintains support, and removes fre
     for (let time = 0; time <= actions[action].seconds; time += .017) {
       const pose = windowsDanceMotion(action, time, 1);
       assert.ok(pose.feet, action);
-      assert.equal(pose.x, 0, action); assert.equal(pose.y, 0, action);
+      assert.deepEqual(pose.position.slice(0, 2), [0, 0], action);
       assert.ok(Math.min(pose.feet.right[1], pose.feet.left[1]) < 1e-8, action + ' needs a planted foot');
       assert.ok(pose.feet.sink >= .035 && pose.feet.sink < .1, action);
       rightLift = Math.max(rightLift, pose.feet.right[1]);
@@ -46,7 +52,7 @@ test('Windows dance IK locks foot contacts in scene coordinates while hips shift
       const pose = windowsDanceMotion(action, time, 1, 1, footwork.stance);
       body.position.set(pose.feet.shift * footwork.legLength, -pose.feet.sink * footwork.legLength, pose.feet.advance * footwork.legLength);
       body.rotation.y = pose.yaw;
-      hips.rotation.set(...(pose.offsets?.hips ?? [0, 0, 0]));
+      hips.rotation.set(...(pose.rotations.hips ?? [0, 0, 0]));
       for (const side of ['right', 'left']) {
         rig[side + 'Leg'].rotation.set(0, 0, 0); rig[side + 'Knee'].rotation.set(0, 0, 0);
       }

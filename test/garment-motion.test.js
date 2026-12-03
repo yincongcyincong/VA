@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bone, Group } from 'three';
 import { danceMotion } from '../desktop/dance-motion.js';
-import { createSkirtMotion, garmentFootworkScale } from '../desktop/garment-motion.js';
+import { createSkirtMotion } from '../desktop/garment-motion.js';
+import { compilePerformance, resolvePerformanceAction } from '../desktop/performance-config.js';
 
 function rigFixture(name) {
   const scene = new Group();
@@ -45,15 +46,16 @@ test('forward leg lift moves the front skirt chains and leaves the rear in place
 
 test('fitted skirts use shorter dance steps while keeping the same upper-body movement', () => {
   const action = 'dance-knee-lift';
+  const { actions } = compilePerformance({});
+  const animationFor = (id, name) => resolvePerformanceAction(actions[id], { modelKey: 'builtin:' + name }).animation;
   const { feet: normal, ...normalPose } = danceMotion(action, .4, 1);
   for (const name of ['MiniMax', '豆包']) {
-    const scale = garmentFootworkScale({ meta: { name } }, action);
-    const { feet, ...pose } = danceMotion(action, .4, 1, scale);
+    const animation = animationFor(action, name);
+    const { feet, ...pose } = danceMotion(action, .4, 1, animation.strideScale, undefined, animation);
     assert.ok(feet.right[1] > 0 && feet.right[1] < normal.right[1] * .5);
     assert.ok(feet.right[2] > 0 && feet.right[2] < normal.right[2] * .5);
     assert.deepEqual(pose, normalPose);
   }
-  assert.equal(garmentFootworkScale({ meta: { name: 'Claude' } }, action), 1);
-  assert.equal(garmentFootworkScale({ meta: { name: '豆包' } }, 'dance-front-back'), 1);
-  assert.equal(garmentFootworkScale(undefined, action), 1);
+  assert.equal(animationFor(action, 'Claude').strideScale ?? 1, 1);
+  assert.equal(animationFor('dance-front-back', '豆包').strideScale ?? 1, 1);
 });
