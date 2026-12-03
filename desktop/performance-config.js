@@ -1,5 +1,7 @@
 import { actionCategories, actions, expressions, facePresets, performanceId } from './actions.js';
 
+const windowsMotion = process.platform === 'win32' ? await import('./windows-motion-config.js') : undefined;
+
 const own = Object.hasOwn;
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isName = value => typeof value === 'string' && value.trim() && value.length <= 120 && !/[\r\n\0]/u.test(value);
@@ -10,6 +12,12 @@ export const performanceDefaults = {
     [id, { ...action, motion: id, expression: action.expression ?? (action.category === 'dance' || id === 'laugh' ? 'amused' : 'neutral') }])),
   expressions: Object.fromEntries(Object.entries(expressions).map(([id, label]) => [id, { label, ...facePresets[id] }])),
 };
+if (windowsMotion) {
+  for (const [id, action] of Object.entries(performanceDefaults.actions)) {
+    action.parameters = windowsMotion.windowsMotionParameters(id);
+    action.seconds = action.parameters.seconds;
+  }
+}
 
 function fields(value, allowed, field) {
   if (!isObject(value) || Object.keys(value).some(key => !allowed.includes(key))) invalid(field, '需要填写支持的配置字段。');
@@ -46,16 +54,17 @@ export function compilePerformance(config) {
   }
 
   const definitions = { idle: { ...actions.idle, motion: 'idle', expression: 'neutral' }, ...performanceDefaults.actions };
-  for (const [id, input] of entries(config.actions ?? {}, 'actions', key => key !== 'idle' && performanceId.test(key), 96)) {
+  if (windowsMotion) for (const [id, definition] of Object.entries(definitions)) definitions[id] = { ...definition };
+  for (const [id, input] of entries(config.actions ?? {}, 'actions', key => (windowsMotion || key !== 'idle') && performanceId.test(key), 96)) {
     const field = 'actions.' + id;
-    fields(input, ['label', 'category', 'seconds', 'motion', 'clip', 'bones', 'expression', 'dialogue'], field);
+    fields(input, ['label', 'category', 'seconds', 'motion', 'clip', 'bones', 'expression', 'dialogue', ...(windowsMotion ? ['parameters'] : [])], field);
     const prior = own(definitions, id) ? definitions[id] : { motion: 'idle', expression: 'neutral', category: 'custom' };
     const action = { ...prior, ...input };
     if (!isName(action.label)) invalid(field + '.label', '请填写动作名称。');
     if (typeof action.category !== 'string' || !own(actionCategories, action.category)) {
       invalid(field + '.category', '请选择已定义的动作类别。');
     }
-    if (!Number.isFinite(action.seconds) || action.seconds < .25 || action.seconds > 30) {
+    if (!Number.isFinite(action.seconds) || action.seconds < (windowsMotion && id === 'idle' ? 0 : .25) || action.seconds > 30) {
       invalid(field + '.seconds', '时长必须在 0.25 到 30 秒之间。');
     }
     if (typeof action.motion !== 'string' || !own(actions, action.motion)) invalid(field + '.motion', '请选择一个内置动作。');
@@ -76,6 +85,9 @@ export function compilePerformance(config) {
     definitions[id] = action;
   }
   for (const [id, action] of Object.entries(definitions)) {
+    if (windowsMotion) {
+      action.parameters = windowsMotion.windowsMotionParameters(action.motion, config.actions?.[id]?.parameters);
+    }
     if (typeof action.expression !== 'string' || !own(faces, action.expression)) {
       invalid('actions.' + id + '.expression', '指定的表情不存在。');
     }

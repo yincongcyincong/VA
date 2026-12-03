@@ -205,6 +205,30 @@ async function verify() {
   }
   if (process.env.VA_TEST_DANCE_MODEL) await command({ type: 'model', path: originalModel });
 
+  // Parameter patches travel through the same CLI/MCP handler, persistence,
+  // reload and renderer path as user edits, without changing a real profile.
+  const performancePath = join(data, 'performance.json');
+  const savedPerformance = await readFile(performancePath, 'utf8');
+  const configureMotion = value => command({ type: 'configuration', operation: 'set', target: 'actions', value });
+  await configureMotion({ actions: { 'dance-side': { parameters: { feet: { stride: .55, lift: .035 } } } } });
+  await configureMotion({ actions: { 'dance-side': { parameters: { feet: { maxKneeBend: 85 } } } } });
+  const effective = await command({ type: 'configuration', operation: 'get', target: 'actions' });
+  assert.equal(effective.actions['dance-side'].parameters.feet.stride, .55);
+  assert.equal(effective.actions['dance-side'].parameters.feet.lift, .035);
+  assert.equal(effective.actions['dance-side'].parameters.feet.maxKneeBend, 85);
+  assert.ok(effective.actions.idle.parameters.rotations);
+  const validPerformance = await readFile(performancePath, 'utf8');
+  await assert.rejects(configureMotion({ actions: { 'dance-side': { parameters: { feet: { maxKneeBend: 200 } } } } }),
+    { code: 'PERFORMANCE_CONFIG' });
+  assert.equal(await readFile(performancePath, 'utf8'), validPerformance);
+  const tunedJob = await command({ type: 'perform', action: 'dance-side', wait: false });
+  await until(async () => (await command({ type: 'status' })).performance?.id === tunedJob.id, 'configured dance started');
+  await delay(100);
+  assert.equal((await command({ type: 'status' })).state, 'ready');
+  await command({ type: 'stop' });
+  await writeFile(performancePath, savedPerformance);
+  await command({ type: 'actions', reload: true });
+
   // Exercise the Windows model settings and real dance/pause lifecycle with
   // classification events; audio stays synthetic and no hardware is opened.
   await command({ type: 'configuration', operation: 'set', target: 'agent', value: { mode: 'astrbot' } });

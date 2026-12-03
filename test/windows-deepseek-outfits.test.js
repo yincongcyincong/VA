@@ -84,3 +84,45 @@ test('both outfits get a turned, asymmetric grounded stance and can restore edit
   assert.equal(createWindowsDeepSeekOutfits(vrm, rig, scene), undefined);
   assert.equal(scene.children.at(-1).geometry.attributes.color, colors);
 });
+
+test('reference V2 outfits stabilize wrists without repainting skin or changing the reference stance', () => {
+  for (const name of ['DeepSeek - Rainbow Tide Reference V2 Windows', 'DeepSeek - Pearl Lace Reference V2 Windows']) {
+    const { vrm, scene, rig, mesh } = fixture('Skin | painted from DeepSeek concept views');
+    vrm.meta.name = name;
+    const arms = ['right', 'left'].map((side, i) => {
+      const sign = i ? 1 : -1, upper = new Bone(), lower = new Bone(), hand = new Bone();
+      scene.add(upper); upper.add(lower); lower.add(hand);
+      upper.position.set(sign * .2, 2.4, 0); lower.position.x = sign * .3; hand.position.x = sign * .25;
+      upper.rotation.set(.2, -.3, sign * .4); lower.rotation.set(.1, .2, -.1);
+      Object.assign(rig, { [side + 'Arm']: upper, [side + 'Elbow']: lower, [side + 'Wrist']: hand });
+      return { sign, lower, hand };
+    });
+    const colors = mesh.geometry.attributes.color, painted = colors.array.slice();
+    const position = scene.position.clone(), rotation = scene.quaternion.clone();
+    const outfit = createWindowsDeepSeekOutfits(vrm, rig, scene);
+    assert.ok(outfit, name + ' has no Windows wrist controller');
+    assert.equal(outfit.stance('idle'), undefined);
+    assert.equal(outfit.stance('dance-spin'), undefined);
+    assert.equal(mesh.geometry.attributes.color, colors);
+    assert.deepEqual(colors.array, painted);
+    assert.ok(scene.position.equals(position));
+    assert.ok(scene.quaternion.angleTo(rotation) < 1e-7);
+    const before = arms.map(({ sign, lower, hand }) => {
+      hand.quaternion.setFromAxisAngle(new Vector3(sign, 0, 0), 1.9);
+      return { lower: lower.quaternion.clone(), hand: hand.quaternion.clone(),
+        location: hand.getWorldPosition(new Vector3()), facing: hand.getWorldQuaternion(new Quaternion()) };
+    });
+    outfit.wrists();
+    arms.forEach(({ lower, hand }, i) => {
+      assert.ok(hand.getWorldPosition(new Vector3()).distanceTo(before[i].location) < 1e-8);
+      assert.ok(hand.getWorldQuaternion(new Quaternion()).angleTo(before[i].facing) < 1e-7);
+      assert.ok(hand.quaternion.angleTo(new Quaternion()) < .4);
+      assert.ok(lower.quaternion.angleTo(before[i].lower) > 1.4);
+    });
+    outfit.reset();
+    arms.forEach(({ lower, hand }, i) => {
+      assert.ok(lower.quaternion.angleTo(before[i].lower) < 1e-7);
+      assert.ok(hand.quaternion.angleTo(before[i].hand) < 1e-7);
+    });
+  }
+});

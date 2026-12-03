@@ -5,7 +5,10 @@ import { Bone, BufferGeometry, Float32BufferAttribute, Group, Matrix4, MeshBasic
 import { stabilizeWindowsFootwear } from '../desktop/windows-footwear.js';
 import { loadWindowsVrmRig } from './fixtures/vrm-rig.mjs';
 import { actions, danceActions } from '../desktop/actions.js';
-import { createWindowsFootwork, windowsDanceMotion } from '../desktop/windows-dance-motion.js';
+import { createWindowsFootwork, windowsDanceMotion as sampleDance } from '../desktop/windows-dance-motion.js';
+import { windowsMotionParameters } from '../desktop/windows-motion-config.js';
+const windowsDanceMotion = (action, time, strength, stride, stance) =>
+  sampleDance(action, time, strength, stride, stance, windowsMotionParameters(action));
 
 function fixture(name = 'GPT') {
   const scene = new Group(), calf = new Bone(), foot = new Bone(), toes = new Bone(), hips = new Bone();

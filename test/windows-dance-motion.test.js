@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Quaternion, Vector3 } from 'three';
 import { actions, danceActions } from '../desktop/actions.js';
-import { createWindowsFootwork, windowsDanceMotion } from '../desktop/windows-dance-motion.js';
+import { createWindowsFootwork, windowsDanceMotion as sampleDance } from '../desktop/windows-dance-motion.js';
+import { windowsMotionParameters } from '../desktop/windows-motion-config.js';
+const parameters = Object.fromEntries(Object.keys(actions).map(id => [id, windowsMotionParameters(id)]));
+const windowsDanceMotion = (action, time, strength, stride = 1, stance) =>
+  sampleDance(action, time, strength, stride, stance, parameters[action]);
 
 function fixture() {
   const body = new Group(), hips = new Group();
@@ -74,5 +78,26 @@ test('Windows turns change foot headings only during steps and finish facing for
   for (const side of ['right', 'left']) {
     assert.ok(Math.hypot(...final.feet[side].slice(0, 3)) < 1e-8);
     assert.equal(final.feet.heading[side], Math.PI * 2);
+  }
+});
+
+test('Windows turns rotate the actual asymmetric foot anchors around the model pivot', () => {
+  const { body, rig } = fixture();
+  body.position.set(2, 0, -1);
+  rig.rightFoot.position.z = -.07;
+  rig.leftFoot.position.z = .13;
+  const pivot = body.getWorldPosition(new Vector3());
+  const anchors = Object.fromEntries(['right', 'left'].map(side => [side, rig[side + 'Foot'].getWorldPosition(new Vector3())]));
+  const footwork = createWindowsFootwork(rig, body);
+  const pose = windowsDanceMotion('dance-spin', actions['dance-spin'].seconds * .2, 1, 1, footwork.stance);
+  body.position.set(pivot.x, pivot.y - pose.feet.sink * footwork.legLength, pivot.z);
+  body.rotation.y = pose.yaw;
+  footwork.apply(pose.feet);
+  for (const side of ['right', 'left']) {
+    const expected = anchors[side].clone().sub(pivot)
+      .applyAxisAngle(new Vector3(0, 1, 0), pose.feet.heading[side]).add(pivot);
+    expected.y += pose.feet[side][1] * footwork.legLength;
+    const actual = rig[side + 'Foot'].getWorldPosition(new Vector3());
+    assert.ok(actual.distanceTo(expected) < .001, side + ' lost its actual rest anchor');
   }
 });

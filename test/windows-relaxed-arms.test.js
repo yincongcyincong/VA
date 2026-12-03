@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Vector3 } from 'three';
 import { createWindowsRelaxedArms } from '../desktop/windows-relaxed-arms.js';
+import { windowsMotionParameters } from '../desktop/windows-motion-config.js';
 
 function fixture(bindDrop = 0) {
   const torso = new Group();
@@ -17,7 +18,8 @@ function fixture(bindDrop = 0) {
     lower.rotation.set(.03, -.16 * sign, .04);
     rig[side + 'Arm'] = upper; rig[side + 'Elbow'] = lower; rig[side + 'Wrist'] = hand;
   }
-  return { rig, apply: createWindowsRelaxedArms(rig, torso), torso };
+  const apply = createWindowsRelaxedArms(rig, torso);
+  return { rig, apply: (motion, speaking) => apply(motion, speaking, windowsMotionParameters(motion).relaxedArms), torso };
 }
 
 test('Windows idle arms form an open A-pose in body coordinates on different bind poses', () => {

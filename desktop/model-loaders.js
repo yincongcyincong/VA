@@ -60,6 +60,8 @@ async function loadGltf(manager, model, renderer) {
       if (model.platform === 'win32' && model.builtIn) {
         const { stabilizeWindowsFootwear } = await import('./windows-footwear.js');
         stabilizeWindowsFootwear(vrm);
+        const { repairWindowsCoverSkin } = await import('./windows-cover-skin.js');
+        await repairWindowsCoverSkin(vrm);
       }
       const expressions = extensions?.VRMC_vrm?.expressions;
       const vrmExpressions = expressions && { ...expressions.custom, ...expressions.preset };

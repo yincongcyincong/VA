@@ -2,6 +2,9 @@ import { Quaternion, Vector3 } from 'three';
 import { aimLimb, worldDirection } from './limb-ik.js';
 
 const outfitNames = new Set(['DeepSeek — Rainbow Tide Swimwear', 'DeepSeek — Pearl Lace']);
+const referenceOutfits = new Set([
+  'DeepSeek - Rainbow Tide Reference V2 Windows', 'DeepSeek - Pearl Lace Reference V2 Windows',
+]);
 const resting = new Set(['idle', 'idle-look', 'idle-shift', 'wave', 'nod', 'happy', 'sad', 'laugh',
   'angry', 'kiss', 'pose-heart', 'talk-natural', 'talk-lively', 'talk-thoughtful']);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -78,8 +81,12 @@ export function shadeOutfitLegs(vrm) {
 }
 
 export function createWindowsDeepSeekOutfits(vrm, rig, model) {
-  if (!outfitNames.has(vrm?.meta?.metaVersion === '0' ? vrm.meta.title : vrm?.meta?.name)) return;
-  shadeOutfitLegs(vrm);
+  const name = vrm?.meta?.metaVersion === '0' ? vrm.meta.title : vrm?.meta?.name;
+  const reference = referenceOutfits.has(name);
+  if (!reference && !outfitNames.has(name)) return;
+  // V2 already has its painted skin and reference proportions. Only share the
+  // wrist roll; the legacy recolouring and contrapposto belong to V1 alone.
+  if (!reference) shadeOutfitLegs(vrm);
   const arms = ['right', 'left'].map((side, index) => ({ side, sign: index ? 1 : -1,
     upper: rig[side + 'Arm'], lower: rig[side + 'Elbow'], hand: rig[side + 'Wrist'] }))
     .filter(({ lower, hand }) => lower && hand)
@@ -99,7 +106,7 @@ export function createWindowsDeepSeekOutfits(vrm, rig, model) {
       saved.clear();
     },
     stance(action, speaking = false) {
-      if (legLength < 1e-5 || !resting.has(action)) return;
+      if (reference || legLength < 1e-5 || !resting.has(action)) return;
       const scale = legLength;
       model.rotation.y += .22;
       model.position.x += scale * .035;

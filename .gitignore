@@ -12,3 +12,5 @@ build/
 logs/
 
 model-samples/
+__pycache__/
+assets/optional-models/deepseek-hunyuan-v3/inputs/

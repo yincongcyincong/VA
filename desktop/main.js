@@ -87,7 +87,8 @@ const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'av
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
   'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js',
   'agent-microphone.js', 'agent-pcm-worklet.js', ...(windows ? ['windows-settings.js', 'windows-relaxed-arms.js', 'windows-dance-motion.js',
-    'windows-deepseek-outfits.js', 'windows-footwear.js'] : []),
+    'windows-deepseek-outfits.js', 'windows-footwear.js', 'windows-cover-skin.js', 'windows-cover-hair.js', 'windows-motion.js',
+    'windows-motion-schema.js', 'motion-expression.js', 'windows-hand-gestures.js'] : []),
   ...(mac ? ['grounded-dance-motion.js', 'relaxed-arms.js', 'vrm-footwear.js', 'vrm-leg-bindings.js'] : [])]);
 const captureCamera = createCameraCapture(asset);
 
@@ -304,6 +305,7 @@ async function asset(request) {
   const extension = extname(path).toLowerCase();
   if (pages.has(path)) local = join(root, 'desktop', path);
   if (path === 'app-icon.png') local = appIconPath;
+  if (windows && path === 'windows-cover-face.png') local = join(root, 'assets/models/VA Cover Face Detail.png');
   if (path === 'three/three.module.js') local = join(root, 'node_modules/three/build/three.module.js');
   if (path === 'vendor/three-vrm.js') local = join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js');
   if (path.startsWith('three/addons/') && (extension === '.js'
@@ -1239,6 +1241,7 @@ async function reloadPerformance() {
   try {
     const config = await readConfig(performancePath, performanceDefaults, 'PERFORMANCE_CONFIG', 'performance.json');
     performanceCatalog = compilePerformance(config);
+    if (windows && state.state === 'ready') await renderer({ type: 'windows-motion-profiles', profiles: windowsMotionProfiles() });
     performanceWarning = undefined;
     updateTray();
   } catch (error) {
@@ -1262,7 +1265,12 @@ function performancePlan(action, selectedExpression) {
     throw new ControlError('MODEL_ACTION', '当前模型缺少此动作需要的动画片段或骨骼。');
   }
   return { motion, seconds: seconds || (expression === 'neutral' ? 0 : 2), clip, bones,
+    ...(windows ? { parameters: definition.parameters } : {}),
     face: performanceCatalog.faces[expression] };
+}
+
+function windowsMotionProfiles() {
+  return Object.fromEntries(Object.entries(performanceCatalog.actions).map(([id, action]) => [id, action.parameters]));
 }
 
 async function perform(command, {
@@ -2149,7 +2157,9 @@ function configureActions(change) {
   performanceEdits = performanceEdits.catch(() => {}).then(async () => {
     const previous = await readConfig(performancePath, performanceDefaults, 'PERFORMANCE_CONFIG', 'performance.json');
     const next = {
-      actions: mergeConfigEntries(previous.actions, change.actions),
+      actions: mergeConfigEntries(previous.actions, windows
+        ? (await import('./windows-motion-config.js')).patchWindowsActions(previous.actions ?? {}, change.actions)
+        : change.actions),
       expressions: mergeConfigEntries(previous.expressions, change.expressions),
     };
     let catalog;
@@ -2157,6 +2167,7 @@ function configureActions(change) {
     catch (error) { throw new ControlError('PERFORMANCE_CONFIG', error.message); }
     await savePerformance(next);
     performanceCatalog = catalog;
+    if (windows && state.state === 'ready') await renderer({ type: 'windows-motion-profiles', profiles: windowsMotionProfiles() });
     performanceWarning = undefined;
     updateTray();
     settingsWindow?.webContents.send('va:settings-changed', settingsSnapshot());
@@ -2175,7 +2186,10 @@ async function handleConfiguration(command) {
         const character = await getCharacter();
         return { name, displayName: character.name, prompt: character.prompt, dialogue };
       }
-      case 'actions': return readConfig(performancePath, performanceDefaults, 'PERFORMANCE_CONFIG', 'performance.json');
+      case 'actions': {
+        const config = await readConfig(performancePath, performanceDefaults, 'PERFORMANCE_CONFIG', 'performance.json');
+        return windows ? { ...config, actions: compilePerformance(config).actions } : config;
+      }
       case 'voice': return voiceSnapshot(await getVoiceConfig());
       case 'model-voice': return modelVoiceSnapshot(await getVoiceConfig());
       case 'agent': return agentConfigSnapshot(await getAgentConfig(), currentMode, localizeRolePrompt(rolePrompt, language));
@@ -2417,7 +2431,8 @@ function publicModel({ url, format, name, builtIn, path }) {
   if (basename(path) === 'model.vrm' || basename(path) === 'model.glb') {
     name = aiGirlName(basename(dirname(path))) ?? name;
   }
-  return { url, format, name, builtIn, ...(mac || windows ? { platform: process.platform } : {}) };
+  return { url, format, name, builtIn, ...(mac || windows ? { platform: process.platform } : {}),
+    ...(windows ? { motionProfiles: windowsMotionProfiles() } : {}) };
 }
 
 function isBuiltInModel(path) {

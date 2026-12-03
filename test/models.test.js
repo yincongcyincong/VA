@@ -199,38 +199,56 @@ test('the bundled cover is a rigged VRM and wins the default model selection', a
       assert.ok(mesh?.primitives.some(primitive => primitive.targets?.[index]), name);
     }
   }
-  const trousers = json.nodes.filter(node => typeof node.mesh === 'number' &&
-    node.name === 'One-piece fitted navy trousers');
-  assert.equal(trousers.length, 1);
-  assert.equal(trousers[0].skin, 0);
-  for (const side of ['Left', 'Right']) {
-    for (const part of ['stacked heel', 'forefoot sole']) {
-      const footwear = json.nodes.find(node => node.name === side + ' boot · ' + part);
-      assert.equal(footwear?.skin, 0, side + ' ' + part);
-    }
-  }
-  for (const vowel of ['aa', 'oh']) {
-    assert.ok(vrm.expressions.preset[vowel].morphTargetBinds.every(({ weight }) => weight > 0 && weight < 0.65),
-      vowel);
-  }
-  const binding = vrm.expressions.preset.aa.morphTargetBinds
-    .find(({ node }) => json.nodes[node]?.name === 'Mouth interior · elliptical speech');
-  assert.ok(binding);
-  const lips = json.meshes[json.nodes[binding.node].mesh].primitives[0];
+  assert.equal(vrm.meta.name, 'VA 封面角色');
+  const surfaceNodes = json.scenes[json.scene ?? 0].nodes
+    .filter(index => Number.isInteger(json.nodes[index].mesh));
+  assert.deepEqual(surfaceNodes.map(index => json.nodes[index].name), ['Body 1', 'Head']);
+
   const binaryStart = 28 + bytes.readUInt32LE(12);
-  const readPosition = (index, vertex, axis) => {
+  const attributeOffset = index => {
     const accessor = json.accessors[index];
-    const view = json.bufferViews[accessor.bufferView];
-    return bytes.readFloatLE(binaryStart + (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0) +
-      vertex * (view.byteStride ?? 12) + axis * 4);
+    return binaryStart + (json.bufferViews[accessor.bufferView].byteOffset ?? 0) + (accessor.byteOffset ?? 0);
   };
-  const count = json.accessors[lips.attributes.POSITION].count;
-  const extent = [0, 1].map(axis => {
-    const values = Array.from({ length: count }, (_, vertex) => readPosition(lips.attributes.POSITION, vertex, axis) +
-      binding.weight * readPosition(lips.targets[binding.index].POSITION, vertex, axis));
-    return Math.max(...values) - Math.min(...values);
-  });
-  assert.ok(extent[1] > .004 && extent[0] > extent[1] * 2.3, 'the open lip contour is a horizontal oval');
+  for (const index of surfaceNodes) {
+    const node = json.nodes[index];
+    assert.equal(node.skin, 0, node.name);
+    const [primitive] = json.meshes[node.mesh].primitives;
+    const { POSITION, TEXCOORD_0, JOINTS_0, WEIGHTS_0 } = primitive.attributes;
+    const count = json.accessors[POSITION].count;
+    assert.equal(json.accessors[TEXCOORD_0].count, count, node.name);
+    assert.equal(json.accessors[JOINTS_0].count, count, node.name);
+    assert.equal(json.accessors[WEIGHTS_0].count, count, node.name);
+    assert.equal(json.accessors[JOINTS_0].componentType, 5123, node.name);
+    assert.equal(json.accessors[WEIGHTS_0].componentType, 5126, node.name);
+
+    const texture = json.materials[primitive.material].pbrMetallicRoughness.baseColorTexture.index;
+    assert.ok(json.images[json.textures[texture].source], node.name);
+    const weightStart = attributeOffset(WEIGHTS_0);
+    const jointStart = attributeOffset(JOINTS_0);
+    const used = new Set();
+    for (let vertex = 0; vertex < count; vertex++) {
+      let total = 0;
+      for (let slot = 0; slot < 4; slot++) {
+        const offset = vertex * 4 + slot;
+        const weight = bytes.readFloatLE(weightStart + offset * 4);
+        if (weight > 0) used.add(json.skins[0].joints[bytes.readUInt16LE(jointStart + offset * 2)]);
+        total += weight;
+      }
+      assert.ok(Math.abs(total - 1) < 1e-5, node.name);
+    }
+    const expectedBones = node.name === 'Head'
+      ? ['neck', 'head']
+      : ['hips', 'chest', 'leftUpperArm', 'rightUpperArm', 'leftLowerLeg', 'rightLowerLeg'];
+    for (const name of expectedBones) assert.ok(used.has(bones[name].node), name);
+  }
+  const head = surfaceNodes[1];
+  for (const preset of ['blink', 'happy', 'aa', 'ih', 'ou', 'ee', 'oh']) {
+    const binding = vrm.expressions.preset[preset].morphTargetBinds.find(({ node }) => node === head);
+    assert.ok(binding, preset);
+    const target = json.meshes[json.nodes[head].mesh].primitives[0].targets[binding.index];
+    const accessor = json.accessors[target.POSITION];
+    assert.ok(accessor.max.some((value, axis) => value > accessor.min[axis]), preset);
+  }
   const localAha = { path: join(folder, '星神.pmx') };
   await writeFile(localAha.path, 'PMX fixture');
   const library = createModelLibrary(join(folder, 'library.json'), { coverModel: fileURLToPath(coverModel), localAha });

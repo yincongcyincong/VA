@@ -59,3 +59,35 @@ test('Windows leg repair leaves the cover, custom outfits and invalid containers
   invalid.writeUInt32LE(0, 24 + invalid.readUInt32LE(12));
   assert.equal(repairWindowsModelLegs(invalid), invalid);
 });
+
+function rewrite(original, gltf, extra = Buffer.alloc(0)) {
+  const json = Buffer.from(JSON.stringify(gltf));
+  const padded = Buffer.alloc(Math.ceil(json.length / 4) * 4, 0x20); json.copy(padded);
+  const header = Buffer.from(original.subarray(0, 20));
+  const binary = tail(original);
+  header.writeUInt32LE(20 + padded.length + binary.length + extra.length, 8);
+  header.writeUInt32LE(padded.length, 12);
+  return Buffer.concat([header, padded, binary, extra]);
+}
+
+test('Windows leg repair rejects bind matrices beyond the BIN chunk even when trailing bytes exist', async () => {
+  const original = await readFile(model), gltf = parse(original);
+  const skin = gltf.skins[0], accessor = gltf.accessors[skin.inverseBindMatrices];
+  const binaryLength = original.readUInt32LE(20 + original.readUInt32LE(12));
+  const extra = Buffer.alloc(8 + accessor.count * 64);
+  extra.writeUInt32LE(extra.length - 8, 0); extra.write('TEST', 4, 'ascii');
+  for (let i = 0; i < accessor.count; i++) for (let k = 0; k < 16; k++) {
+    extra.writeFloatLE(k % 5 === 0 ? 1 : 0, 8 + i * 64 + k * 4);
+  }
+  gltf.bufferViews[accessor.bufferView].byteOffset = binaryLength + 8;
+  const malformed = rewrite(original, gltf, extra);
+  assert.ok(repairWindowsModelLegs(malformed) === malformed, 'trailing chunks must not supply bind matrices');
+});
+
+test('Windows leg repair leaves a cyclic parent chain intact instead of overflowing the stack', async () => {
+  const original = await readFile(model), gltf = parse(original);
+  const hips = gltf.extensions.VRMC_vrm.humanoid.humanBones.hips.node;
+  gltf.nodes[hips].children.push(hips);
+  const malformed = rewrite(original, gltf);
+  assert.ok(repairWindowsModelLegs(malformed) === malformed, 'cyclic parents must leave the model unchanged');
+});

@@ -1,4 +1,4 @@
-import { Box3, MathUtils, Vector3 } from 'three';
+import { Box3, BufferAttribute, MathUtils, Vector3 } from 'three';
 
 const bundled = new Set(['DeepSeek', 'Claude', 'GPT', 'Gemini 娘', 'GLM', 'Grok', 'Qwen', 'Kimi', 'MiniMax', '豆包']);
 const kneeDepthModels = new Set(['Claude', 'GPT', 'Gemini 娘', 'GLM', 'Kimi', 'MiniMax']);
@@ -165,6 +165,43 @@ function alignKnees(vrm, legs, records, up) {
   }
 }
 
+// MiniMax's generated mesh contains real triangles connecting the two soles.
+// Assigning each shoe to its own foot still stretches those triangles between
+// them. Remove only the low, cross-foot bridge; all vertices, UVs, weights and
+// morph targets stay intact, and no skirt/cuff triangles enter this selection.
+function separateMiniMaxSoles(mesh, legs, up) {
+  if (mesh.userData.vaSeparatedSoles) return;
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  const index = mesh.geometry.index;
+  if (!index || !skinIndex || !skinWeight || legs.length !== 2) return;
+  const feet = legs.map(leg => mesh.skeleton.bones.indexOf(leg.foot));
+  const ceiling = Math.max(...legs.map(leg => leg.ankle.dot(up) + leg.length * .2));
+  const sides = new Int8Array(position.count).fill(-1), point = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+    if (point.dot(up) > ceiling) continue;
+    for (let slot = 0; slot < 4; slot++) {
+      if (skinWeight.getComponent(i, slot) < .98) continue;
+      sides[i] = feet.indexOf(skinIndex.getComponent(i, slot));
+    }
+  }
+  const kept = [], prefix = new Uint32Array(index.count + 1);
+  for (let i = 0; i + 2 < index.count; i += 3) {
+    const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    const labels = ids.map(vertex => sides[vertex]);
+    const bridge = labels.includes(0) && labels.includes(1);
+    if (!bridge) kept.push(...ids);
+    prefix[i + 1] = prefix[i + 2] = prefix[i + 3] = kept.length;
+  }
+  if (kept.length === index.count) return;
+  const groups = mesh.geometry.groups.map(group => ({ start: prefix[group.start],
+    count: prefix[group.start + group.count] - prefix[group.start], materialIndex: group.materialIndex }));
+  mesh.geometry.setIndex(new BufferAttribute(new index.array.constructor(kept), 1));
+  mesh.geometry.clearGroups();
+  for (const group of groups) if (group.count) mesh.geometry.addGroup(group.start, group.count, group.materialIndex);
+  mesh.userData.vaSeparatedSoles = (index.count - kept.length) / 3;
+}
+
 // Keep the sole and heel rigid, fading into the calf above the ankle.
 export function stabilizeWindowsFootwear(vrm) {
   if (!bundled.has(vrm?.meta?.name)) return;
@@ -220,5 +257,6 @@ export function stabilizeWindowsFootwear(vrm) {
       mesh.geometry.setAttribute('skinIndex', indices);
       mesh.geometry.setAttribute('skinWeight', weights);
     }
+    if (vrm.meta.name === 'MiniMax') separateMiniMaxSoles(mesh, legs, up);
   }
 }
