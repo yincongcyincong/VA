@@ -9,7 +9,7 @@ import { sampleWindowsMotion, sampleWindowsFeet, windowsMotionForModel } from '.
 import { createWindowsHandGestures } from '../desktop/windows-hand-gestures.js';
 import { createWindowsRelaxedArms } from '../desktop/windows-relaxed-arms.js';
 import { createWindowsFootwork } from '../desktop/windows-dance-motion.js';
-import { loadWindowsVrmRig } from './fixtures/vrm-rig.mjs';
+import { loadVrmRig } from './fixtures/vrm-rig.mjs';
 
 async function cover() {
   const bytes = await readFile(new URL('../assets/models/VA Cover.vrm', import.meta.url));
@@ -21,7 +21,7 @@ async function cover() {
 }
 
 test('stretch reaches above the head, returns through bent elbows and keeps both feet planted on actual VRM rigs', async () => {
-  for (const vrm of [await cover(), await loadWindowsVrmRig('02_Claude_V3'), await loadWindowsVrmRig('09_MiniMax_V2')]) {
+  for (const vrm of [await cover(), await loadVrmRig('02_Claude_V3'), await loadVrmRig('09_MiniMax_V2')]) {
     const root = new Group(); root.add(vrm.scene); root.updateMatrixWorld(true);
     const names = { head: 'head', hips: 'hips', torso: 'spine', chest: 'chest' };
     for (const side of ['right', 'left']) Object.assign(names, { [side + 'Arm']: side + 'UpperArm',

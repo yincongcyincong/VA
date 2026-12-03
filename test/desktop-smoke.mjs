@@ -16,7 +16,7 @@ const macVersion = process.platform === 'darwin'
 
 if (process.platform === 'win32') await import('./windows-desktop-smoke.mjs');
 
-test('the packaged model directory contains only the cover and attribution', { skip: !archive }, () => {
+test('the packaged model directory contains only the self-contained cover and attribution', { skip: !archive }, () => {
   const models = listPackage(archive).map(path => path.replaceAll(sep, '/'))
     .filter(path => path.startsWith('/assets/models/')).sort();
   assert.deepEqual(models, ['/assets/models/ATTRIBUTION.md', '/assets/models/VA Cover.vrm']);
