@@ -1,0 +1,47 @@
+AGENTS.md
+  s_81f0acf3dd8e52::t_c1b6c7579ff142 76
+config/action-presets.json
+  s_ae86cce84abcff::t_a551093abdd445 1-1562
+desktop/actions.js
+  s_ae86cce84abcff::t_0c5804cf7b7ed6 1-2,8,10-11
+desktop/dance-motion.js
+  s_ae86cce84abcff::t_5a264bd6263453 1-3,8-10,12-28,32,34,36-37,54-64
+desktop/hand-gestures.js
+  s_81f0acf3dd8e52::t_6a581048aece2f 1,3-7,22,28-33,36,47,51-75,98-99,108,113,117,121,125,132,138,140-144,147-164,166-188,190-191,195-196
+desktop/motion-config.js
+  s_81f0acf3dd8e52::t_424237f35c922a 1-100
+desktop/motion-rig.js
+  s_ae86cce84abcff::t_716bd4b2fb5815 1-45
+desktop/windows-dance-motion.js
+  s_ae86cce84abcff::t_c80ec5be4a8385 4
+docs/agent-custom-actions.md
+  s_ae86cce84abcff::t_d70f83f583b734 35-36,45-46,76-119
+docs/motion-presets.md
+  s_ae86cce84abcff::t_b736ee615b4de0 1-95
+test/windows-deepseek-outfits.test.js
+  s_81f0acf3dd8e52::t_9fc48b313dd051 6,66,71-72,82-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612021045.43",
+  "base_commit_sha": "d751d322a7ad4e4634ba8e550b379f411ee52a53",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    },
+    "s_ae86cce84abcff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2349b-54d1-79c3-b37e-5e03ed66e869",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

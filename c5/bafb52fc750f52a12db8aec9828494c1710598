@@ -1,0 +1,39 @@
+desktop/footwork.js
+  s_81f0acf3dd8e52::t_7127abaf9ae1b9 31,46
+desktop/grounded-dance-motion.js
+  s_81f0acf3dd8e52::t_bca0e5fbae16ba 1-78
+desktop/hand-gestures.js
+  s_81f0acf3dd8e52::t_6ecedbf509f9a7 30-46,146-150
+desktop/relaxed-arms.js
+  s_81f0acf3dd8e52::t_3aa3d8f177d024 1-31
+desktop/vrm-footwear.js
+  s_81f0acf3dd8e52::t_5096f74a460898 1-224
+desktop/vrm-leg-bindings.js
+  s_81f0acf3dd8e52::t_0d6451f04d5e3a 1-89
+test/fixtures/mac-vrm-rig.mjs
+  s_81f0acf3dd8e52::t_c2702d6f13ab69 1-20
+test/grounded-dance-motion.test.js
+  s_81f0acf3dd8e52::t_7a71c4ea787a9b 1-79
+test/relaxed-arms.test.js
+  s_81f0acf3dd8e52::t_ff40434993b09e 1-52
+test/vrm-footwear.test.js
+  s_81f0acf3dd8e52::t_c147416bca16da 1-159
+test/wrist-twist.test.js
+  s_81f0acf3dd8e52::t_4c8e3b97aac067 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "fe4b124d275767b1593d5d2e15e4b3d659d37054",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
