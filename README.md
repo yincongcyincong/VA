@@ -505,6 +505,8 @@ MCP 的 `va_camera` 可以把 JPEG 交给当前调用的 Agent。传入 `questio
 
 字幕在本机生成，首次使用某种语言时可能需要下载语音识别模型。系统音频字幕仅实时处理播放声音。想显示译文，可以在开启字幕前选择目标语言，并在 macOS「通用 → 语言与地区 → 翻译语言」下载对应的语言包。设置页只显示与当前原文对应的译文。翻译未完成或语言包缺失时，可以先看原文。
 
+![macOS 语音设置中的 Agent 麦克风语言、系统音频字幕和本机翻译](docs/screenshots/system-captions.png)
+
 ```bash
 va config run system-captions-status --json
 va config run system-captions-start '{"language":"en-US","translateTo":"zh-CN"}' --json
@@ -519,7 +521,7 @@ Windows 也能在同一设置页为默认扬声器的播放声音生成本机字
 
 「设置 → 语音」可选择**本机音色**、**本地音色复刻（ZipVoice）**、**GPT-SoVITS**、**CosyVoice2** 或 **火山 TTS**。选择本机音色后，点击「搜索本机音色或语言」即可浏览列表，也可以输入「中文」或「婷婷」来筛选。VA 会先显示上次读取的音色，再在后台更新列表。当前选择会自动保存，「试听当前音色」会播放测试台词。更多音色可在 macOS「系统设置 → 辅助功能 → 阅读与朗读 → 系统声音」中下载，完成后回到 VA 点「刷新」。命令行可用 `va config run system-voices --json` 查看音色名称，再用 `va config set voice '{"provider":"system","systemVoice":"Tingting"}' --json` 切换。[Apple 朗读音色设置](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
 
-![语音设置中的说话风格和本机中文音色搜索结果](docs/screenshots/system-voice.png)
+![语音设置中的全局和角色音色切换、本机中文音色搜索结果](docs/screenshots/system-voice.png)
 
 同一页的「说话风格」可选自然聊天、活泼雀跃、轻声思考或舞台演说。风格会调整说话动作，并按所选合成服务支持的参数改变语速和音量。「活泼雀跃」抬手更频繁，「轻声思考」会歪头，「舞台演说」手势更开阔。豆包客户端通话的口型跟随客户端播放的原声。
 
