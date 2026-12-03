@@ -625,9 +625,6 @@ ipcMain.on('va:nameplate-bounds', (event, bounds) => {
 ipcMain.on('va:quit', event => {
   if (settingsAuthorized(event)) app.quit();
 });
-ipcMain.on('va:open-chat', event => {
-  if (settingsAuthorized(event) || controlsAuthorized(event)) openChat();
-});
 ipcMain.handle('va:settings-section', event => {
   if (!settingsAuthorized(event)) throw new Error('无效的设置请求。');
   return settingsSection;

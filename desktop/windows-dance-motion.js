@@ -1,13 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
 import { worldDirection } from './limb-ik.js';
-import { sampleWindowsMotion, sampleWindowsFeet } from './windows-motion.js';
-
-// Parameters are required: this module contains solvers, never choreography.
-export function windowsDanceMotion(action, elapsed, strength, strideScale, stance, parameters) {
-  const sample = sampleWindowsMotion(parameters, elapsed, parameters.seconds, { strength });
-  const feet = parameters.feet && sampleWindowsFeet(parameters.feet, elapsed / parameters.seconds, strength, strideScale, stance);
-  return { ...sample.inputs, x: sample.position[0], y: sample.position[1], yaw: sample.yaw, offsets: sample.offsets, feet };
-}
 
 function bend(joint, child, direction) {
   const current = worldDirection(joint, child).normalize();
@@ -17,7 +9,7 @@ function bend(joint, child, direction) {
   joint.updateWorldMatrix(true, true);
 }
 
-export function aimWindowsLeg(upper, lower, end, target, poleDirection, limits) {
+function aimWindowsLeg(upper, lower, end, target, poleDirection, limits) {
   const root = upper.getWorldPosition(new Vector3());
   const a = worldDirection(upper, lower).length(), b = worldDirection(lower, end).length();
   const reach = target.clone().sub(root), span = reach.length();

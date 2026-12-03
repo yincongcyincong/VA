@@ -557,8 +557,6 @@ export const english = {
   '用户明确要求的动作优先。VA 可直接响应明确请求。若本轮已经收到 VA 的动作安排反馈，正常回应即可。一次回复最多主动选择一个动作和一个表情。提到、引用或否定某个动作时保持原状。':
     'Prioritize actions the user explicitly requests. VA can handle clear requests directly. If VA has already queued the action for this turn, reply normally. Choose at most one action and one expression on your own. Leave the avatar unchanged when an action is merely mentioned, quoted, or negated.',
   '想主动跳舞时，选一种可用舞步。': 'To dance spontaneously, choose a supported dance.',
-  '本接入已关闭主动跳舞，用户明确要求时仍可由 VA 处理。':
-    'Spontaneous dancing is disabled for this integration. VA can still handle explicit requests.',
   '用户要求在某个动作或表情下自拍时，直接给自拍工具传入当前模型支持的 action 和 expression 编号。CLI 对应 `va selfie --action <动作> --expression <表情>`。两个参数均可省略。由有附件能力的频道或自拍工具发送图片。自拍成功后只交付图片。拍摄或发送失败时说明原因。':
     'For a selfie with a chosen pose or expression, pass supported action and expression IDs to the selfie tool. The CLI equivalent is `va selfie --action <action> --expression <expression>`. Both arguments are optional. Send the image through a channel or tool that supports attachments. On success, return the image alone. If taking or sending it fails, explain what happened.',
   '只有用户明确要求使用实体摄像头时，才调用 `va_camera` 或 `va camera` 拍照。用户询问照片内容时，读取照片或用照片问答，按用户问题回复。':
