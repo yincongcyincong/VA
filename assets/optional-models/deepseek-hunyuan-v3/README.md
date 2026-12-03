@@ -38,7 +38,7 @@ build/hunyuan3d-runtime/venv/Scripts/python.exe scripts/hunyuan-decode-body.py -
 
 `scripts/hunyuan-deepseek-assemble.py` 负责把检查后的身体恢复到原骨架的 T 姿势、转移蒙皮权重，并通过 xatlas 展开 UV。`scripts/hunyuan-body-texture.py` 把三视图颜色连续烘焙为独立贴图，减少皮肤投影色带。拼接器逐字节指纹检查头部、头发、尾巴网格的顶点和形变数据，并核对原表情绑定未变。`build/deepseek-hunyuan-v3/verification` 中的文件仅为 V2 网格制作的流程验证样本，不是混元生成结果。
 
-生成网格的手指有粘连，所以使用 `--original-hands` 保留原来分开的、可活动的手部拓扑，通过腕部过渡网格接到新身体；`--smooth 12` 清理生成网格的表面噪点。鞋底权重固定到脚部，脚踝上方平滑过渡。身体材质从三视图连续烘焙，并用原面部贴图的肤色做校准。Windows 新模型的手腕动作参数直接保存在 `config/windows-motion.json`，不依赖旧版模型。
+生成网格的手指有粘连，所以使用 `--original-hands` 保留原来分开的、可活动的手部拓扑，通过腕部过渡网格接到新身体；`--smooth 12` 清理生成网格的表面噪点。鞋底权重固定到脚部，脚踝上方平滑过渡。身体材质从三视图连续烘焙，并用原面部贴图的肤色做校准。Windows 的手腕动作参数分别保存在 [泳装版](../../../config/model-actions/deepseek-swimwear-v3.json) 和 [珍珠白蕾丝版](../../../config/model-actions/deepseek-pearl-lace-v3.json) 的动作配置中。
 
 手部接缝位于腕关节向前臂内侧 0.04 模型单位处，完整替换生成的手掌残留。侧面参考图的手掌遮住了臀部，烘焙时排除该区域的手形投影，用前后视图的皮肤补色，避免臀部出现额外的手掌印记。头、头发、表情、口腔和尾巴不参与这次清理。
 

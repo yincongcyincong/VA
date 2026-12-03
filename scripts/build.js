@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, 
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import modelActionFiles from '../config/model-actions/index.json' with { type: 'json' };
 import { buildWindowsDoubaoHelper, buildWindowsDoubaoCaptions } from './windows-helpers.js';
 
 const { positionals: [platform], values } = parseArgs({
@@ -35,6 +36,7 @@ const releasePaths = [
   'assets(?:/app-icon\\.png|/models(?:/VA Cover\\.vrm|/ATTRIBUTION\\.md)?)?',
   ...(platform === 'win32' ? ['assets/models/ai-girls(?:/(?:\\d{2}_[^/]+_V\\d+(?:/model\\.vrm)?|LICENSE\\.md))?'] : []),
   'config(?:/(?:action-presets|agent|character|voice)\\.json)?',
+  'config/model-actions(?:/[a-z0-9-]+\\.json)?',
   ...(platform === 'win32' ? ['config/windows-motion\\.json'] : []),
   'desktop/deepseek-client-package\\.json',
   '(?:bin|desktop|lib)(?:/[^./][^/]*\\.(?:[cm]?js|css|html))?',
@@ -71,6 +73,8 @@ const bundles = await packager({
     }
     for (const path of ['/package.json', '/desktop/main.js', '/bin/va.js', '/lib/doctor.js', '/assets/models/VA Cover.vrm',
       '/config/action-presets.json', '/config/agent.json', '/config/character.json', '/config/voice.json',
+      '/desktop/model-action-presets.js', '/config/model-actions/index.json',
+      ...modelActionFiles.map(file => `/config/model-actions/${file}.json`),
       ...(platform === 'win32' ? ['/config/windows-motion.json', '/assets/models/ai-girls/LICENSE.md', ...windowsAiGirls] : [])]) {
       if (!paths.has(path)) throw new Error(`Missing release file: ${path}`);
     }

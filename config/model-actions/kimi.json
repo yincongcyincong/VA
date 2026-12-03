@@ -1,0 +1,286 @@
+{
+  "model": "Kimi",
+  "actions": {
+    "pose-heart": {
+      "shared": {
+        "armBase": "idle",
+        "timeline": {
+          "keyframes": [
+            {
+              "at": 0,
+              "bones": {
+                "rightArm": [
+                  0.039096,
+                  0.314635,
+                  0.645053,
+                  0.695257
+                ],
+                "rightElbow": [
+                  -0.119536,
+                  0.819805,
+                  -0.039202,
+                  0.558653
+                ],
+                "rightWrist": [
+                  -0.06975,
+                  -0.022308,
+                  0.150261,
+                  0.985931
+                ],
+                "leftArm": [
+                  -0.005564,
+                  -0.269562,
+                  -0.649598,
+                  0.710864
+                ],
+                "leftElbow": [
+                  0.007309,
+                  0.818819,
+                  -0.124044,
+                  -0.560442
+                ],
+                "leftWrist": [
+                  -0.255388,
+                  -0.043081,
+                  -0.112744,
+                  0.959276
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "dance": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-side": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-spin": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20,
+          "beats": 12
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-bounce": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-sway": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-arm-wave": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-twist": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-step-touch": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-knee-lift": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-front-back": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.045,
+          "sink": 0.003,
+          "sinkPulse": 0.001,
+          "bounce": 0.004,
+          "weightShift": 0.015,
+          "advance": 0.1,
+          "maxKneeBend": 35,
+          "stepPitch": 0,
+          "footYawLimit": 20
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}
