@@ -441,6 +441,8 @@ On macOS 26 or later, open **Settings → Voice → System Audio Captions**, cho
 
 Speech recognition runs on the Mac and may download a speech model the first time you use a language. System audio captions process live playback audio. For optional on-device translation, choose a target language before enabling captions and download the required languages in macOS **General → Language & Region → Translation Languages**. Settings pairs each translation with its source caption. The source caption is available while a translation is pending or if a language pack is missing.
 
+![macOS voice settings for agent microphone language, system audio captions, and on-device translation](docs/screenshots/system-captions.png)
+
 ```bash
 va config run system-captions-status --json
 va config run system-captions-start '{"language":"en-US","translateTo":"zh-CN"}' --json
@@ -455,7 +457,7 @@ On Windows, the same settings panel can transcribe playback from the default spe
 
 Under **Settings → Voice** (设置 → 语音), choose a system voice, ZipVoice, GPT-SoVITS, CosyVoice2, or Volcengine TTS. The system voice picker searches installed voices by name or language. VA shows cached results while it refreshes the list. Choose a voice and click **Preview Current Voice** (试听当前音色). On macOS, you can download additional system voices in Accessibility settings, then refresh the list in VA. [Apple system voice settings](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
 
-![Voice style settings and the installed voice picker](docs/screenshots/system-voice.png)
+![Global and per-avatar voice settings with the installed voice search results](docs/screenshots/system-voice.png)
 
 ```bash
 va config run system-voices --json
