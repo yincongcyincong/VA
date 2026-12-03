@@ -40,6 +40,12 @@ build/hunyuan3d-runtime/venv/Scripts/python.exe scripts/hunyuan-decode-body.py -
 
 生成网格的手指有粘连，所以使用 `--original-hands` 保留原来分开的、可活动的手部拓扑，通过腕部过渡网格接到新身体；`--smooth 12` 清理生成网格的表面噪点。鞋底权重固定到脚部，脚踝上方平滑过渡。身体材质从三视图连续烘焙，并用原面部贴图的肤色做校准。Windows 新模型的手腕动作参数直接保存在 `config/windows-motion.json`，不依赖旧版模型。
 
+手部接缝位于腕关节向前臂内侧 0.04 模型单位处，完整替换生成的手掌残留。侧面参考图的手掌遮住了臀部，烘焙时排除该区域的手形投影，用前后视图的皮肤补色，避免臀部出现额外的手掌印记。头、头发、表情、口腔和尾巴不参与这次清理。
+
+手部接缝与投影遮挡的回归检查：`build/hunyuan3d-runtime/venv/Scripts/python.exe test/hunyuan-body-hands.py`。
+
+手臂网格沿上臂、肘部和腕部的绑定中线校直，保留各截面的粗细，在肩部和原手掌处平滑过渡，再转移对应的蒙皮权重。修正已生成的 VRM 可用 `scripts/hunyuan-straighten-arms.py --model <输入VRM> --outfit swimwear --output <新VRM>`；该步骤保留原 UV 和贴图，并拒绝重复校直或覆盖现有输出。
+
 ```powershell
 build/hunyuan3d-runtime/venv/Scripts/python.exe scripts/hunyuan-deepseek-assemble.py --outfit swimwear --mesh assets/optional-models/deepseek-hunyuan-v3/swimwear-hunyuan-raw.glb --smooth 12 --original-hands --output build/deepseek-hunyuan-v3/DeepSeek-Swimwear-Hunyuan-V3.vrm
 ```

@@ -1,8 +1,8 @@
 [
   {
     "file": "DeepSeek-Swimwear-Hunyuan-V3.vrm",
-    "bytes": 62396472,
-    "sha256": "29a4942efefdca6c3af0bb5132805ec7bd1b413d541cc204a3a046c1af14999f",
+    "bytes": 64514480,
+    "sha256": "832bf6148e5173fc85863dd7c23c0ab5efb6a1917e4a4181629bee24d49816fc",
     "sourceIdentity": "assets/optional-models/deepseek-reference-v2/DeepSeek-Swimwear-Reference-V2.vrm",
     "bodyGenerator": {
       "model": "Tencent-Hunyuan/Hunyuan3D-2mv",
@@ -43,7 +43,8 @@
         -3.0,
         8.0,
         14.0
-      ]
+      ],
+      "sideArmAndHandOcclusionExcluded": true
     },
     "checks": {
       "headHairTailAndMouthUnchanged": true,
@@ -51,15 +52,47 @@
       "finitePositionsAndNormalizedWeights": true,
       "opaqueOutfit": true,
       "waveAndKneeLiftPreview": true,
-      "standingRecovered": true
+      "standingRecovered": true,
+      "sideHandProjectionRemoved": true,
+      "generatedWristRemnantsRemoved": true,
+      "frontArmCenterlineAligned": true,
+      "palmsLegsAndTextureUnchanged": true
     },
     "status": "preview",
-    "sourceCommit": "4d5afbfdbfc987108d065a0410671e54c5e0c752"
+    "sourceCommit": "4d5afbfdbfc987108d065a0410671e54c5e0c752",
+    "originalHandTopology": [
+      {
+        "side": "left",
+        "originalHandVertices": 1683,
+        "bridgeFaces": 212,
+        "forearmReplacementLength": 0.04,
+        "wristCenterShift": 0.02127794850119223
+      },
+      {
+        "side": "right",
+        "originalHandVertices": 1777,
+        "bridgeFaces": 204,
+        "forearmReplacementLength": 0.04,
+        "wristCenterShift": 0.018852310368586315
+      }
+    ],
+    "armCenterlineAlignment": [
+      {
+        "side": "left",
+        "samples": 37,
+        "maximumCenterCorrection": 0.020004961472682707
+      },
+      {
+        "side": "right",
+        "samples": 37,
+        "maximumCenterCorrection": 0.014377378942706517
+      }
+    ]
   },
   {
     "file": "DeepSeek-Pearl-Lace-Hunyuan-V3.vrm",
-    "bytes": 59493360,
-    "sha256": "f5df1ce8f6c7882a2b2bd5a51328900c9c494ee35712f46013ac7b2b5b3f8132",
+    "bytes": 61598992,
+    "sha256": "75eddae4a0423408b7713009da9fbec79dfc2c0887f472bb43f839b085fbbbd4",
     "sourceIdentity": "assets/optional-models/deepseek-reference-v2/DeepSeek-Pearl-Lace-Reference-V2.vrm",
     "bodyGenerator": {
       "model": "Tencent-Hunyuan/Hunyuan3D-2mv",
@@ -105,7 +138,8 @@
         -1.0,
         9.0,
         11.0
-      ]
+      ],
+      "sideArmAndHandOcclusionExcluded": true
     },
     "checks": {
       "headHairTailAndMouthUnchanged": true,
@@ -113,9 +147,41 @@
       "finitePositionsAndNormalizedWeights": true,
       "opaqueOutfit": true,
       "waveAndKneeLiftPreview": true,
-      "standingRecovered": true
+      "standingRecovered": true,
+      "sideHandProjectionRemoved": true,
+      "generatedWristRemnantsRemoved": true,
+      "frontArmCenterlineAligned": true,
+      "palmsLegsAndTextureUnchanged": true
     },
     "status": "preview",
-    "sourceCommit": "4d5afbfdbfc987108d065a0410671e54c5e0c752"
+    "sourceCommit": "4d5afbfdbfc987108d065a0410671e54c5e0c752",
+    "originalHandTopology": [
+      {
+        "side": "left",
+        "originalHandVertices": 1683,
+        "bridgeFaces": 211,
+        "forearmReplacementLength": 0.04,
+        "wristCenterShift": 0.026946332536133714
+      },
+      {
+        "side": "right",
+        "originalHandVertices": 1777,
+        "bridgeFaces": 193,
+        "forearmReplacementLength": 0.04,
+        "wristCenterShift": 0.023607215631426832
+      }
+    ],
+    "armCenterlineAlignment": [
+      {
+        "side": "left",
+        "samples": 37,
+        "maximumCenterCorrection": 0.02177424205537874
+      },
+      {
+        "side": "right",
+        "samples": 37,
+        "maximumCenterCorrection": 0.019700620648179557
+      }
+    ]
   }
 ]
