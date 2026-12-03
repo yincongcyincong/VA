@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import modelActionFiles from '../config/model-actions/index.json' with { type: 'json' };
 import { actionSupported, compilePerformance, describePerformance, mergePerformanceActions,
   performanceDefaults, resolvePerformanceAction } from './performance-config.js';
 import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt,
@@ -83,7 +84,8 @@ const mime = {
   '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm',
 };
 const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'avatar.js', 'actions.js', 'garment-motion.js',
-  'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'grounded-dance-motion.js', 'hand-gestures.js', 'footwork.js', 'limb-ik.js',
+  'model-action-presets.js', 'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'grounded-dance-motion.js',
+  'hand-gestures.js', 'footwork.js', 'limb-ik.js',
   'motion-curves.js', 'motion-rig.js', 'animation-timeline.js',
   'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js', 'i18n.js', 'ui-language.js', 'messages-en.js',
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
@@ -93,6 +95,8 @@ const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'av
     'windows-motion.js',
     'windows-motion-schema.js', 'motion-expression.js', 'windows-hand-gestures.js'] : []),
   ...(mac ? ['relaxed-arms.js'] : [])]);
+const actionConfigFiles = new Set(['config/action-presets.json', 'config/model-actions/index.json',
+  ...modelActionFiles.map(file => `config/model-actions/${file}.json`)]);
 const captureCamera = createCameraCapture(asset);
 
 protocol.registerSchemesAsPrivileged([{
@@ -307,7 +311,7 @@ async function asset(request) {
   let local;
   const extension = extname(path).toLowerCase();
   if (pages.has(path)) local = join(root, 'desktop', path);
-  if (path === 'config/action-presets.json') local = join(root, path);
+  if (actionConfigFiles.has(path)) local = join(root, path);
   if (path === 'app-icon.png') local = appIconPath;
   if (path === 'three/three.module.js') local = join(root, 'node_modules/three/build/three.module.js');
   if (path === 'vendor/three-vrm.js') local = join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js');

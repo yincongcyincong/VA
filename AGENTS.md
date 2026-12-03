@@ -74,7 +74,7 @@ Windows 音乐检测使用 `voice.musicDetection`，先用 `config run music-det
 ## 开发与打包
 
 - 制作或重建 VA 自有的 3D 角色时，使用本机混元 Hunyuan3D-2mv。先准备同尺度的正面、左侧、背面和右侧参考图，再分开生成头部与身体，用脚本清理网格、烘焙贴图、拼接、蒙皮并导出 VRM。制作流程不使用 Blender 或其他桌面建模软件。用 VA 渲染器检查四个方向及左右 45°，对照纯色材质判断碎面来自几何还是贴图。头部生成网格出现成片碎面时，调整参考图并重新生成整个头部。启用角色前实测挥手、带脚步的舞蹈、表情和口型。
-- 新编舞步和调整现有动作时，只修改动作配置。内置默认值写入 `config/action-presets.json`，本机覆盖写入 `performance.json`。不同 3D 模型可以对同一个动作编号在 `actions.<动作编号>.models.<modelKey>` 下配置不同的关键帧、脚步轨迹、步幅和手部参数。用 `va model --json` 获取 `modelKey`，用 `va actions --reload --json` 重载本机配置。所有模型共用播放器，编舞和调参无需修改播放器或增加模型专用代码。字段和示例见[动作预设配置](docs/motion-presets.md)。
+- 新编舞步和调整现有动作时使用 JSON 配置。单个内置模型的舞蹈、手势和其他动作只改 `config/model-actions/` 下该模型的文件，使用 `shared`、`windows` 或 `windowsStride` 字段。通用默认值在 `config/action-presets.json` 和 `config/windows-motion.json`。本机覆盖仍写在 `performance.json` 的 `actions.<动作编号>.models.<modelKey>` 中，Windows 专属覆盖使用 `parameters.models`。用 `va model --json` 获取模型键，用 `va actions --reload --json` 重载本机配置。字段和示例见 [动作预设配置](docs/motion-presets.md)。
 - 面向用户的修复应同时在 Windows 和 macOS 生效并分别验证。共用资产和逻辑优先复用。依赖操作系统 API 的实现可以分开，保持两端对应功能的行为一致。
 - 修复 3D 模型时，优先把网格、贴图、材质、骨骼初始姿态和蒙皮权重等静态修正写进 VRM，并让 Windows 和 macOS 使用同一份资产。只有 VRM 无法表达所需结果时才增加加载适配，并记录适用范围和原因。依赖实时姿势、动作或音频的处理由播放器执行。
 - `desktop/` 维护应用窗口、角色渲染、本地 Agent、会话绑定、语音和动作。CLI 在 `bin/va.js`，MCP 和配置校验在 `lib/`。
