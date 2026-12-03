@@ -8,6 +8,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import subprocess
 from io import BytesIO
 from pathlib import Path
 
@@ -18,9 +19,22 @@ import trimesh
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets/optional-models/deepseek-hunyuan-v3'
-spec = importlib.util.spec_from_file_location('va_reference', ROOT / 'scripts/windows-deepseek-reference.py')
+spec = importlib.util.spec_from_file_location('va_reference', ROOT / 'scripts/hunyuan-vrm.py')
 reference = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reference)
+
+
+def source_template(outfit):
+    """Read the pinned identity template without restoring retired delivery files."""
+    manifest = json.loads((ASSETS / 'reference-spec.json').read_text(encoding='utf8'))
+    source = manifest['sourceModels'][outfit]
+    raw = subprocess.run(
+        ['git', '-c', f'safe.directory={ROOT.as_posix()}', 'show',
+         f"{manifest['sourceCommit']}:{source}"],
+        cwd=ROOT, check=True, capture_output=True).stdout
+    if hashlib.sha256(raw).hexdigest() != manifest['sourceModelSha256'][outfit]:
+        raise ValueError(f'Historical identity template checksum mismatch: {outfit}')
+    return reference.Glb(raw), source, manifest['sourceCommit']
 
 
 def world_matrices(asset):
@@ -162,12 +176,12 @@ def main():
     parser.add_argument('--mesh', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--texture-size', type=int, default=2048)
+    parser.add_argument('--original-hands', action='store_true', help='Preserve original finger topology and articulate it with the original rig')
+    parser.add_argument('--smooth', type=int, default=0, help='Taubin smoothing iterations before rigging the generated surface')
     args = parser.parse_args()
     if args.output.exists():
         raise FileExistsError(f'Refusing to overwrite {args.output}')
-    label = 'Swimwear' if args.outfit == 'swimwear' else 'Pearl-Lace'
-    source_path = ROOT / f'assets/optional-models/deepseek-reference-v2/DeepSeek-{label}-Reference-V2.vrm'
-    asset = reference.Glb(source_path.read_bytes())
+    asset, source_path, source_commit = source_template(args.outfit)
     preserved = {str(i): fingerprint_mesh(asset, i) for i in [0, 1, 2]}
     expressions = copy.deepcopy(asset.g['extensions']['VRMC_vrm'].get('expressions'))
     body = asset.g['meshes'][3]['primitives'][0]
@@ -193,6 +207,12 @@ def main():
         if not floor and distance < height * .03:
             retained.append(part)
     mesh = trimesh.util.concatenate(retained)
+    if not 0 <= args.smooth <= 40:
+        raise ValueError('Smoothing iterations must be between 0 and 40')
+    mesh.process(validate=True)
+    mesh.fix_normals(multibody=True)
+    if args.smooth:
+        trimesh.smoothing.filter_taubin(mesh, lamb=.5, nu=.53, iterations=args.smooth)
     points = np.asarray(mesh.vertices).copy()
     original_bounds = mesh.bounds.tolist()
     scale = (.843 - .011) / np.ptp(points[:, 1])
@@ -210,14 +230,32 @@ def main():
     faces = np.asarray(mesh.faces)
     a_normals = np.asarray(trimesh.Trimesh(points, faces, process=False).vertex_normals)
     t_points = to_t_pose(points, new_joints, new_weights, transforms)
+    hand_reports = []
+    if args.original_hands:
+        hand_spec = importlib.util.spec_from_file_location('va_body_hands', ROOT / 'scripts/hunyuan-body-hands.py')
+        hand_module = importlib.util.module_from_spec(hand_spec)
+        hand_spec.loader.exec_module(hand_module)
+        human = asset.g['extensions']['VRMC_vrm']['humanoid']['humanBones']
+        world = world_matrices(asset)
+        wrists = {side: world(human[side + 'Hand']['node'])[:3, 3] for side in ['left', 'right']}
+        body_mesh = trimesh.Trimesh(t_points, faces, process=False)
+        original_body = trimesh.Trimesh(positions, asset.read(body['indices']).reshape(-1, 3), process=False)
+        body_mesh, hand_reports = hand_module.join_original_hands(body_mesh, original_body, wrists)
+        t_points, faces = np.asarray(body_mesh.vertices), np.asarray(body_mesh.faces)
+        new_joints, new_weights, _ = transfer_skin(t_points, positions, joints, weights)
+        stabilize_shoe_weights(asset, t_points, new_joints, new_weights)
+        points = to_a_pose(t_points, new_joints, new_weights, transforms)
+        a_normals = np.asarray(trimesh.Trimesh(points, faces, process=False).vertex_normals)
     t_normals = np.asarray(trimesh.Trimesh(t_points, faces, process=False).vertex_normals)
     texture_spec = importlib.util.spec_from_file_location('va_body_texture', ROOT / 'scripts/hunyuan-body-texture.py')
     texture_module = importlib.util.module_from_spec(texture_spec)
     texture_spec.loader.exec_module(texture_module)
     print('Unwrapping UVs and baking continuous body material', flush=True)
+    hand_joint_mask = np.array(['Hand' in asset.g['nodes'][joint].get('name', '') for joint in asset.g['skins'][0]['joints']])
+    hand_blend = (hand_joint_mask[new_joints] * new_weights).sum(1) if args.original_hands else None
     mapping, atlas_faces, uv, image_bytes, calibration = texture_module.bake_body_texture(
         t_points, points, faces, a_normals, ASSETS / f'{args.outfit}-body-reference.png',
-        args.texture_size, target_skin=face_skin_palette(asset))
+        args.texture_size, target_skin=face_skin_palette(asset), hand_blend=hand_blend)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.with_suffix('.body-texture.png').write_bytes(image_bytes)
     asset.binary.extend(b'\0' * (-len(asset.binary) % 4))
@@ -244,9 +282,12 @@ def main():
     meta['authors'].append('VA contributors (Hunyuan replacement body, original head and tail retained)')
     asset.g.setdefault('extras', {})['vaHunyuanBody'] = {
         'version': 3, 'status': 'draft-needs-visual-and-motion-review',
-        'source': str(source_path.relative_to(ROOT)), 'generator': 'Tencent-Hunyuan/Hunyuan3D-2mv',
+        'source': source_path, 'sourceCommit': source_commit, 'generator': 'Tencent-Hunyuan/Hunyuan3D-2mv',
         'preservedMeshSha256': preserved, 'rawBounds': original_bounds,
-        'skinCorrespondence95': distance95, 'armPoseDegrees': 55, 'skinPaletteCalibration': calibration}
+        'skinCorrespondence95': distance95, 'armPoseDegrees': 55,
+        'skinPaletteCalibration': calibration, 'originalHandTopology': hand_reports,
+        'smoothingIterations': args.smooth,
+        'generatedMeshSha256': hashlib.sha256(args.mesh.read_bytes()).hexdigest()}
     assert preserved == {str(i): fingerprint_mesh(asset, i) for i in [0, 1, 2]}
     assert expressions == asset.g['extensions']['VRMC_vrm'].get('expressions')
     assert np.isfinite(t_points).all() and np.isfinite(new_weights).all()

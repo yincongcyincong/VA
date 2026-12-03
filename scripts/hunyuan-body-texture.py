@@ -3,7 +3,7 @@ from io import BytesIO
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, binary_erosion
 import xatlas
 
 
@@ -12,7 +12,7 @@ def skin_mask(rgb):
     return (r > 205) & (g > 165) & (r - g > 4) & (r - b > 10) & (r - b < 70)
 
 
-def bake_body_texture(t_points, a_points, faces, a_normals, reference_path, size=2048, target_skin=None):
+def bake_body_texture(t_points, a_points, faces, a_normals, reference_path, size=2048, target_skin=None, hand_blend=None):
     atlas = xatlas.Atlas()
     atlas.add_mesh(t_points.astype(np.float32), faces.astype(np.uint32))
     pack = xatlas.PackOptions()
@@ -21,6 +21,7 @@ def bake_body_texture(t_points, a_points, faces, a_normals, reference_path, size
     mapping, triangles, uv = atlas[0]
     position = np.zeros((size, size, 3), dtype=np.float32)
     normal = np.zeros_like(position)
+    hands = np.zeros((size, size), dtype=np.float32)
     covered = np.zeros((size, size), dtype=bool)
     uv_pixels = uv * size - .5
     source_points = a_points[mapping]
@@ -45,6 +46,8 @@ def bake_body_texture(t_points, a_points, faces, a_normals, reference_path, size
         rows, cols = yy[valid], xx[valid]
         position[rows, cols] = barycentric @ source_points[triangle]
         normal[rows, cols] = barycentric @ source_normals[triangle]
+        if hand_blend is not None:
+            hands[rows, cols] = barycentric @ hand_blend[mapping[triangle]]
         covered[rows, cols] = True
     points = position[covered]
     normals = normal[covered]
@@ -62,6 +65,7 @@ def bake_body_texture(t_points, a_points, faces, a_normals, reference_path, size
         top, bottom = yy.min(), yy.max()
         center = float(np.median(xx[yy <= top + 5])) + low
         scale = (bottom - top) / (.843 - .011)
+        mask = binary_erosion(mask, iterations=2)
         v = top + (.843 - points[:, 1]) * scale
         if view == 'front':
             u = center + (points[:, 0] - .001952) * scale
@@ -72,6 +76,8 @@ def bake_body_texture(t_points, a_points, faces, a_normals, reference_path, size
         else:
             u = center - (points[:, 2] - .068326) * scale
             facing = abs(normals[:, 0]) ** 4
+            arms = (abs(points[:, 0] - .001952) > .105) & (points[:, 1] > .40)
+            facing[arms] = 0
         ix = np.clip(np.rint(u - low).astype(int), 0, high - low - 1)
         iy = np.clip(np.rint(v).astype(int), 0, 1023)
         valid = mask[iy, ix] & (u >= low) & (u < high) & (v >= 0) & (v < 1024)
@@ -89,6 +95,12 @@ def bake_body_texture(t_points, a_points, faces, a_normals, reference_path, size
     # The rainbow fabric, pearl lace and white stockings keep their own colours.
     skin = skin_mask(colours)
     colours[skin] += shift
+    if hand_blend is not None and target_skin is not None:
+        blend = np.clip((hands[covered] - .15) / .65, 0, 1)
+        blend = blend * blend * (3 - 2 * blend)
+        shade = 1 - .035 * abs(normals[:, 0]) - .025 * np.maximum(-normals[:, 2], 0)
+        hand_colour = (np.asarray(target_skin) + [2, 4, 3]) * shade[:, None]
+        colours = colours * (1 - blend[:, None]) + hand_colour * blend[:, None]
     texture = np.zeros((size, size, 3), dtype=np.uint8)
     texture[covered] = np.clip(colours, 0, 255).astype(np.uint8)
     nearest = distance_transform_edt(~covered, return_distances=False, return_indices=True)

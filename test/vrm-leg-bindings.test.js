@@ -46,8 +46,8 @@ for (const entry of await readdir(pack, { withFileTypes: true })) {
 
 test('VRM leg repair leaves the cover, custom outfits and invalid containers intact', async () => {
   for (const path of ['models/VA Cover.vrm',
-    'optional-models/deepseek-reference-v2/DeepSeek-Swimwear-Reference-V2.vrm',
-    'optional-models/deepseek-reference-v2/DeepSeek-Pearl-Lace-Reference-V2.vrm']) {
+    'optional-models/deepseek-hunyuan-v3/DeepSeek-Swimwear-Hunyuan-V3.vrm',
+    'optional-models/deepseek-hunyuan-v3/DeepSeek-Pearl-Lace-Hunyuan-V3.vrm']) {
     const bytes = await readFile(new URL(`../assets/${path}`, import.meta.url));
     assert.equal(repairBundledModelLegs(bytes), bytes);
   }

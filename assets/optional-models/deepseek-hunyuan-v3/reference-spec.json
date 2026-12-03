@@ -7,7 +7,13 @@
     "swimwear": "assets/optional-models/deepseek-reference-v2/DeepSeek-Swimwear-Reference-V2.vrm",
     "pearl-lace": "assets/optional-models/deepseek-reference-v2/DeepSeek-Pearl-Lace-Reference-V2.vrm"
   },
-  "preserveOriginalMeshes": ["head", "hair", "mouth interior", "facial expressions", "whale tail"],
+  "preserveOriginalMeshes": [
+    "head",
+    "hair",
+    "mouth interior",
+    "facial expressions",
+    "whale tail"
+  ],
   "bodyReference": {
     "shared": "Three aligned orthographic front, left-profile and back views of the clothed body of the same adult woman aged 25, neck stump to complete shoes. Preserve the DeepSeek original face's pale ivory skin, cool subtle blush and softly painted anime 3D/cel-shaded style. Same mature proportions and A-pose in all views, relaxed open hands, straight separated legs. No head, hair, ears or whale tail; preserve those meshes from the source VRM. Transparent background, no text or scene. Non-erotic technical fashion modeling sheet.",
     "swimwear": "Opaque fully lined pastel rainbow two-piece swimsuit with narrow straps, small blue whale emblem and simple blue-white sandals. Match the original rainbow outfit concept while improving coherent adult anatomy and material shading.",
@@ -18,11 +24,49 @@
     "pearl-lace": "Use case: identity-preserve. Production multiview reconstruction reference for the SAME ADULT female anime character age25. Use Image 1 as exact structural edit target: retain its three headless adult bodies (front, left profile, back), identical anatomy, neck height, A-pose, scale, foot alignment, proportions, material rendering and ivory skin color. Change ONLY the wardrobe to the pearl-white lace outfit from Image 2. Image 3 is the authoritative face material style which the body must match. Three views in one landscape sheet, equally spaced front/left/back. Garments: strapless pearl-white lace bustier with opaque full lining, scalloped cup edge and tiny pale blue bow; coordinated opaque full-coverage briefs with scalloped lace; white thigh-high stockings and thin garter straps; simple white low-heeled shoes with pale blue trim. Lace may have floral surface detail but no transparency over intimate regions. Natural adult anatomy, modest proportions. Do not include head, face, hair, ears or whale tail: original meshes will be attached later. Match the exact soft painted 3D/cel-shaded game-character appearance of Image 1 and the skin of Image 3, with broad delicate shadows rather than plastic gloss or realistic skin. Arms 35 degrees sideways in A-pose, relaxed hands with five fingers; legs straight slightly separated. Identical shape and pose across front and back, true orthographic side view with arms overlapping in depth. Full neck stump to shoes in every view. Transparent background with NO colored backdrop, NO halo, NO floor shadow, NO text, NO labels, no props. Non-erotic technical fashion modeling sheet."
   },
   "inputPreparation": {
-    "sheetSize": [1536, 1024],
-    "views": {"front": [0, 0, 610, 1024], "left": [620, 0, 910, 1024], "back": [930, 0, 1536, 1024]},
+    "sheetSize": [
+      1536,
+      1024
+    ],
+    "views": {
+      "front": [
+        0,
+        0,
+        610,
+        1024
+      ],
+      "left": [
+        620,
+        0,
+        910,
+        1024
+      ],
+      "back": [
+        930,
+        0,
+        1536,
+        1024
+      ]
+    },
     "alphaThreshold": 160,
     "paddingPixels": 16
   },
-  "geometry": {"seed": 12345, "steps": 30, "resolution": 256},
-  "status": "generation-in-progress"
+  "geometry": {
+    "seed": 12345,
+    "steps": 30,
+    "resolution": 256,
+    "encoderSize": 252,
+    "quantizedComponents": [
+      "model",
+      "conditioner"
+    ],
+    "vaePrecision": "float32",
+    "localSourceFix": "scripts/hunyuan-fix-decoder.py"
+  },
+  "status": "both VRM previews generated and checked",
+  "sourceCommit": "4d5afbfdbfc987108d065a0410671e54c5e0c752",
+  "sourceModelSha256": {
+    "swimwear": "f9d24993057cd07cc83c0bb32fc6415e8bf7f59c206669dd228543ae2d7aec76",
+    "pearl-lace": "341285f6e6c8ae87684ccdc1c4a04bc04de9da94c2e93265084de7a05850f000"
+  }
 }
