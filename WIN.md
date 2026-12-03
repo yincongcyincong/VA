@@ -1,42 +1,17 @@
 # Windows 版本适配与本机测试
 
-## 2026-12-03 混元身体 V3
+## 当前模型与动作
 
-Windows 模型库加入 DeepSeek 泳装与珍珠白蕾丝内衣两套混元身体 V3，移除对应的 V2 模型及交付文件。两套 V3 使用本机 Hunyuan3D-2mv 生成身体，保留原头、头发、表情、口腔、鲸尾和可活动的手部，身体材质按原面部肤色校准。制作参数与预览见[模型说明](assets/optional-models/deepseek-hunyuan-v3/README.md)。
+- **封面角色和 AI 娘模型**随 Windows 便携包提供。腿部绑定姿态、鞋底与衣物蒙皮、封面贴图、DeepSeek 脸部和口腔材质的修正写在两端共用的 VRM 中。[模型与署名](assets/models/ATTRIBUTION.md)
+- **DeepSeek 其他形象**在 Windows 从主分支打包后出现在模型库。泳装和珍珠白蕾丝两套混元身体 V3 替代了 V2，保留原头、头发、表情、口腔、鲸尾和可活动的手部。Windows 专用动作参数可让前臂分担手腕旋转，同时保留腕部位置和手掌朝向。显式指定骨骼姿势时优先使用自定义姿势。[V3 预览与制作参数](assets/optional-models/deepseek-hunyuan-v3/README.md)
+- **站姿和舞蹈**使用可配置的动作参数。默认待机双臂向两侧自然下垂。伸懒腰会抬起双臂，双脚保持落地。全部 10 种内置舞蹈（含 `dance`）使用双腿交替落脚，转身逐步换脚，停止或播完后过渡回待机。适用范围取决于模型的腿部骨骼。
+- **按模型调参**时只改 `config/model-actions/` 中对应角色的文件。Windows 的手部目标、脚步轨迹和屈膝约束写在 `windows`，额外步幅倍率写在 `windowsStride`。本机调整仍可通过设置、CLI 或 MCP 写入 `performance.json`，Windows 专属参数使用 `actions.<编号>.parameters`。[角色配置索引](config/model-actions/index.json) · [完整动作参数](docs/agent-custom-actions.md#windows-完整动作参数)
 
-V3 手腕参数直接存入 Windows 动作配置。回归检查覆盖挥手时的手掌朝向、腕部位置与显式自定义骨骼姿势；macOS 播放逻辑保持原有实现。
+## 系统音频字幕与识别语言
 
-## 2026-12-02 更新对齐
-
-同步至 `fe4b124`，核对当日的 Windows 动作修复、DeepSeek 参考图 V2 与 macOS 动作更新。当时的 Windows 打包包含两套 V2；现已由上面的 V3 替代。
-
-补齐 Windows 独立实现中的两项差异：
-
-- DeepSeek V2 接入手腕扭转分摊，保持手掌朝向和腕部位置，让前臂分担旋转；保留参考图身体的颜色和站姿，不应用 V1 的程序着色与站姿调整。显式自定义骨骼姿势跳过自动手腕修正。
-- 腿部绑定读取限定在 GLB 的 BIN 块内，并检查偏移和父节点循环；异常模型保持原始数据，避免错误读取尾随块或发生递归栈溢出。
-
-舞蹈落脚、动作结束复位和鞋子稳定沿用 Windows 现有模块。新增回归测试覆盖两套 V2 的手腕、颜色及站姿保持，以及越界绑定数据和循环父节点；macOS 的新分支不作修改。
-
-## 2026-12-01 站姿与舞蹈落脚
-
-Windows 的 VRM 待机、左右观察和放松站姿让双臂向身体两侧斜下方自然张开（与垂直方向约 37°），不向前伸；根据实际骨段方向校正，兼容 T-pose 与 A-pose，并随身体朝向转动。说话手势、挥手、摆拍和舞蹈继续使用各自的动作。
-
-Windows 加载 AI Girls 的 10 个内置角色时，使用 `desktop/windows-model-bindings.js` 将腿部初始姿态恢复为蒙皮逆绑定矩阵对应的姿态，修复大腿、小腿和鞋子的拉扯变形。匹配角色名和原始网格标识，只在内存中处理，保留原始模型文件；macOS 不启用此修复。
-
-全部 10 种内置舞蹈（含兼容入口 `dance`）都使用双腿、屈膝及交替抬脚；身体位移由落脚位置和重心转移产生，取消独立的横向漂移与悬空上下移动。支撑脚的落点固定在场景坐标中，转身逐步换脚，并在抬脚时调整脚掌朝向。缺少完整腿部骨骼的 Windows 模型不再列出这些程序舞蹈。
-
-实现位于独立的 `desktop/windows-relaxed-arms.js` 和 `desktop/windows-dance-motion.js`，仅在 Windows 模型标记下启用，macOS 使用原有逻辑。测试覆盖不同绑定姿态、所有舞步的双腿参与、每帧支撑脚、脚底位置误差及转身落脚朝向。
-
-## 2026-12-01 更新对齐
-
-核对本日 6 个提交（`7c5797a..ce4bc40`）：舞步与手势、待机和服装物理使用共用渲染模块，Windows 自动使用新版实现；参考录音 TTS、Antigravity 的 JSON 流会话与 ACP 绑定检查、中英文界面、交互诊断及安装包内的 CLI 已有 Windows 路径。
-
-补齐以下 Windows 独立逻辑：
-
-- 「语音 → 系统音频字幕」使用 Windows 系统识别或已配置的 SenseVoice，为默认扬声器的全部播放声音生成字幕。开启开关即同意此来源；默认关闭，不保存录音，不向 Agent 发送字幕。与豆包字幕互斥，停止、切换识别设置或退出时释放采集，取消尚未完成的启动。
-- Windows 暂无对应的本机翻译实现，设置页明确说明并隐藏翻译选项，CLI/MCP 的 `translateTo` 必须为空；非空请求会明确拒绝。不会把字幕转交云端翻译。
-- 「语音 → 语音识别」增加识别语言，保存到 `voice.recognition.language`；空值沿用自动／系统默认。系统引擎使用已安装的对应语音组件，缺失时明确报错；SenseVoice 支持中文、英文、日文、韩文和自动识别。选择会同时作用于 Agent 的回声消除 PCM 输入、备用麦克风输入及豆包字幕。修改后需重新开启监听。
-- 修复 Windows 检出 CRLF 文件时，模型库测试未正确移除 ES 模块导入的问题。
+- 「语音 → 系统音频字幕」用 Windows 系统识别或 SenseVoice，为默认扬声器的全部播放声音生成本机字幕。默认关闭，与豆包字幕每次运行一种。关闭、切换识别设置或退出时释放采集。转写只在本机显示，录音和转写均不转发给 Agent。
+- Windows 系统音频字幕只显示原文。CLI 或 MCP 调用 `system-captions-start` 时，省略 `translateTo` 或传空字符串。
+- 「语音 → 语音识别」将 Agent 麦克风和豆包字幕的识别语言保存到 `voice.recognition.language`。空值使用自动或系统默认。Windows 系统引擎使用已安装的语音组件，SenseVoice 支持中文、英文、日文、韩文和自动识别。修改后重新开启监听。系统音频字幕的语言在各自面板中单独选择。
 
 ```powershell
 node bin/va.js config set voice '{"recognition":{"language":"en-US"}}' --json
@@ -45,8 +20,6 @@ node bin/va.js config run system-captions-status --json
 node bin/va.js config run system-captions-start '{"language":"zh-CN","translateTo":""}' --json
 node bin/va.js config run system-captions-stop --json
 ```
-
-完整单测 181 项通过、2 项跳过；Windows 源码及打包 ASAR 的桌面冒烟测试通过，x64 打包、安装目录 `va.cmd --help`、原生音频自检和识别语言探测通过。新增测试使用模拟字幕和虚拟媒体设备，覆盖启动前拒绝不支持的翻译／语言、选定引擎和语言、停止释放、丢弃过期结果、设置同步及打包后的实际 ASAR。macOS 保留原有入口和实现，本机未进行 macOS 实机验证。
 
 ## 2026-11-30 体验对齐
 
@@ -192,15 +165,15 @@ npm run build:win -- --arch=x64
 
 已有 Electron ZIP 缓存时，可向构建命令传入 `--electron-zip-dir=<ZIP所在目录>`。Windows 构建不调用 Swift 编译，也不要求安装 macOS 原生助手。
 
-命令行示例（在仓库目录运行，确保使用符合版本要求的 Node）：
+便携包自带 `resources\va.cmd`，从仓库根目录可执行：
 
 ```powershell
-node bin/va.js status --json
-node bin/va.js act wave
-node bin/va.js say "你好，这是 Windows 版 VA。"
-node bin/va.js photo --out .\photo.png
-node bin/va.js settings
+& ".\dist\VA-win32-x64\resources\va.cmd" doctor --json
+& ".\dist\VA-win32-x64\resources\va.cmd" actions --supported --json
+& ".\dist\VA-win32-x64\resources\va.cmd" act dance-side
 ```
+
+如使用源码 CLI，将上述入口换成 `node bin/va.js`。`doctor` 可查看接入方式、会话和最近的交互阶段。
 
 设置快捷键为 `Ctrl+Alt+V`。角色加载完成后，状态应为 `ready`，`model.checked` 为 `true`。
 
