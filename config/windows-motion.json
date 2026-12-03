@@ -1,0 +1,4941 @@
+{
+  "version": 1,
+  "base": {
+    "envelope": {
+      "fadeIn": 0.38,
+      "fadeOut": 0.45
+    },
+    "signals": {
+      "sway": 0,
+      "pulse": 0,
+      "rightStep": 0,
+      "leftStep": 0,
+      "rightLift": 0,
+      "leftLift": 0,
+      "danceX": 0,
+      "danceY": 0,
+      "danceYaw": 0,
+      "wave": 0,
+      "nod": 0,
+      "bow": 0,
+      "laugh": 0,
+      "pose": 0,
+      "pet": 0,
+      "happy": 0,
+      "angry": 0,
+      "sad": 0,
+      "kiss": 0,
+      "heart": 0,
+      "hero": 0,
+      "stretch": 0,
+      "look": 0,
+      "relax": 0,
+      "thinking": 0,
+      "armOpening": 1,
+      "standing": "1 - strength",
+      "armRest": "armRig * .65 * (1 - strength * armOpening) + .30 * standing",
+      "armForward": ".19 * standing",
+      "breathing": "sin(now * 1.65) * .017 * breathingEnabled",
+      "happyNod": "happy * sin(pi * progress) ** 4",
+      "throwKiss": "kiss * smooth((progress - .42) / .24)",
+      "chuckle": "sin(time * 9) * laugh"
+    },
+    "rotations": {
+      "torso": [
+        "breathing + bow * 0.52 + gestureLean * .35 + .22 * sad + .06 * pet - .085 * stretch",
+        ".09 * look",
+        "sway * 0.06 - .12 * hero + .08 * relax"
+      ],
+      "chest": [
+        "-breathing * 0.6 + chuckle * 0.020 + .055 * relax - .024 * happy",
+        "wave * 0.10 + sway * 0.24 + gestureHand * .13",
+        "-0.14 * sway - 0.11 * pose - gestureTilt * .45 - .04 * relax"
+      ],
+      "head": [
+        "0.06 + .22 * nod + bow * 0.18 - laugh * 0.075 + chuckle * 0.025 + pulse * 0.08 + pet * 0.12 + gesturePitch + .10 * happyNod + .22 * angry + .31 * sad + .1 * kiss - .08 * stretch",
+        "breathing * 1.6 - sway * 0.16 + pose * 0.14 + .36 * look - .32 * hero",
+        "wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * .17 + gestureTilt + .16 * kiss + .14 * heart - .18 * hero - .07 * relax + .05 * happy"
+      ],
+      "rightArm": [
+        "-0.06 - armForward - wave * 0.22 + sway * 0.35 - 0.24 * pose - gestureHand * .53 - .64 * heart - .22 * stretch - 1.5 * thinking",
+        "-wave * 0.22 - .3 * kiss - .22 * heart",
+        "0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gestureHand * .57 - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - .76 * stretch - 2 * thinking"
+      ],
+      "rightElbow": [
+        0.03,
+        "0.08 + .08 * standing",
+        "-wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gestureHand * 1.22 - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - .56 * stretch - 4.2 * thinking - .35 * happy"
+      ],
+      "rightWrist": [
+        0,
+        "wave * 0.32 + pose * 0.4 + gestureHand * .38",
+        "wave * sin(time * 8.5) * 0.24 - pulse * 0.24 + .46 * throwKiss + .43 * heart"
+      ],
+      "leftArm": [
+        "-0.07 - armForward - sway * 0.35 - gestureOppositeHand * .46 - .64 * heart - .22 * stretch",
+        ".22 * heart",
+        "-0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gestureOppositeHand * .6 + .10 * happy - .18 * angry + .37 * heart + .76 * stretch"
+      ],
+      "leftElbow": [
+        "-pet * 0.4",
+        "-0.05 - .08 * standing - laugh * 0.50",
+        "laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gestureOppositeHand + 1.42 * heart + .56 * stretch + .22 * happy"
+      ],
+      "leftWrist": [
+        0,
+        0,
+        "pulse * 0.24 - .43 * heart"
+      ],
+      "rightLeg": [
+        "-rightStep * 0.24",
+        0,
+        "sway * 0.12"
+      ],
+      "leftLeg": [
+        "-leftStep * 0.24",
+        0,
+        "sway * 0.12"
+      ],
+      "rightKnee": [
+        "rightStep * 0.44",
+        0,
+        0
+      ],
+      "leftKnee": [
+        "leftStep * 0.44",
+        0,
+        0
+      ]
+    },
+    "offsets": {},
+    "position": [
+      "danceX",
+      "danceY",
+      0
+    ],
+    "yaw": "danceYaw - .12 * pose - .12 * kiss + .36 * hero",
+    "feet": null,
+    "hands": null,
+    "relaxedArms": null,
+    "transition": {
+      "seconds": 0.24,
+      "secondsPerRadian": 0.4
+    },
+    "speech": {
+      "styles": {
+        "natural": {
+          "tempo": 0.48,
+          "nod": 0.06,
+          "tilt": 0.05,
+          "lean": 0.035,
+          "hand": 0.26,
+          "tiltBias": 0,
+          "tiltAmplitude": 1,
+          "tiltFrequency": 0.37,
+          "oppositeWeight": 0.32
+        },
+        "lively": {
+          "tempo": 0.78,
+          "nod": 0.11,
+          "tilt": 0.105,
+          "lean": 0.07,
+          "hand": 0.53,
+          "tiltBias": 0,
+          "tiltAmplitude": 1,
+          "tiltFrequency": 0.37,
+          "oppositeWeight": 0.82
+        },
+        "thoughtful": {
+          "tempo": 0.29,
+          "nod": 0.035,
+          "tilt": 0.22,
+          "lean": 0.07,
+          "hand": 0.085,
+          "tiltBias": 0.65,
+          "tiltAmplitude": 0.13,
+          "tiltFrequency": 0.4,
+          "oppositeWeight": 0.32
+        },
+        "dramatic": {
+          "tempo": 0.58,
+          "nod": 0.13,
+          "tilt": 0.09,
+          "lean": 0.16,
+          "hand": 0.8,
+          "tiltBias": 0,
+          "tiltAmplitude": 1,
+          "tiltFrequency": 0.37,
+          "oppositeWeight": 0.95
+        }
+      },
+      "signals": {
+        "envelope": "smooth(speechTime / .28) * smooth((speechDuration - speechTime) / .36) * reducedScale",
+        "beat": "speechTime * tempo * 2 * pi",
+        "swell": "sin(beat * .5) ** 4",
+        "lift": "(.08 + .72 * swell) * envelope",
+        "alternate": "(.5 + .5 * sin(beat * .32)) * lift"
+      },
+      "output": {
+        "pitch": "nod * sin(beat) * envelope * (.42 + .4 * swell)",
+        "tilt": "tilt * (tiltBias + tiltAmplitude * sin(beat * tiltFrequency)) * envelope",
+        "lean": "lean * lift",
+        "hand": "hand * lift",
+        "oppositeHand": "hand * alternate * oppositeWeight"
+      },
+      "reducedScale": 0.18
+    },
+    "models": {},
+    "wristTwist": 0,
+    "posture": null
+  },
+  "motions": {
+    "idle": {
+      "seconds": 0,
+      "signals": {
+        "armOpening": 0
+      },
+      "relaxedArms": {
+        "angle": 0.65
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "idle-look": {
+      "seconds": 3.2,
+      "signals": {
+        "look": "sin(progress * 2 * pi) * strength",
+        "standing": 1,
+        "armOpening": 0
+      },
+      "relaxedArms": {
+        "angle": 0.65
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "idle-stretch": {
+      "seconds": 3.6,
+      "signals": {
+        "stretch": "smooth((progress - .15) / .28) * (1 - smooth((progress - .67) / .31))",
+        "stretchLean": "sin(pi * progress) * stretch",
+        "standing": 1,
+        "armOpening": 0
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "VA 封面角色": {
+          "feet": {
+            "enabled": true
+          }
+        },
+        "MiniMax": {
+          "hands": {
+            "arms": {
+              "right": {
+                "endFingers": [
+                  0,
+                  1,
+                  0
+                ],
+                "endPalm": [
+                  0,
+                  0,
+                  1
+                ],
+                "wristWeight": 0
+              },
+              "left": {
+                "endFingers": [
+                  0,
+                  1,
+                  0
+                ],
+                "endPalm": [
+                  0,
+                  0,
+                  1
+                ],
+                "wristWeight": 0
+              }
+            }
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": false,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GPT": {
+          "feet": {
+            "enabled": false,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      "envelope": {
+        "fadeIn": 0.78,
+        "fadeOut": 1
+      },
+      "rotations": {
+        "torso": [
+          "breathing - .070 * stretch",
+          0,
+          ".018 * stretchLean"
+        ],
+        "chest": [
+          "-breathing * .6 - .090 * stretch",
+          0,
+          "-.028 * stretchLean"
+        ],
+        "head": [
+          ".06 - .10 * stretch",
+          "breathing * 1.6",
+          "-.016 * stretchLean"
+        ],
+        "rightArm": [
+          0,
+          0,
+          ".921 - rightBindDrop"
+        ],
+        "leftArm": [
+          0,
+          0,
+          "-.921 + leftBindDrop"
+        ],
+        "rightElbow": [
+          0,
+          0,
+          0
+        ],
+        "leftElbow": [
+          0,
+          0,
+          0
+        ],
+        "rightWrist": [
+          0,
+          0,
+          0
+        ],
+        "leftWrist": [
+          0,
+          0,
+          0
+        ]
+      },
+      "relaxedArms": {
+        "angle": 0.65
+      },
+      "hands": {
+        "kind": "reach",
+        "frequency": 0,
+        "release": [
+          0.12,
+          0.28
+        ],
+        "curl": 0,
+        "curlStep": 0,
+        "arms": {
+          "right": {
+            "anchor": "shoulder",
+            "target": [
+              -0.42,
+              0.3,
+              0.08
+            ],
+            "elbow": [
+              -1,
+              0.12,
+              -0.2
+            ],
+            "fingers": [
+              0.1,
+              1,
+              0
+            ],
+            "palm": [
+              0,
+              0,
+              1
+            ],
+            "endAnchor": "shoulder",
+            "endTarget": [
+              -0.02,
+              0.97,
+              -0.015
+            ],
+            "endFingers": [
+              1,
+              0.15,
+              0
+            ],
+            "endPalm": [
+              0,
+              1,
+              0.12
+            ]
+          },
+          "left": {
+            "anchor": "shoulder",
+            "target": [
+              0.42,
+              0.3,
+              0.08
+            ],
+            "elbow": [
+              1,
+              0.12,
+              -0.2
+            ],
+            "fingers": [
+              -0.1,
+              1,
+              0
+            ],
+            "palm": [
+              0,
+              0,
+              1
+            ],
+            "endAnchor": "shoulder",
+            "endTarget": [
+              0.02,
+              0.97,
+              -0.015
+            ],
+            "endFingers": [
+              -1,
+              0.15,
+              0
+            ],
+            "endPalm": [
+              0,
+              1,
+              0.12
+            ]
+          }
+        },
+        "return": [
+          0.68,
+          0.2
+        ]
+      },
+      "feet": {
+        "enabled": false,
+        "mode": "steps",
+        "beats": 2,
+        "lift": 0,
+        "stride": 0,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 0,
+        "stepPitch": 0,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0,
+        "advance": 0,
+        "sink": 0.006,
+        "sinkPulse": 0.012,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 28,
+        "reach": 0.9999,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {}
+      }
+    },
+    "idle-shift": {
+      "seconds": 3.4,
+      "signals": {
+        "relax": "strength * sin(pi * progress)",
+        "standing": 1,
+        "armOpening": 0
+      },
+      "relaxedArms": {
+        "angle": 0.65
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "wave": {
+      "seconds": 2.7,
+      "signals": {
+        "wave": "strength"
+      },
+      "hands": {
+        "kind": "reach",
+        "frequency": 8.5,
+        "release": [
+          0,
+          1
+        ],
+        "arms": {
+          "right": {
+            "anchor": "shoulder",
+            "target": [
+              -0.53,
+              0.46,
+              0.32
+            ],
+            "swing": [
+              0.065,
+              0,
+              0
+            ],
+            "elbow": [
+              -0.8,
+              -0.7,
+              0.05
+            ],
+            "fingers": [
+              -0.24,
+              1,
+              0
+            ],
+            "fingerSwing": [
+              0.32,
+              0,
+              0
+            ],
+            "palm": [
+              0,
+              0,
+              1
+            ]
+          }
+        }
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "nod": {
+      "seconds": 1.55,
+      "signals": {
+        "nod": "sin(pi * progress) ** 2",
+        "armOpening": 0
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "bow": {
+      "seconds": 2.4,
+      "signals": {
+        "bow": "strength",
+        "armOpening": 0
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "laugh": {
+      "seconds": 2.35,
+      "signals": {
+        "laugh": "strength",
+        "armOpening": 0
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "dance": {
+      "seconds": 7.6,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time * (2 * pi) * .70",
+        "phaseSway": "sin(beat)",
+        "step": "cos(beat)",
+        "sway": "phaseSway * .56 * strength",
+        "pulse": "sin(beat * 2) * .36 * strength",
+        "rightStep": "max(0, step) ** 2 * .68 * strength",
+        "leftStep": "max(0, -step) ** 2 * .68 * strength",
+        "rightLift": "(.46 + phaseSway * .14) * strength",
+        "leftLift": "(.46 - phaseSway * .14) * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (phaseSway * .13 * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 16,
+        "lift": 0.11,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.045,
+              0,
+              0.08
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.045,
+              0,
+              0.08
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {}
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-side": {
+      "seconds": 6.4,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time / .45",
+        "stride": "-sin(beat * pi / 4)",
+        "step": "cos(beat * pi / 2)",
+        "sway": "stride * .68 * strength",
+        "pulse": "step * .42 * strength",
+        "rightStep": "max(0, step) ** 2 * .95 * strength",
+        "leftStep": "max(0, -step) ** 2 * .95 * strength",
+        "rightLift": "(.38 + stride * .25) * strength",
+        "leftLift": "(.38 - stride * .25) * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (stride * .15 * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 16,
+        "lift": 0.095,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.14,
+              0,
+              0
+            ],
+            [
+              -0.14,
+              0,
+              0
+            ],
+            [
+              -0.14,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.09,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.09,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.14,
+              0,
+              0
+            ],
+            [
+              0.14,
+              0,
+              0
+            ],
+            [
+              0.14,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {
+          "MiniMax": 0.65
+        }
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-spin": {
+      "seconds": 6.2,
+      "signals": {
+        "armOpening": 0.68,
+        "turn": "(2 * pi) * turnProgress * turnProgress * (3 - 2 * turnProgress)",
+        "beat": "time * (2 * pi) * .83",
+        "step": "sin(beat)",
+        "flourish": "sin(pi * turnProgress)",
+        "sway": "step * .12 * strength",
+        "pulse": "cos(beat) * .22 * strength",
+        "rightStep": "max(0, step) ** 2 * .52 * strength",
+        "leftStep": "max(0, -step) ** 2 * .52 * strength",
+        "rightLift": "(.34 + flourish * .32) * strength",
+        "leftLift": "(.34 - flourish * .15) * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "turnAngle * ease(progress)",
+        "turnProgress": "min(1, max(0, (time - .65) / 4.7))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "turn",
+        "beats": 16,
+        "lift": 0.09,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.1,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {}
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25,
+            "beats": 12
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25,
+            "beats": 12
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20,
+            "beats": 12
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-bounce": {
+      "seconds": 5.8,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time * (2 * pi) * .90",
+        "step": "sin(beat)",
+        "jump": "max(0, step) ** 2",
+        "bend": "max(0, -step) ** 2",
+        "swing": "sin(beat * .5)",
+        "sway": "swing * .26 * strength",
+        "pulse": "cos(beat) * .50 * strength",
+        "rightStep": "bend * .62 * strength",
+        "leftStep": "bend * .62 * strength",
+        "rightLift": "(.44 + swing * .27 + jump * .11) * strength",
+        "leftLift": "(.44 - swing * .27 + jump * .11) * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (swing * .10 * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 16,
+        "lift": 0.09,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0.04
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0.04
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0.045,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {}
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-sway": {
+      "seconds": 7.2,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time * (2 * pi) * .52",
+        "phaseSway": "sin(beat)",
+        "step": "cos(beat)",
+        "hip": "sin(beat - .38)",
+        "sway": "phaseSway * .18 * strength",
+        "rightStep": "max(0, step) ** 2 * .42 * strength",
+        "leftStep": "positiveSquare(-(step)) * .42 * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (.15 * phaseSway * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "offsets": {
+        "hips": [
+          "(.065 * step) * strength",
+          "(-.20 * hip) * strength",
+          "(-.20 * phaseSway) * strength"
+        ],
+        "torso": [
+          "(.025 * step) * strength",
+          "(.11 * hip) * strength",
+          "(.07 * phaseSway) * strength"
+        ],
+        "chest": [
+          "(-.04 * step) * strength",
+          "(.13 * hip) * strength",
+          "(.08 * phaseSway) * strength"
+        ],
+        "head": [
+          "(.048 * step) * strength",
+          "(-.12 * phaseSway) * strength",
+          "(-.08 * phaseSway) * strength"
+        ],
+        "rightArm": [
+          "(-.10 - .10 * step) * strength",
+          "(-0.12) * strength",
+          "(-.04 - .22 * phaseSway) * strength"
+        ],
+        "leftArm": [
+          "(-.10 + .10 * step) * strength",
+          "(0.12) * strength",
+          "(.04 - .22 * phaseSway) * strength"
+        ],
+        "rightElbow": [
+          "(0) * strength",
+          "(0.1) * strength",
+          "(-.42 - .24 * phaseSway) * strength"
+        ],
+        "leftElbow": [
+          "(0) * strength",
+          "(-0.1) * strength",
+          "(.42 - .24 * phaseSway) * strength"
+        ],
+        "rightWrist": [
+          "(.11 * step) * strength",
+          "(0.19) * strength",
+          "(-.07 + .21 * phaseSway) * strength"
+        ],
+        "leftWrist": [
+          "(-.11 * step) * strength",
+          "(-0.19) * strength",
+          "(.07 + .21 * phaseSway) * strength"
+        ]
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 16,
+        "lift": 0.085,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.07,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.07,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {}
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-arm-wave": {
+      "seconds": 6.8,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time * (2 * pi) * .42",
+        "sway": "sin(beat - (.8)) * .18 * strength",
+        "rightStep": "positiveSquare(cos(beat)) * .42 * strength",
+        "leftStep": "positiveSquare(-(cos(beat))) * .42 * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (.13 * sin(beat - (.6)) * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "offsets": {
+        "torso": [
+          "(.025 * sin(beat - (0))) * strength",
+          "(.10 * sin(beat - (.8))) * strength",
+          "(.05 * sin(beat - (.8))) * strength"
+        ],
+        "chest": [
+          "(0) * strength",
+          "(-.18 * sin(beat - (.8))) * strength",
+          "(.06 * sin(beat - (.8))) * strength"
+        ],
+        "head": [
+          "(.03 * sin(beat - (0))) * strength",
+          "(.15 * sin(beat - (1.35))) * strength",
+          "(-.12 * sin(beat - (.9))) * strength"
+        ],
+        "rightArm": [
+          "(-0.11) * strength",
+          "(-0.2) * strength",
+          "(-.59 - .23 * sin(beat - (.55))) * strength"
+        ],
+        "leftArm": [
+          "(-0.11) * strength",
+          "(0.2) * strength",
+          "(.59 + .23 * sin(beat - (1.75))) * strength"
+        ],
+        "rightElbow": [
+          "(0) * strength",
+          "(0.08) * strength",
+          "(-.37 - .33 * sin(beat - (.95))) * strength"
+        ],
+        "leftElbow": [
+          "(0) * strength",
+          "(-0.08) * strength",
+          "(.37 + .33 * sin(beat - (2.15))) * strength"
+        ],
+        "rightWrist": [
+          "(0.1) * strength",
+          "(0.09) * strength",
+          "(-.44 * sin(beat - (1.35))) * strength"
+        ],
+        "leftWrist": [
+          "(-0.1) * strength",
+          "(-0.09) * strength",
+          "(.44 * sin(beat - (2.55))) * strength"
+        ]
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 12,
+        "lift": 0.09,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.035,
+              0,
+              -0.08
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.035,
+              0,
+              -0.08
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {}
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.22,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-twist": {
+      "seconds": 7.4,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time * (2 * pi) * .28",
+        "turn": "sin(beat)",
+        "step": "cos(beat * 2)",
+        "reach": "sin(beat - .45)",
+        "sway": "turn * .18 * strength",
+        "rightStep": "max(0, step) ** 2 * .42 * strength",
+        "leftStep": "positiveSquare(-(step)) * .42 * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (1.02 * turn * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "offsets": {
+        "hips": [
+          "(.08 * step) * strength",
+          "(.14 * reach) * strength",
+          "(-.10 * turn) * strength"
+        ],
+        "torso": [
+          "(.04 * step) * strength",
+          "(-.20 * reach) * strength",
+          "(.05 * turn) * strength"
+        ],
+        "chest": [
+          "(0) * strength",
+          "(-.18 * reach) * strength",
+          "(.06 * turn) * strength"
+        ],
+        "head": [
+          "(0.04) * strength",
+          "(-.45 * reach) * strength",
+          "(-.12 * turn) * strength"
+        ],
+        "rightArm": [
+          "(-0.16) * strength",
+          "(-0.24) * strength",
+          "(-.31 - .33 * reach) * strength"
+        ],
+        "leftArm": [
+          "(-0.16) * strength",
+          "(0.24) * strength",
+          "(.31 - .33 * reach) * strength"
+        ],
+        "rightElbow": [
+          "(0) * strength",
+          "(0.12) * strength",
+          "(-.54 - .25 * reach) * strength"
+        ],
+        "leftElbow": [
+          "(0) * strength",
+          "(-0.12) * strength",
+          "(.54 - .25 * reach) * strength"
+        ],
+        "rightWrist": [
+          "(0) * strength",
+          "(0.2) * strength",
+          "(.20 * step) * strength"
+        ],
+        "leftWrist": [
+          "(0) * strength",
+          "(-0.2) * strength",
+          "(-.20 * step) * strength"
+        ]
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 16,
+        "lift": 0.1,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.05,
+              0,
+              -0.09
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.05,
+              0,
+              -0.09
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {}
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-step-touch": {
+      "seconds": 7.2,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time / .45",
+        "sweep": "-sin(beat * pi / 4)",
+        "accent": "sin(beat * pi)",
+        "sway": "sweep * .18 * strength",
+        "rightStep": "max(0, 0) ** 2 * .42 * strength",
+        "leftStep": "positiveSquare(-(0)) * .42 * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (sweep * .13 * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "offsets": {
+        "hips": [
+          "(0) * strength",
+          "(-.08 * sweep) * strength",
+          "(-.11 * sweep) * strength"
+        ],
+        "chest": [
+          "(.045 * accent) * strength",
+          "(.16 * sweep) * strength",
+          "(.08 * sweep) * strength"
+        ],
+        "head": [
+          "(0) * strength",
+          "(-.12 * sweep) * strength",
+          "(-.10 * sweep) * strength"
+        ],
+        "rightArm": [
+          "(-0.06) * strength",
+          "(.18 - .18 * sweep) * strength",
+          "(-.17 - .25 * sweep) * strength"
+        ],
+        "leftArm": [
+          "(-0.06) * strength",
+          "(-.18 - .18 * sweep) * strength",
+          "(.17 - .25 * sweep) * strength"
+        ],
+        "rightElbow": [
+          "(0) * strength",
+          "(0.04) * strength",
+          "(-.32 + .17 * sweep - .10 * accent) * strength"
+        ],
+        "leftElbow": [
+          "(0) * strength",
+          "(-0.04) * strength",
+          "(.32 + .17 * sweep + .10 * accent) * strength"
+        ],
+        "rightWrist": [
+          "(0) * strength",
+          "(0.17) * strength",
+          "(.18 * accent) * strength"
+        ],
+        "leftWrist": [
+          "(0) * strength",
+          "(-0.17) * strength",
+          "(-.18 * accent) * strength"
+        ]
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 16,
+        "lift": 0.095,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.14,
+              0,
+              0
+            ],
+            [
+              -0.14,
+              0,
+              0
+            ],
+            [
+              -0.14,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.09,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.09,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.14,
+              0,
+              0
+            ],
+            [
+              0.14,
+              0,
+              0
+            ],
+            [
+              0.14,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {
+          "MiniMax": 0.65
+        }
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-knee-lift": {
+      "seconds": 6.4,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time / .40",
+        "swing": "sin(beat * pi / 2)",
+        "sway": "swing * .18 * strength",
+        "rightStep": "max(0, 0) ** 2 * .42 * strength",
+        "leftStep": "positiveSquare(-(0)) * .42 * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (-.09 * swing * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "offsets": {
+        "torso": [
+          "(.06 * swing ** 2) * strength",
+          "(.11 * swing) * strength",
+          "(0) * strength"
+        ],
+        "chest": [
+          "(0) * strength",
+          "(.09 * swing) * strength",
+          "(.04 * swing) * strength"
+        ],
+        "head": [
+          "(-.055 * swing ** 2) * strength",
+          "(-.12 * swing) * strength",
+          "(0) * strength"
+        ],
+        "rightArm": [
+          "(-0.04) * strength",
+          "(.11 - .36 * swing) * strength",
+          "(.20 + .10 * swing) * strength"
+        ],
+        "leftArm": [
+          "(-0.04) * strength",
+          "(-.11 - .36 * swing) * strength",
+          "(-.20 + .10 * swing) * strength"
+        ],
+        "rightElbow": [
+          "(0) * strength",
+          "(0.09) * strength",
+          "(-.40 + .15 * swing) * strength"
+        ],
+        "leftElbow": [
+          "(0) * strength",
+          "(-0.09) * strength",
+          "(.40 + .15 * swing) * strength"
+        ]
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 16,
+        "lift": 0.035,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              -0.015,
+              0.18,
+              0.17
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.015,
+              0.18,
+              0.17
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {
+          "MiniMax": 0.44,
+          "豆包": 0.32
+        }
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "dance-front-back": {
+      "seconds": 7.2,
+      "signals": {
+        "armOpening": 0.68,
+        "beat": "time / .45",
+        "switchSide": "sin(beat * pi / 4)",
+        "reach": "sin(beat * pi / 2)",
+        "sway": "switchSide * .18 * strength",
+        "rightStep": "max(0, 0) ** 2 * .42 * strength",
+        "leftStep": "positiveSquare(-(0)) * .42 * strength",
+        "danceX": 0,
+        "danceY": 0,
+        "danceYaw": "max(-.30, min(.30, (.18 * switchSide * strength)))"
+      },
+      "envelope": {
+        "fadeIn": 0.62,
+        "fadeOut": 0.72
+      },
+      "offsets": {
+        "hips": [
+          "(.08 * reach) * strength",
+          "(-.12 * switchSide) * strength",
+          "(0) * strength"
+        ],
+        "torso": [
+          "(-.085 * reach) * strength",
+          "(.13 * switchSide) * strength",
+          "(0) * strength"
+        ],
+        "chest": [
+          "(.035 * reach) * strength",
+          "(-.16 * switchSide) * strength",
+          "(.05 * switchSide) * strength"
+        ],
+        "head": [
+          "(0) * strength",
+          "(-.15 * switchSide) * strength",
+          "(-.08 * reach) * strength"
+        ],
+        "rightArm": [
+          "(-0.06) * strength",
+          "(.11 - .25 * reach) * strength",
+          "(.03 + .19 * switchSide) * strength"
+        ],
+        "leftArm": [
+          "(-0.06) * strength",
+          "(-.11 - .25 * reach) * strength",
+          "(-.03 + .19 * switchSide) * strength"
+        ],
+        "rightElbow": [
+          "(0) * strength",
+          "(0.1) * strength",
+          "(-.30 - .18 * reach) * strength"
+        ],
+        "leftElbow": [
+          "(0) * strength",
+          "(-0.1) * strength",
+          "(.30 - .18 * reach) * strength"
+        ],
+        "rightWrist": [
+          "(0) * strength",
+          "(0.15) * strength",
+          "(-.16 * reach) * strength"
+        ],
+        "leftWrist": [
+          "(0) * strength",
+          "(-0.15) * strength",
+          "(-.16 * reach) * strength"
+        ]
+      },
+      "feet": {
+        "enabled": true,
+        "mode": "steps",
+        "beats": 16,
+        "lift": 0.1,
+        "stride": 1,
+        "track": {
+          "right": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0.18
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -0.12
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "left": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0.18
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -0.12
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        "turn": 6.283185307179586,
+        "stepPitch": 0.12,
+        "balanceHeight": 0.04,
+        "balanceWeight": 0.45,
+        "weightShift": 0.075,
+        "advance": 0.4,
+        "sink": 0.035,
+        "sinkPulse": 0.018,
+        "bounce": 0,
+        "kneeDirection": [
+          0,
+          0,
+          1
+        ],
+        "maxKneeBend": 150,
+        "reach": 0.995,
+        "footPitchLimit": 35,
+        "footYawLimit": 80,
+        "stance": 0.11,
+        "modelStride": {
+          "MiniMax": 0.63
+        }
+      },
+      "hands": {
+        "kind": "dance",
+        "frequency": 4,
+        "phase": 0.9,
+        "forearmRoll": 0.13,
+        "flex": 0.12,
+        "bias": -0.065
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "GPT": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "GLM": {
+          "feet": {
+            "enabled": true,
+            "stride": 0.3,
+            "lift": 0.06,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.003,
+            "weightShift": 0.012,
+            "advance": 0.12,
+            "maxKneeBend": 100,
+            "stepPitch": 0,
+            "footYawLimit": 25
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "Kimi": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.045,
+            "sink": 0.003,
+            "sinkPulse": 0.001,
+            "bounce": 0.004,
+            "weightShift": 0.015,
+            "advance": 0.1,
+            "maxKneeBend": 35,
+            "stepPitch": 0,
+            "footYawLimit": 20
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "MiniMax": {
+          "feet": {
+            "stride": 0.4,
+            "lift": 0.16,
+            "sink": 0.008,
+            "sinkPulse": 0.003,
+            "bounce": 0.008,
+            "stepPitch": 0,
+            "maxKneeBend": 70,
+            "modelStride": {
+              "MiniMax": 1
+            }
+          },
+          "offsets": {
+            "hips": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "talk-natural": {
+      "seconds": 3.5,
+      "signals": {
+        "armOpening": 0
+      },
+      "speechStyle": "natural",
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "talk-lively": {
+      "seconds": 3.5,
+      "signals": {
+        "armOpening": 0
+      },
+      "speechStyle": "lively",
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "talk-thoughtful": {
+      "seconds": 3.5,
+      "signals": {
+        "armOpening": 0,
+        "thinking": "max(0, gestureTilt)"
+      },
+      "speechStyle": "thoughtful",
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "pose": {
+      "seconds": 4,
+      "signals": {
+        "pose": "strength"
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "pose-heart": {
+      "seconds": 3.6,
+      "signals": {
+        "heart": "strength"
+      },
+      "hands": {
+        "kind": "reach",
+        "frequency": 0,
+        "release": [
+          0,
+          1
+        ],
+        "gap": 0.5,
+        "curl": 0.73,
+        "curlStep": 0.14,
+        "arms": {
+          "right": {
+            "anchor": "center",
+            "target": [
+              0,
+              -0.28,
+              0.66
+            ],
+            "gap": -1,
+            "elbow": [
+              -1,
+              -1,
+              0
+            ],
+            "fingers": [
+              0.29,
+              1,
+              0
+            ],
+            "palm": [
+              -0.18,
+              0,
+              1
+            ]
+          },
+          "left": {
+            "anchor": "center",
+            "target": [
+              0,
+              -0.28,
+              0.66
+            ],
+            "gap": 1,
+            "elbow": [
+              1,
+              -1,
+              0
+            ],
+            "fingers": [
+              -0.29,
+              1,
+              0
+            ],
+            "palm": [
+              0.18,
+              0,
+              1
+            ]
+          }
+        }
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "pose-hero": {
+      "seconds": 3.6,
+      "signals": {
+        "hero": "strength"
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "pet": {
+      "seconds": 2.15,
+      "signals": {
+        "pet": "strength",
+        "armOpening": 0
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "happy": {
+      "seconds": 2.3,
+      "signals": {
+        "happy": "strength",
+        "armOpening": 0
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "angry": {
+      "seconds": 2.3,
+      "signals": {
+        "angry": "strength",
+        "armOpening": 0
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "sad": {
+      "seconds": 2.6,
+      "signals": {
+        "sad": "strength",
+        "armOpening": 0
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    },
+    "kiss": {
+      "seconds": 2.6,
+      "signals": {
+        "kiss": "strength"
+      },
+      "hands": {
+        "kind": "reach",
+        "frequency": 0,
+        "release": [
+          0.42,
+          0.24
+        ],
+        "arms": {
+          "right": {
+            "anchor": "head",
+            "target": [
+              -0.13,
+              -0.09,
+              0.36
+            ],
+            "elbow": [
+              -1,
+              -0.75,
+              0
+            ],
+            "fingers": [
+              0.24,
+              1,
+              0
+            ],
+            "palm": [
+              0,
+              0.35,
+              -0.94
+            ],
+            "endAnchor": "shoulder",
+            "endTarget": [
+              -0.55,
+              0.24,
+              0.54
+            ],
+            "endFingers": [
+              -0.34,
+              0.25,
+              0.58
+            ],
+            "endPalm": [
+              0,
+              1,
+              -0.06
+            ]
+          }
+        }
+      },
+      "models": {
+        "DeepSeek — Rainbow Tide Swimwear": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek — Pearl Lace": {
+          "wristTwist": 0.8,
+          "posture": {
+            "yaw": 0.22,
+            "position": [
+              0.035,
+              -0.012,
+              0
+            ],
+            "rotations": {
+              "torso": [
+                0,
+                0,
+                0.025
+              ],
+              "chest": [
+                0,
+                0,
+                -0.035
+              ]
+            },
+            "feet": {
+              "right": [
+                -0.028,
+                0,
+                -0.015,
+                0
+              ],
+              "left": [
+                0.055,
+                0,
+                0.055,
+                0
+              ],
+              "heading": {
+                "right": -0.07,
+                "left": 0.12
+              },
+              "constraints": {
+                "kneeDirection": [
+                  0,
+                  0,
+                  1
+                ],
+                "maxKneeBend": 150,
+                "reach": 0.995,
+                "footPitchLimit": 35,
+                "footYawLimit": 80
+              }
+            }
+          }
+        },
+        "DeepSeek - Rainbow Tide Reference V2 Windows": {
+          "wristTwist": 0.8
+        },
+        "DeepSeek - Pearl Lace Reference V2 Windows": {
+          "wristTwist": 0.8
+        }
+      }
+    }
+  }
+}

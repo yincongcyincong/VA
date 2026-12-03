@@ -188,6 +188,10 @@ stage.addEventListener('pointerup', event => {
 });
 window.va.onCommand(async command => {
   switch (command.type) {
+    case 'windows-motion-profiles':
+      avatar?.setWindowsMotionProfiles?.(command.profiles);
+      staged?.avatar.setWindowsMotionProfiles?.(command.profiles);
+      return;
     case 'agent-audio-start': return await microphone.start(command.captureId);
     case 'idle-motion':
       return !motionPlayback && !speechPlayback && avatar?.playIdleMotion(command.plan);

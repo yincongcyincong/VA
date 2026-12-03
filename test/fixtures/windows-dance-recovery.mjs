@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const [, , root, profile] = process.argv;
+const { windowsMotionParameters } = await import(pathToFileURL(join(root, 'desktop/windows-motion-config.js')).href);
+const motionTemplate = JSON.parse(await readFile(join(root, 'config/windows-motion.json'), 'utf8'));
+const motionProfiles = Object.fromEntries(Object.keys(motionTemplate.motions).map(id => [id, windowsMotionParameters(id)]));
 app.setPath('userData', profile);
 protocol.registerSchemesAsPrivileged([{ scheme: 'va-recovery', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true,
@@ -13,9 +16,10 @@ const html = `<!doctype html><style>#stage{width:300px;height:400px}</style>
 <script type="importmap">{"imports":{"three":"/three/three.module.js","three/addons/":"/three/addons/"}}</script>
 <div id="stage"></div><script type="module">
 import {loadAvatar} from '/avatar.js'; import {actions} from '/actions.js';
+const motionProfiles = ${JSON.stringify(motionProfiles)};
 window.clock=10000;Object.defineProperty(performance,'now',{value:()=>window.clock});
 window.verify=async id=>{
- const avatar=await loadAvatar(document.getElementById('stage'),{url:'/models/'+id+'.vrm',format:'vrm',builtIn:true,platform:'win32'});
+ const avatar=await loadAvatar(document.getElementById('stage'),{url:'/models/'+id+'.vrm',format:'vrm',builtIn:true,platform:'win32',motionProfiles});
  const d=avatar.diagnostic;d.renderer.setAnimationLoop(null);
  const joints=['hips',...['right','left'].flatMap(s=>['Leg','Knee','Foot'].map(p=>s+p))];
  const draw=seconds=>{window.clock+=seconds*1000;d.draw(window.clock);d.modelRoot.updateMatrixWorld(true);};

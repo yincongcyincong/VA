@@ -1,82 +1,43 @@
 import { Quaternion, Vector3 } from 'three';
-import { actions } from './actions.js';
-import { danceMotion } from './dance-motion.js';
-import { aimLimb, worldDirection } from './limb-ik.js';
+import { worldDirection } from './limb-ik.js';
+import { sampleWindowsMotion, sampleWindowsFeet } from './windows-motion.js';
 
-const turn = Math.PI * 2;
-const home = [0, 0, 0];
-const ease = t => t * t * t * (10 + t * (-15 + 6 * t));
-const clamp = x => Math.max(0, Math.min(1, x));
-const paired = (right, left) => ({ right: [home, right, home, home, home], left: [home, home, home, left, home] });
-const side = {
-  right: [home, [-.14, 0, 0], [-.14, 0, 0], [-.14, 0, 0], home, home, [.09, 0, 0], home, home],
-  left: [home, home, [-.09, 0, 0], home, home, [.14, 0, 0], [.14, 0, 0], [.14, 0, 0], home],
-};
-const routines = {
-  dance: { beats: 16, lift: .11, track: paired([-.045, 0, .08], [.045, 0, .08]) },
-  'dance-side': { beats: 16, lift: .095, track: side },
-  'dance-bounce': { beats: 16, lift: .09, track: paired([0, 0, .04], [0, 0, .04]) },
-  'dance-sway': { beats: 16, lift: .085, track: paired([-.07, 0, 0], [.07, 0, 0]) },
-  'dance-arm-wave': { beats: 12, lift: .09, track: paired([-.035, 0, -.08], [.035, 0, -.08]) },
-  'dance-twist': { beats: 16, lift: .10, track: paired([-.05, 0, -.09], [.05, 0, -.09]) },
-  'dance-step-touch': { beats: 16, lift: .095, track: side },
-  'dance-knee-lift': { beats: 16, lift: .035, track: paired([-.015, .18, .17], [.015, .18, .17]) },
-  'dance-front-back': { beats: 16, lift: .10, track: {
-    right: [home, [0, 0, .18], home, [0, 0, -.12], home, home, home, home, home],
-    left: [home, home, home, home, home, [0, 0, .18], home, [0, 0, -.12], home],
-  } },
-};
-
-function step(track, beat, lift, strength) {
-  const phase = Math.max(0, beat) % (track.length - 1);
-  const index = Math.floor(phase), t = phase - index;
-  const start = track[index], end = track[index + 1];
-  // Equal coordinates are a held contact even when the arrays are distinct.
-  const moving = start.some((value, axis) => value !== end[axis]);
-  const arc = moving ? Math.sin(Math.PI * t) ** 2 : 0;
-  const position = start.map((value, axis) => (value + (end[axis] - value) * ease(t)) * strength);
-  position[1] += arc * lift * strength;
-  return [...position, arc * .12 * strength];
+// Parameters are required: this module contains solvers, never choreography.
+export function windowsDanceMotion(action, elapsed, strength, strideScale, stance, parameters) {
+  const sample = sampleWindowsMotion(parameters, elapsed, parameters.seconds, { strength });
+  const feet = parameters.feet && sampleWindowsFeet(parameters.feet, elapsed / parameters.seconds, strength, strideScale, stance);
+  return { ...sample.inputs, x: sample.position[0], y: sample.position[1], yaw: sample.yaw, offsets: sample.offsets, feet };
 }
 
-function spinFeet(time, duration, strength, stance) {
-  const beats = 16, beat = clamp(time / duration) * beats;
-  const index = Math.min(beats - 1, Math.floor(beat)), t = Math.min(1, beat - index);
-  const angle = count => turn * ease(clamp(count / (beats - 1)));
-  const feet = { heading: {} };
-  for (const [side, sign, parity] of [['right', -1, 0], ['left', 1, 1]]) {
-    const moving = index % 2 === parity;
-    const last = Math.max(0, index - (moving ? 1 : 0));
-    const from = angle(last), to = moving ? angle(index + 1) : from;
-    const heading = from + (to - from) * ease(t);
-    const arc = moving ? Math.sin(Math.PI * t) ** 2 : 0;
-    feet[side] = [sign * stance * (Math.cos(heading) - 1) * strength,
-      arc * .09 * strength, -sign * stance * Math.sin(heading) * strength, arc * .10 * strength];
-    feet.heading[side] = heading;
+function bend(joint, child, direction) {
+  const current = worldDirection(joint, child).normalize();
+  const parent = joint.parent.getWorldQuaternion(new Quaternion());
+  const delta = new Quaternion().setFromUnitVectors(current, direction.normalize());
+  joint.quaternion.copy(parent.clone().invert().multiply(delta).multiply(parent).multiply(joint.quaternion));
+  joint.updateWorldMatrix(true, true);
+}
+
+export function aimWindowsLeg(upper, lower, end, target, poleDirection, limits) {
+  const root = upper.getWorldPosition(new Vector3());
+  const a = worldDirection(upper, lower).length(), b = worldDirection(lower, end).length();
+  const reach = target.clone().sub(root), span = reach.length();
+  if (Math.min(a, b, span) < 1e-5) return false;
+  reach.divideScalar(span);
+  const minimum = Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(limits.maxKneeBend * Math.PI / 180));
+  const distance = Math.max(minimum, Math.min(span, (a + b) * limits.reach));
+  const along = (a * a - b * b + distance * distance) / (2 * distance);
+  const height = Math.sqrt(Math.max(0, a * a - along * along));
+  let pole = poleDirection.clone().addScaledVector(reach, -poleDirection.dot(reach));
+  if (pole.lengthSq() < 1e-10) {
+    pole = worldDirection(upper, lower).addScaledVector(reach, -worldDirection(upper, lower).dot(reach));
+    if (pole.lengthSq() < 1e-10) pole = new Vector3().crossVectors(reach, Math.abs(reach.x) < .9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0));
   }
-  return feet;
-}
-
-export function windowsDanceMotion(action, elapsed, strength, strideScale = 1, stance = .11) {
-  const pose = danceMotion(action, elapsed, strength, strideScale);
-  const routine = routines[action];
-  if (!strength || (!routine && action !== 'dance-spin')) return pose;
-  const duration = actions[action].seconds;
-  const beat = Math.max(0, elapsed) / duration * (routine?.beats ?? 16);
-  const feet = action === 'dance-spin' ? spinFeet(elapsed, duration, strength, stance) : {
-    right: step(routine.track.right, beat, routine.lift, strength * strideScale),
-    left: step(routine.track.left, beat, routine.lift, strength * strideScale),
-  };
-  const balance = Math.tanh((feet.right[1] - feet.left[1]) / .04);
-  const leftLoad = .5 + .45 * balance, rightLoad = 1 - leftLoad;
-  feet.shift = feet.right[0] * rightLoad + feet.left[0] * leftLoad + .075 * balance * strength;
-  feet.advance = .4 * (feet.right[2] * rightLoad + feet.left[2] * leftLoad);
-  feet.sink = (.035 + .018 * Math.sin(beat * Math.PI) ** 2 +
-    (action === 'dance-bounce' ? .045 * Math.sin(beat * Math.PI / 2) ** 2 : 0)) * strength;
-  const yaw = action === 'dance-spin' ? turn * ease(clamp(elapsed / duration))
-    : Math.max(-.30, Math.min(.30, pose.yaw));
-  // Pelvis movement now comes from support-foot loading, never free x/y drift.
-  return { ...pose, x: 0, y: 0, yaw, feet };
+  pole.normalize();
+  const hinge = root.clone().addScaledVector(reach, along).addScaledVector(pole, height);
+  const endpoint = root.clone().addScaledVector(reach, distance);
+  bend(upper, lower, hinge.clone().sub(root));
+  bend(lower, end, endpoint.sub(hinge));
+  return true;
 }
 
 export function createWindowsFootwork(rig, model) {
@@ -95,17 +56,29 @@ export function createWindowsFootwork(rig, model) {
   if (legs.some(leg => !leg)) return;
   const legLength = (legs[0].length + legs[1].length) / 2;
   const midpoint = legs[0].anchor.clone().add(legs[1].anchor).multiplyScalar(.5);
+  const pivot = model.getWorldPosition(new Vector3());
   return {
     legLength, stance: legs[0].anchor.distanceTo(midpoint) / legLength,
     reset() { for (const leg of legs) leg.ankle.quaternion.copy(leg.rest); },
     apply(feet) {
-      const facing = new Vector3(0, 0, 1).applyQuaternion(model.getWorldQuaternion(new Quaternion()));
+      const limits = feet.constraints;
+      const modelRotation = model.getWorldQuaternion(new Quaternion());
+      const facing = new Vector3(...limits.kneeDirection).applyQuaternion(modelRotation);
+      const front = new Vector3(0, 0, 1).applyQuaternion(modelRotation);
+      const bodyYaw = Math.atan2(front.x, front.z);
+      const clampAngle = (angle, limit) => Math.max(-limit, Math.min(limit, angle));
       for (const { side, hip, knee, ankle, anchor, ground } of legs) {
         const [x, y, z, pitch] = feet[side];
-        const target = new Vector3(x, y, z).multiplyScalar(legLength).add(anchor);
-        if (!aimLimb(hip, knee, ankle, target, facing)) continue;
-        const heading = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), feet.heading?.[side] ?? 0);
-        const tilt = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch);
+        const target = feet.constraints.mode === 'turn'
+          ? anchor.clone().sub(pivot).applyAxisAngle(new Vector3(0, 1, 0), feet.heading[side]).add(pivot)
+            .add(new Vector3(0, y * legLength, 0))
+          : new Vector3(x, y, z).multiplyScalar(legLength).add(anchor);
+        if (!aimWindowsLeg(hip, knee, ankle, target, facing, limits)) continue;
+        const desired = feet.heading?.[side] ?? 0;
+        const relative = Math.atan2(Math.sin(desired - bodyYaw), Math.cos(desired - bodyYaw));
+        const yaw = bodyYaw + clampAngle(relative, limits.footYawLimit * Math.PI / 180);
+        const heading = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
+        const tilt = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), clampAngle(pitch, limits.footPitchLimit * Math.PI / 180));
         const parent = ankle.parent.getWorldQuaternion(new Quaternion());
         ankle.quaternion.copy(parent.invert().multiply(heading).multiply(tilt).multiply(ground));
       }

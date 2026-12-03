@@ -29,10 +29,11 @@ export function repairWindowsModelLegs(bytes) {
   const accessor = gltf.accessors?.[skin?.inverseBindMatrices];
   const view = gltf.bufferViews?.[accessor?.bufferView];
   const binary = 28 + length;
+  const binaryLength = bytes.readUInt32LE(20 + length);
   if (!skin || accessor?.componentType !== 5126 || accessor.type !== 'MAT4' ||
       !view || view.buffer !== 0 || accessor.sparse ||
       bytes.readUInt32LE(24 + length) !== 0x004e4942 ||
-      bytes.readUInt32LE(20 + length) > bytes.length - binary) return bytes;
+      binaryLength > bytes.length - binary) return bytes;
   const parents = new Map(gltf.nodes.flatMap((node, index) => (node.children ?? []).map(child => [child, index])));
   const local = node => new Matrix4().compose(new Vector3(...(node.translation ?? [0, 0, 0])),
     new Quaternion(...(node.rotation ?? [0, 0, 0, 1])), new Vector3(...(node.scale ?? [1, 1, 1])));
@@ -40,20 +41,31 @@ export function repairWindowsModelLegs(bytes) {
   for (const index of nodes) {
     const joint = skin.joints.indexOf(index);
     const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0) + joint * (view.byteStride ?? 64);
-    if (joint >= accessor.count || offset < (view.byteOffset ?? 0) ||
-        offset + 64 > (view.byteOffset ?? 0) + view.byteLength || binary + offset + 64 > bytes.length) return bytes;
+    if (!Number.isSafeInteger(offset) || offset < 0 || joint >= accessor.count || offset < (view.byteOffset ?? 0) ||
+        offset + 64 > (view.byteOffset ?? 0) + view.byteLength || offset + 64 > binaryLength) return bytes;
     const values = Array.from({ length: 16 }, (_, i) => bytes.readFloatLE(binary + offset + i * 4));
     const matrix = new Matrix4().fromArray(values);
     if (!values.every(Number.isFinite) || Math.abs(matrix.determinant()) < 1e-10) return bytes;
     rest.set(index, matrix.invert());
   }
-  const world = index => rest.get(index) ?? (parents.has(index)
-    ? world(parents.get(index)).clone().multiply(local(gltf.nodes[index])) : local(gltf.nodes[index]));
+  function world(index) {
+    const transform = new Matrix4();
+    const seen = new Set();
+    while (index !== undefined) {
+      if (rest.has(index)) return transform.premultiply(rest.get(index));
+      if (seen.has(index) || !gltf.nodes[index]) return;
+      seen.add(index);
+      transform.premultiply(local(gltf.nodes[index]));
+      index = parents.get(index);
+    }
+    return transform;
+  }
   let changed = false;
   for (const index of nodes) {
     const node = gltf.nodes[index];
-    const matrix = parents.has(index)
-      ? world(parents.get(index)).clone().invert().multiply(rest.get(index)) : rest.get(index);
+    const parent = world(parents.get(index));
+    if (!parent) return bytes;
+    const matrix = parent.invert().multiply(rest.get(index));
     // Float32 inverse binds can introduce tiny shear when decomposed to TRS.
     if (local(node).elements.every((value, i) => Math.abs(value - matrix.elements[i]) < 1e-4)) continue;
     const position = new Vector3(), rotation = new Quaternion(), scale = new Vector3();

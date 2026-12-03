@@ -179,13 +179,17 @@ export async function loadAvatar(stage, model) {
     ? mesh.skeleton?.getBoneByName(name) ?? mesh.skeleton?.getBoneByName(name.replace(/D$/u, ''))
     : vrm?.humanoid?.getNormalizedBoneNode(humanoid[key])]));
   const windowsDance = model.platform === 'win32' ? await import('./windows-dance-motion.js') : undefined;
+  const windowsMotion = windowsDance ? await import('./windows-motion.js') : undefined;
+  let motionProfiles = model.motionProfiles;
+  const windowsParameters = () => windowsMotion.windowsMotionForModel(
+    plan.parameters ?? motionProfiles?.[plan.motion] ?? motionProfiles?.idle, vrm?.meta?.name);
   const footwork = windowsDance ? windowsDance.createWindowsFootwork(rig, modelRoot) : createFootwork(rig, modelRoot);
   const supportedArmRig = Boolean(vrm && rig.leftArm && rig.rightArm);
   const macVrm = model.platform === 'darwin' && Boolean(vrm);
   const useGroundedFootwork = Boolean(windowsDance || macVrm);
   const stabilizeWrists = macVrm && deepSeekOutfits.has(vrm.meta?.name);
   const macDance = macVrm && footwork ? await import('./grounded-dance-motion.js') : undefined;
-  const sampleDance = windowsDance?.windowsDanceMotion ?? macDance?.groundedDanceMotion ?? danceMotion;
+  const sampleDance = macDance?.groundedDanceMotion ?? danceMotion;
   const relaxWindowsArms = windowsDance && supportedArmRig
     ? (await import('./windows-relaxed-arms.js')).createWindowsRelaxedArms(rig, modelRoot) : undefined;
   const relaxMacArms = macVrm && supportedArmRig
@@ -197,13 +201,16 @@ export async function loadAvatar(stage, model) {
   const rightBindDrop = vrm ? armBindDrop(rig.rightArm, rig.rightElbow) : 0;
   const leftBindDrop = vrm ? armBindDrop(rig.leftArm, rig.leftElbow) : 0;
   const fingerNames = { middle: '中指', index: '人指', ring: '薬指', little: '小指' };
-  const handGestures = createHandGestures(rig, modelRoot, (side, finger, segment = 'Proximal') => {
+  const findFinger = (side, finger, segment = 'Proximal') => {
     if (!pmx) return vrm?.humanoid?.getNormalizedBoneNode(side + finger[0].toUpperCase() + finger.slice(1) + segment);
     const name = (side === 'right' ? '右' : '左') + fingerNames[finger];
     return segment === 'Intermediate'
       ? mesh.skeleton?.getBoneByName(name + '２') ?? mesh.skeleton?.getBoneByName(name + '2')
       : mesh.skeleton?.getBoneByName(name + '１') ?? mesh.skeleton?.getBoneByName(name + '1');
-  });
+  };
+  const handGestures = windowsMotion ? undefined : createHandGestures(rig, modelRoot, findFinger);
+  const windowsHands = windowsMotion
+    ? (await import('./windows-hand-gestures.js')).createWindowsHandGestures(rig, modelRoot, findFinger) : undefined;
   const bones = new Map();
   const genericMorphs = new Map();
   mesh.traverse(node => {
@@ -266,7 +273,9 @@ export async function loadAvatar(stage, model) {
     const yaw = modelRoot.rotation.y;
     const angleToFront = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
     motionTransition = {
-      start: performance.now() / 1000, duration: Math.max(.24, angleToFront * .4),
+      start: performance.now() / 1000, duration: windowsMotion
+        ? Math.max(windowsParameters().transition.seconds, angleToFront * windowsParameters().transition.secondsPerRadian)
+        : Math.max(.24, angleToFront * .4),
       position: modelRoot.position.clone(), yaw,
       rotations: [...vrmRest.keys()].map(bone => [bone, bone.quaternion.clone()]),
     };
@@ -283,7 +292,8 @@ export async function loadAvatar(stage, model) {
       blendFromCurrentPose();
     } else motionTransition = undefined;
     idleMotion = false;
-    handGestures.reset();
+    handGestures?.reset();
+    windowsHands?.reset();
     if (procedural && vrm) {
       for (const [bone, rest] of vrmRest) bone.rotation.copy(rest);
     }
@@ -291,7 +301,7 @@ export async function loadAvatar(stage, model) {
     lastCustomPose.clear();
     plan = next;
     startedAt = performance.now() / 1000;
-    const style = speechActionStyles[next.motion];
+    const style = windowsMotion ? windowsParameters().speechStyle : speechActionStyles[next.motion];
     speechGesture = style && createSpeechMotion('', style, next.seconds, undefined, reducedMotion);
     trackFace(next === idle && speech?.face ? speech.face : next.face);
     const clip = next.clip && clips.find(item => item.name === next.clip);
@@ -313,19 +323,19 @@ export async function loadAvatar(stage, model) {
     }
     const { motion: action, seconds: length, clip, bones: offsets } = plan;
     const face = plan === idle && speech?.face ? speech.face : plan.face ?? {};
-    const motionTime = length ? elapsed * actions[action].seconds / length : 0;
+    const motionTime = length ? elapsed * (windowsMotion ? windowsParameters().seconds : actions[action].seconds) / length : 0;
     procedural = Boolean(vrm && !clip && (action !== 'idle' || proceduralIdle));
     for (const [bone, rotation] of lastCustomPose) bone.rotation.copy(rotation);
     lastCustomPose.clear();
     windowsOutfit?.reset();
     mixer?.update(dt);
-    if (useGroundedFootwork && procedural) {
+    if (useGroundedFootwork && (procedural || (windowsMotion && pmx))) {
       // Idle does not otherwise reset the hips or ankles. Reset before
       // blending so each frame interpolates toward rest, not the last frame.
       if (rig.hips) rig.hips.rotation.copy(vrmRest.get(rig.hips));
       footwork?.reset();
     }
-    const actionStyle = speechActionStyles[action];
+    const actionStyle = windowsMotion ? windowsParameters().speechStyle : speechActionStyles[action];
     const style = actionStyle ?? speech?.style;
     if (speech && (!speech.sample || style !== speech.sampleStyle)) {
       speech.sampleStyle = style;
@@ -333,86 +343,125 @@ export async function loadAvatar(stage, model) {
     }
     const talking = speech ? speech.sample(now - speech.start) : neutralSpeech(0);
     // The mouth can keep moving during a deliberate pose, wave or dance.
-    const gesture = action === 'idle' || actionStyle
+    let gesture = action === 'idle' || actionStyle
       ? speech ? talking : speechGesture?.(elapsed) ?? neutralSpeech(0) : neutralSpeech(0);
-    const dancing = action.startsWith('dance');
-    const strength = length ? smooth(elapsed / Math.min(dancing ? .62 : .38, length / 3)) *
-      smooth((length - elapsed) / Math.min(dancing ? .72 : .45, length / 3)) : 0;
-    const progress = length ? elapsed / length : 0;
-    const armOpening = actionStyle || relaxedArmMotions.has(action) ? 0 : dancing ? .68 : 1;
-    const standing = action === 'idle-look' || action === 'idle-shift' ? 1 : 1 - strength;
-    const armRest = (supportedArmRig ? .65 * (1 - strength * armOpening) : 0) + .30 * standing;
-    const armForward = .19 * standing;
-    const breathing = reducedMotion ? 0 : Math.sin(now * 1.65) * 0.017;
-    const wave = action === 'wave' ? strength : 0;
-    const nod = action === 'nod' ? Math.sin(Math.PI * progress) ** 2 : 0;
-    const bow = action === 'bow' ? strength : 0;
-    const laugh = action === 'laugh' ? strength : 0;
-    const pose = action === 'pose' ? strength : 0;
-    const pet = action === 'pet' ? strength : 0;
-    const happy = action === 'happy' ? strength : 0;
-    const happyNod = happy * Math.sin(Math.PI * progress) ** 4;
-    const angry = action === 'angry' ? strength : 0;
-    const sad = action === 'sad' ? strength : 0;
-    const kiss = action === 'kiss' ? strength : 0;
-    const heart = action === 'pose-heart' ? strength : 0;
-    const hero = action === 'pose-hero' ? strength : 0;
-    const look = action === 'idle-look' ? Math.sin(progress * 2 * Math.PI) * strength : 0;
-    const stretch = action === 'idle-stretch' ? strength : 0;
-    const relax = action === 'idle-shift' ? strength * Math.sin(Math.PI * progress) : 0;
-    const thinking = actionStyle === 'thoughtful' ? Math.max(0, gesture.tilt) : 0;
-    const throwKiss = kiss * releaseKiss(motionTime);
-    const chuckle = Math.sin(motionTime * 9) * laugh;
-    const strideScale = model.builtIn ? garmentFootworkScale(vrm, action) : 1;
-    const dance = sampleDance(action, motionTime, strength, strideScale, footwork?.stance);
-    const { sway, pulse, rightStep, leftStep, rightLift, leftLift } = dance;
-    const feet = footwork && (pmx || procedural) ? dance.feet : undefined;
-    const weightShift = feet ? feet.shift * footwork.legLength : 0;
-    const kneeBend = feet ? feet.sink * footwork.legLength : 0;
-    const forwardShift = feet ? feet.advance * footwork.legLength : 0;
-    if (pmx || vrm) {
-      modelRoot.position.set(origin.x + (feet ? weightShift : dance.x),
-        origin.y + (feet ? -kneeBend : dance.y),
-        origin.z + forwardShift);
-      modelRoot.rotation.y = dance.yaw - .12 * pose - .12 * kiss + .36 * hero;
+    if (windowsMotion && (action === 'idle' || actionStyle)) {
+      gesture = windowsMotion.sampleWindowsSpeech(windowsParameters(), style,
+        speech ? now - speech.start : elapsed, speech ? speech.duration : length, reducedMotion);
     }
-    rotate('torso', breathing + bow * 0.52 + gesture.lean * .35 + .22 * sad + .06 * pet - .085 * stretch, .09 * look,
-      sway * 0.06 - .12 * hero + .08 * relax);
-    rotate('chest', -breathing * 0.6 + chuckle * 0.020 + .055 * relax - .024 * happy,
-      wave * 0.10 + sway * 0.24 + gesture.hand * .13, -0.14 * sway - 0.11 * pose - gesture.tilt * .45 - .04 * relax);
-    rotate('head',
-      0.06 + .22 * nod + bow * 0.18 - laugh * 0.075 + chuckle * 0.025 + pulse * 0.08 + pet * 0.12 + gesture.pitch
-        + .10 * happyNod + .22 * angry + .31 * sad + .1 * kiss - .08 * stretch,
-      breathing * 1.6 - sway * 0.16 + pose * 0.14 + .36 * look - .32 * hero,
-      wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * .17 + gesture.tilt + .16 * kiss + .14 * heart
-        - .18 * hero - .07 * relax + .05 * happy);
-    rotate('rightArm', -0.06 - armForward - wave * 0.22 + sway * 0.35 - 0.24 * pose - gesture.hand * .53 - .64 * heart - .22 * stretch - 1.5 * thinking,
-      -wave * 0.22 - .3 * kiss - .22 * heart, 0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gesture.hand * .57
-        - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - .76 * stretch - 2 * thinking);
-    rotate('rightElbow', 0.03, 0.08 + .08 * standing, -wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gesture.hand * 1.22
-      - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - .56 * stretch - 4.2 * thinking - .35 * happy);
-    rotate('rightWrist', 0, wave * 0.32 + pose * 0.4 + gesture.hand * .38,
-      wave * waveSwing(motionTime) * 0.24 - pulse * 0.24 + .46 * throwKiss + .43 * heart);
-    rotate('leftArm', -0.07 - armForward - sway * 0.35 - gesture.oppositeHand * .46 - .64 * heart - .22 * stretch, .22 * heart,
-      -0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gesture.oppositeHand * .6
-        + .10 * happy - .18 * angry + .37 * heart + .76 * stretch);
-    rotate('leftElbow', -pet * 0.4, -0.05 - .08 * standing - laugh * 0.50,
-      laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gesture.oppositeHand + 1.42 * heart + .56 * stretch + .22 * happy);
-    rotate('leftWrist', 0, 0, pulse * 0.24 - .43 * heart);
-    rotate('rightLeg', -rightStep * 0.24, 0, sway * 0.12);
-    rotate('leftLeg', -leftStep * 0.24, 0, sway * 0.12);
-    rotate('rightKnee', rightStep * 0.44, 0, 0);
-    rotate('leftKnee', leftStep * 0.44, 0, 0);
-    if ((dance.offsets?.hips || pmxHipsAnimated) && rig.hips) rig.hips.rotation.copy(vrmRest.get(rig.hips));
-    pmxHipsAnimated = Boolean(pmx && dance.offsets?.hips);
-    if ((pmx || procedural) && dance.offsets) {
-      for (const [joint, [pitch, yaw, roll]] of Object.entries(dance.offsets)) {
-        const rotation = rig[joint]?.rotation;
-        if (rotation) rotation.set(rotation.x + pitch, rotation.y + yaw, rotation.z + roll);
+    let strength, laugh, chuckle, feet, outfitFeet;
+    if (!windowsMotion) {
+      const dancing = action.startsWith('dance');
+      strength = length ? smooth(elapsed / Math.min(dancing ? .62 : .38, length / 3)) *
+        smooth((length - elapsed) / Math.min(dancing ? .72 : .45, length / 3)) : 0;
+      const progress = length ? elapsed / length : 0;
+      const armOpening = actionStyle || relaxedArmMotions.has(action) ? 0 : dancing ? .68 : 1;
+      const standing = action === 'idle-look' || action === 'idle-shift' ? 1 : 1 - strength;
+      const armRest = (supportedArmRig ? .65 * (1 - strength * armOpening) : 0) + .30 * standing;
+      const armForward = .19 * standing;
+      const breathing = reducedMotion ? 0 : Math.sin(now * 1.65) * 0.017;
+      const wave = action === 'wave' ? strength : 0;
+      const nod = action === 'nod' ? Math.sin(Math.PI * progress) ** 2 : 0;
+      const bow = action === 'bow' ? strength : 0;
+      laugh = action === 'laugh' ? strength : 0;
+      const pose = action === 'pose' ? strength : 0;
+      const pet = action === 'pet' ? strength : 0;
+      const happy = action === 'happy' ? strength : 0;
+      const happyNod = happy * Math.sin(Math.PI * progress) ** 4;
+      const angry = action === 'angry' ? strength : 0;
+      const sad = action === 'sad' ? strength : 0;
+      const kiss = action === 'kiss' ? strength : 0;
+      const heart = action === 'pose-heart' ? strength : 0;
+      const hero = action === 'pose-hero' ? strength : 0;
+      const look = action === 'idle-look' ? Math.sin(progress * 2 * Math.PI) * strength : 0;
+      const stretch = action === 'idle-stretch' ? strength : 0;
+      const relax = action === 'idle-shift' ? strength * Math.sin(Math.PI * progress) : 0;
+      const thinking = actionStyle === 'thoughtful' ? Math.max(0, gesture.tilt) : 0;
+      const throwKiss = kiss * releaseKiss(motionTime);
+      chuckle = Math.sin(motionTime * 9) * laugh;
+      const strideScale = model.builtIn ? garmentFootworkScale(vrm, action) : 1;
+      const dance = sampleDance(action, motionTime, strength, strideScale, footwork?.stance);
+      const { sway, pulse, rightStep, leftStep, rightLift, leftLift } = dance;
+      feet = footwork && (pmx || procedural) ? dance.feet : undefined;
+      const weightShift = feet ? feet.shift * footwork.legLength : 0;
+      const kneeBend = feet ? feet.sink * footwork.legLength : 0;
+      const forwardShift = feet ? feet.advance * footwork.legLength : 0;
+      if (pmx || vrm) {
+        modelRoot.position.set(origin.x + (feet ? weightShift : dance.x),
+          origin.y + (feet ? -kneeBend : dance.y),
+          origin.z + forwardShift);
+        modelRoot.rotation.y = dance.yaw - .12 * pose - .12 * kiss + .36 * hero;
+      }
+      rotate('torso', breathing + bow * 0.52 + gesture.lean * .35 + .22 * sad + .06 * pet - .085 * stretch, .09 * look,
+        sway * 0.06 - .12 * hero + .08 * relax);
+      rotate('chest', -breathing * 0.6 + chuckle * 0.020 + .055 * relax - .024 * happy,
+        wave * 0.10 + sway * 0.24 + gesture.hand * .13, -0.14 * sway - 0.11 * pose - gesture.tilt * .45 - .04 * relax);
+      rotate('head',
+        0.06 + .22 * nod + bow * 0.18 - laugh * 0.075 + chuckle * 0.025 + pulse * 0.08 + pet * 0.12 + gesture.pitch
+          + .10 * happyNod + .22 * angry + .31 * sad + .1 * kiss - .08 * stretch,
+        breathing * 1.6 - sway * 0.16 + pose * 0.14 + .36 * look - .32 * hero,
+        wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * .17 + gesture.tilt + .16 * kiss + .14 * heart
+          - .18 * hero - .07 * relax + .05 * happy);
+      rotate('rightArm', -0.06 - armForward - wave * 0.22 + sway * 0.35 - 0.24 * pose - gesture.hand * .53 - .64 * heart - .22 * stretch - 1.5 * thinking,
+        -wave * 0.22 - .3 * kiss - .22 * heart, 0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gesture.hand * .57
+          - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - .76 * stretch - 2 * thinking);
+      rotate('rightElbow', 0.03, 0.08 + .08 * standing, -wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gesture.hand * 1.22
+        - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - .56 * stretch - 4.2 * thinking - .35 * happy);
+      rotate('rightWrist', 0, wave * 0.32 + pose * 0.4 + gesture.hand * .38,
+        wave * waveSwing(motionTime) * 0.24 - pulse * 0.24 + .46 * throwKiss + .43 * heart);
+      rotate('leftArm', -0.07 - armForward - sway * 0.35 - gesture.oppositeHand * .46 - .64 * heart - .22 * stretch, .22 * heart,
+        -0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gesture.oppositeHand * .6
+          + .10 * happy - .18 * angry + .37 * heart + .76 * stretch);
+      rotate('leftElbow', -pet * 0.4, -0.05 - .08 * standing - laugh * 0.50,
+        laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gesture.oppositeHand + 1.42 * heart + .56 * stretch + .22 * happy);
+      rotate('leftWrist', 0, 0, pulse * 0.24 - .43 * heart);
+      rotate('rightLeg', -rightStep * 0.24, 0, sway * 0.12);
+      rotate('leftLeg', -leftStep * 0.24, 0, sway * 0.12);
+      rotate('rightKnee', rightStep * 0.44, 0, 0);
+      rotate('leftKnee', leftStep * 0.44, 0, 0);
+      if ((dance.offsets?.hips || pmxHipsAnimated) && rig.hips) rig.hips.rotation.copy(vrmRest.get(rig.hips));
+      pmxHipsAnimated = Boolean(pmx && dance.offsets?.hips);
+      if ((pmx || procedural) && dance.offsets) {
+        for (const [joint, [pitch, yaw, roll]] of Object.entries(dance.offsets)) {
+          const rotation = rig[joint]?.rotation;
+          if (rotation) rotation.set(rotation.x + pitch, rotation.y + yaw, rotation.z + roll);
+        }
+      }
+      outfitFeet = procedural && !offsets ? windowsOutfit?.stance(action, Boolean(speech)) : undefined;
+      if (procedural) relaxArms?.(action, Boolean(speech));
+    } else {
+      const sample = windowsMotion.sampleWindowsMotion(windowsParameters(), elapsed, length, {
+        now, armRig: Number(supportedArmRig), rightBindDrop, leftBindDrop,
+        breathingEnabled: Number(!reducedMotion), gesturePitch: gesture.pitch, gestureTilt: gesture.tilt,
+        gestureLean: gesture.lean, gestureHand: gesture.hand, gestureOppositeHand: gesture.oppositeHand,
+      });
+      strength = sample.strength;
+      laugh = sample.inputs.laugh; chuckle = sample.inputs.chuckle;
+      for (const [joint, [x, y, z]] of Object.entries(sample.rotations)) rotate(joint, x, y, z);
+      feet = footwork && (pmx || procedural) && sample.profile.feet
+        ? windowsMotion.sampleWindowsFeet(sample.profile.feet, sample.inputs.progress, strength,
+          model.builtIn && Object.hasOwn(sample.profile.feet.modelStride, vrm?.meta?.name)
+            ? sample.profile.feet.modelStride[vrm.meta.name] : 1, footwork.stance) : undefined;
+      if (pmx || vrm) {
+        modelRoot.position.set(origin.x + (feet ? feet.shift * footwork.legLength : sample.position[0]),
+          origin.y + (feet ? -feet.sink * footwork.legLength : sample.position[1]),
+          origin.z + (feet ? feet.advance * footwork.legLength : sample.position[2]));
+        modelRoot.rotation.y = sample.yaw;
+      }
+      if (procedural && !speech && sample.profile.relaxedArms) {
+        relaxWindowsArms?.(action, false, sample.profile.relaxedArms);
+      }
+      if (procedural && !offsets && sample.profile.posture && footwork) {
+        const posture = sample.profile.posture;
+        modelRoot.rotation.y += posture.yaw;
+        modelRoot.position.add(new THREE.Vector3(...posture.position).multiplyScalar(footwork.legLength));
+        for (const [joint, axes] of Object.entries(posture.rotations)) {
+          const rotation = rig[joint]?.rotation;
+          if (rotation) rotation.set(rotation.x + axes[0], rotation.y + axes[1], rotation.z + axes[2]);
+        }
+        feet ??= posture.feet;
       }
     }
-    const outfitFeet = procedural && !offsets ? windowsOutfit?.stance(action, Boolean(speech)) : undefined;
-    if (procedural) relaxArms?.(action, Boolean(speech));
     if (motionTransition) {
       const decay = 1 - smooth((now - motionTransition.start) / motionTransition.duration);
       if (decay === 0) motionTransition = undefined;
@@ -428,8 +477,12 @@ export async function loadAvatar(stage, model) {
     else if (outfitFeet) windowsOutfit.plant(outfitFeet);
     else if (pmxFeetAnimated) footwork.reset();
     pmxFeetAnimated = Boolean(pmx && feet);
-    if (!clip) handGestures.apply(action, motionTime, strength);
-    if (procedural) windowsOutfit?.wrists();
+    if (!clip) {
+      if (windowsHands) windowsHands.apply(windowsParameters().hands, motionTime, strength, length ? elapsed / length : 0);
+      else handGestures.apply(action, motionTime, strength);
+    }
+    if (windowsHands && procedural && !offsets && windowsParameters().wristTwist) windowsHands.stabilizeWrists(windowsParameters().wristTwist);
+    if (procedural && !windowsMotion && model.platform === 'win32' && !offsets) windowsOutfit?.wrists();
     if (procedural && stabilizeWrists && !offsets) handGestures.stabilizeWrists();
 
     const fade = 1 - Math.exp(-dt * 19);
@@ -523,6 +576,7 @@ export async function loadAvatar(stage, model) {
 
   return {
     textureWarning,
+    ...(windowsMotion ? { setWindowsMotionProfiles(profiles) { motionProfiles = profiles; } } : {}),
     media: {
       mode: pmx ? 'pmx' : vrm ? 'vrm' : clips.length ? 'clips' : 'static',
       animationCount: clips.length,
