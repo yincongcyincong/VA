@@ -1,0 +1,10 @@
+{
+  "model": "Claude",
+  "actions": {
+    "pose-heart": {
+      "shared": {
+        "wristRoll": 1
+      }
+    }
+  }
+}

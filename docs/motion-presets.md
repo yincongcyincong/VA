@@ -1,8 +1,19 @@
 # VA 动作预设配置
 
-[内置动作预设](../config/action-presets.json)是 29 个动作和默认表情的来源，包含待机、说话、问候、互动、情绪、摆拍和舞蹈。手动试演、语音触发、音乐跟舞和自拍共用动作目录和播放器。模型加载、语音采样、插值和关节求解由播放器提供。
+[共用动作预设](../config/action-presets.json)定义 29 个基础动作和默认表情，包含待机、说话、问候、互动、情绪、摆拍和舞蹈。手动试演、语音触发、音乐跟舞和自拍共用动作目录和播放器。模型加载、语音采样、插值和关节求解由播放器提供。
 
-开发时可编辑内置预设并重启 VA。日常由 AI 生成的覆盖放进本机 `performance.json`，可热重载。
+## 调整单个模型的内置动作
+
+每个模型的舞蹈和其他动作集中在自己的 JSON 文件中，见 [模型配置索引](../config/model-actions/index.json)。例如，调整 MiniMax 的侧步或比心改 [minimax.json](../config/model-actions/minimax.json)，调整 GLM 改 [glm.json](../config/model-actions/glm.json)。`actions` 为空时沿用共用动作。[星神](../config/model-actions/star-god.json) 使用 PMX 文件名作为模型键。VRM 使用元数据中的模型名，可以通过 `va model --json` 核对。
+
+| 模型文件字段 | 用法 |
+| --- | --- |
+| `actions.<动作编号>.shared` | 内置模型的动作覆盖，例如 `animation`、`timeline`、`armBase` 或 `wristRoll`。 |
+| `actions.<动作编号>.windows` | Windows 的动作参数覆盖，按 VRM 元数据中的名称匹配。 |
+| `actions.<动作编号>.windowsStride` | Windows 内置模型的额外步幅倍率，对应 `feet.modelStride`。 |
+| `windowsAliases` | 可选。为同一套 Windows 动作参数登记旧 VRM 名称。 |
+
+编辑仓库配置后重启 VA。所有角色都需要同步调整时，再修改共用的 [动作预设](../config/action-presets.json) 或 [Windows 基础参数](../config/windows-motion.json)。运行时的自定义调整可通过本机 `performance.json` 热重载。
 
 ## 从用户配置开始
 

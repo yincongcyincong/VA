@@ -1,0 +1,13 @@
+{
+  "model": "豆包",
+  "actions": {
+    "dance-knee-lift": {
+      "shared": {
+        "animation": {
+          "strideScale": 0.32
+        }
+      },
+      "windowsStride": 0.32
+    }
+  }
+}

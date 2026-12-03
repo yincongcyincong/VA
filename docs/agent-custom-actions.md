@@ -75,7 +75,7 @@ va actions --config-path --json
 
 ## Windows 完整动作参数
 
-Windows 的所有内置动作（含待机、说话、手势、摆拍和舞蹈）由 JSON 参数驱动。初始值在 [`config/windows-motion.json`](../config/windows-motion.json)：`base` 是共用参数，`motions` 是每个动作的覆盖；播放器只做算术采样、过渡和 IK 求解，不按动作编号写死舞步或角度。macOS 继续使用原有动作实现。
+Windows 的所有内置动作（含待机、说话、手势、摆拍和舞蹈）由 JSON 参数驱动。[`config/windows-motion.json`](../config/windows-motion.json) 中的 `base` 是共用参数，`motions` 是各动作的基础参数。各模型的覆盖放在 [`config/model-actions/`](../config/model-actions) 中对应文件的 `windows` 和 `windowsStride` 字段。播放器负责采样、过渡和 IK 求解。
 
 日常调节修改运行时 `performance.json` 的 `actions.<编号>.parameters`，或通过 `va config set actions` 提交同样的补丁。`va config get actions --json` 返回合并后的完整有效参数（包括 `idle`），旧配置没有 `parameters` 时自动继承默认值。自定义动作继承其 `motion` 指向的参数。嵌套对象逐字段合并，数组整体替换；`parameters: null` 恢复整组默认参数，整个动作值为 `null` 则移除该动作的覆盖。直接编辑文件后执行 `va actions --reload --json`；配置错误会保留上一份有效动作。修改用于后续播放，正在播放的动作完成后采用新参数。
 
@@ -148,7 +148,7 @@ Windows 默认配置还按模型区分舞步：`parameters.models.GLM`、`GPT` �
 
 ## 按模型调整比心和舞步
 
-内置比心姿势保存在 [动作预设](../config/action-presets.json)。在自己的 `performance.json` 中覆盖某个模型时，只需写该模型要改的字段。比如把 Claude 比心时向前臂分配扭转的比例调到默认值的一半：
+比心的基础姿势保存在 [动作预设](../config/action-presets.json)，Claude 的内置覆盖在 [claude.json](../config/model-actions/claude.json)。在自己的 `performance.json` 中覆盖某个模型时，只需写要改的字段。以下示例将 Claude 比心时的前臂扭转分担比例设为 0.5。
 
 ```json
 {

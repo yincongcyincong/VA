@@ -1,0 +1,153 @@
+{
+  "model": "DeepSeek - Pearl-Lace Hunyuan V3",
+  "windowsAliases": [
+    "DeepSeek - Pearl-Lace Hunyuan V3 Draft"
+  ],
+  "actions": {
+    "idle": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "idle-look": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "idle-stretch": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "idle-shift": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "wave": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "nod": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "bow": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "laugh": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-side": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-spin": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-bounce": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-sway": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-arm-wave": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-twist": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-step-touch": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-knee-lift": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "dance-front-back": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "talk-natural": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "talk-lively": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "talk-thoughtful": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "pose": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "pose-heart": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "pose-hero": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "pet": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "happy": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "angry": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "sad": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    },
+    "kiss": {
+      "windows": {
+        "wristTwist": 0.8
+      }
+    }
+  }
+}

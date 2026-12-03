@@ -1,10 +1,20 @@
 import { readFileSync } from 'node:fs';
+import { modelActionOverrides } from './model-action-presets.js';
 import { mergeMotionParameters, prepareWindowsMotion } from './windows-motion-schema.js';
 
 const template = JSON.parse(readFileSync(new URL('../config/windows-motion.json', import.meta.url), 'utf8'));
 
 export function windowsMotionParameters(motion, patch) {
-  const defaults = mergeMotionParameters(template.base, template.motions[motion]);
+  const preset = template.motions[motion];
+  const overrides = modelActionOverrides.get(motion);
+  const motionPreset = overrides ? {
+    ...preset,
+    models: overrides.windows,
+    ...(Object.keys(overrides.windowsStrides).length && {
+      feet: { ...preset.feet, modelStride: overrides.windowsStrides },
+    }),
+  } : preset;
+  const defaults = mergeMotionParameters(template.base, motionPreset);
   const result = patch === undefined || patch === null ? defaults : mergeMotionParameters(defaults, patch);
   prepareWindowsMotion(result, 'parameters');
   return result;

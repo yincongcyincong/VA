@@ -196,20 +196,6 @@
       },
       "relaxedArms": {
         "angle": 0.65
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "idle-look": {
@@ -221,20 +207,6 @@
       },
       "relaxedArms": {
         "angle": 0.65
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "idle-stretch": {
@@ -244,101 +216,6 @@
         "stretchLean": "sin(pi * progress) * stretch",
         "standing": 1,
         "armOpening": 0
-      },
-      "models": {
-        "VA 封面角色": {
-          "feet": {
-            "enabled": true
-          }
-        },
-        "MiniMax": {
-          "hands": {
-            "arms": {
-              "right": {
-                "endFingers": [
-                  0,
-                  1,
-                  0
-                ],
-                "endPalm": [
-                  0,
-                  0,
-                  1
-                ],
-                "wristWeight": 0
-              },
-              "left": {
-                "endFingers": [
-                  0,
-                  1,
-                  0
-                ],
-                "endPalm": [
-                  0,
-                  0,
-                  1
-                ],
-                "wristWeight": 0
-              }
-            }
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": false,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GPT": {
-          "feet": {
-            "enabled": false,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       },
       "envelope": {
         "fadeIn": 0.78,
@@ -551,20 +428,6 @@
       },
       "relaxedArms": {
         "angle": 0.65
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "wave": {
@@ -614,20 +477,6 @@
             ]
           }
         }
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "nod": {
@@ -635,20 +484,6 @@
       "signals": {
         "nod": "sin(pi * progress) ** 2",
         "armOpening": 0
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "bow": {
@@ -656,20 +491,6 @@
       "signals": {
         "bow": "strength",
         "armOpening": 0
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "laugh": {
@@ -677,20 +498,6 @@
       "signals": {
         "laugh": "strength",
         "armOpening": 0
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance": {
@@ -804,106 +611,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-side": {
@@ -1048,9 +755,7 @@
         "footPitchLimit": 35,
         "footYawLimit": 80,
         "stance": 0.11,
-        "modelStride": {
-          "MiniMax": 0.65
-        }
+        "modelStride": {}
       },
       "hands": {
         "kind": "dance",
@@ -1059,106 +764,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-spin": {
@@ -1274,109 +879,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25,
-            "beats": 12
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25,
-            "beats": 12
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20,
-            "beats": 12
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-bounce": {
@@ -1492,106 +994,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-sway": {
@@ -1755,106 +1157,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-arm-wave": {
@@ -2010,106 +1312,6 @@
         "forearmRoll": 0.13,
         "flex": 0.22,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-twist": {
@@ -2273,106 +1475,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-step-touch": {
@@ -2561,9 +1663,7 @@
         "footPitchLimit": 35,
         "footYawLimit": 80,
         "stance": 0.11,
-        "modelStride": {
-          "MiniMax": 0.65
-        }
+        "modelStride": {}
       },
       "hands": {
         "kind": "dance",
@@ -2572,106 +1672,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-knee-lift": {
@@ -2809,10 +1809,7 @@
         "footPitchLimit": 35,
         "footYawLimit": 80,
         "stance": 0.11,
-        "modelStride": {
-          "MiniMax": 0.44,
-          "豆包": 0.32
-        }
+        "modelStride": {}
       },
       "hands": {
         "kind": "dance",
@@ -2821,106 +1818,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "dance-front-back": {
@@ -3114,9 +2011,7 @@
         "footPitchLimit": 35,
         "footYawLimit": 80,
         "stance": 0.11,
-        "modelStride": {
-          "MiniMax": 0.63
-        }
+        "modelStride": {}
       },
       "hands": {
         "kind": "dance",
@@ -3125,106 +2020,6 @@
         "forearmRoll": 0.13,
         "flex": 0.12,
         "bias": -0.065
-      },
-      "models": {
-        "GPT": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "GLM": {
-          "feet": {
-            "enabled": true,
-            "stride": 0.3,
-            "lift": 0.06,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.003,
-            "weightShift": 0.012,
-            "advance": 0.12,
-            "maxKneeBend": 100,
-            "stepPitch": 0,
-            "footYawLimit": 25
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "Kimi": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.045,
-            "sink": 0.003,
-            "sinkPulse": 0.001,
-            "bounce": 0.004,
-            "weightShift": 0.015,
-            "advance": 0.1,
-            "maxKneeBend": 35,
-            "stepPitch": 0,
-            "footYawLimit": 20
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "MiniMax": {
-          "feet": {
-            "stride": 0.4,
-            "lift": 0.16,
-            "sink": 0.008,
-            "sinkPulse": 0.003,
-            "bounce": 0.008,
-            "stepPitch": 0,
-            "maxKneeBend": 70,
-            "modelStride": {
-              "MiniMax": 1
-            }
-          },
-          "offsets": {
-            "hips": [
-              0,
-              0,
-              0
-            ]
-          }
-        },
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "talk-natural": {
@@ -3232,42 +2027,14 @@
       "signals": {
         "armOpening": 0
       },
-      "speechStyle": "natural",
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
-      }
+      "speechStyle": "natural"
     },
     "talk-lively": {
       "seconds": 3.5,
       "signals": {
         "armOpening": 0
       },
-      "speechStyle": "lively",
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
-      }
+      "speechStyle": "lively"
     },
     "talk-thoughtful": {
       "seconds": 3.5,
@@ -3275,40 +2042,12 @@
         "armOpening": 0,
         "thinking": "max(0, gestureTilt)"
       },
-      "speechStyle": "thoughtful",
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
-      }
+      "speechStyle": "thoughtful"
     },
     "pose": {
       "seconds": 4,
       "signals": {
         "pose": "strength"
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "pose-heart": {
@@ -3376,40 +2115,12 @@
             ]
           }
         }
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "pose-hero": {
       "seconds": 3.6,
       "signals": {
         "hero": "strength"
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "pet": {
@@ -3417,20 +2128,6 @@
       "signals": {
         "pet": "strength",
         "armOpening": 0
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "happy": {
@@ -3438,20 +2135,6 @@
       "signals": {
         "happy": "strength",
         "armOpening": 0
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "angry": {
@@ -3459,20 +2142,6 @@
       "signals": {
         "angry": "strength",
         "armOpening": 0
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "sad": {
@@ -3480,20 +2149,6 @@
       "signals": {
         "sad": "strength",
         "armOpening": 0
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        }
       }
     },
     "kiss": {
@@ -3548,20 +2203,6 @@
               -0.06
             ]
           }
-        }
-      },
-      "models": {
-        "DeepSeek - Swimwear Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Swimwear Hunyuan V3 Draft": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3": {
-          "wristTwist": 0.8
-        },
-        "DeepSeek - Pearl-Lace Hunyuan V3 Draft": {
-          "wristTwist": 0.8
         }
       }
     }

@@ -58,7 +58,7 @@ void app.whenReady().then(async () => {
       : path === 'three/three.module.js' ? join(root, 'node_modules/three/build/three.module.js')
       : path.startsWith('three/addons/') ? join(root, 'node_modules/three/examples/jsm', path.slice(13))
       : path === 'vendor/three-vrm.js' ? join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js')
-      : path === 'config/action-presets.json' ? join(root, path)
+      : path === 'config/action-presets.json' || path.startsWith('config/model-actions/') ? join(root, path)
       : /^[\w-]+\.js$/u.test(path) ? join(root, 'desktop', path) : undefined;
     if (!file) return new Response(null, { status: 404 });
     try {

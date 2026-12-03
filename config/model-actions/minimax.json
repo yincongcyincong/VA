@@ -1,0 +1,343 @@
+{
+  "model": "MiniMax",
+  "actions": {
+    "dance-side": {
+      "shared": {
+        "animation": {
+          "strideScale": 0.65
+        }
+      },
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "windowsStride": 0.65
+    },
+    "dance-step-touch": {
+      "shared": {
+        "animation": {
+          "strideScale": 0.65
+        }
+      },
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "windowsStride": 0.65
+    },
+    "dance-knee-lift": {
+      "shared": {
+        "animation": {
+          "strideScale": 0.44
+        }
+      },
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "windowsStride": 0.44
+    },
+    "dance-front-back": {
+      "shared": {
+        "animation": {
+          "strideScale": 0.63
+        }
+      },
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "windowsStride": 0.63
+    },
+    "pose-heart": {
+      "shared": {
+        "armBase": "idle",
+        "timeline": {
+          "keyframes": [
+            {
+              "at": 0,
+              "bones": {
+                "rightArm": [
+                  -0.015891,
+                  0.526524,
+                  0.51642,
+                  0.675152
+                ],
+                "rightElbow": [
+                  0.368137,
+                  -0.638276,
+                  0.042528,
+                  -0.674737
+                ],
+                "rightWrist": [
+                  0.294977,
+                  -0.112827,
+                  -0.286241,
+                  -0.904613
+                ],
+                "leftArm": [
+                  -0.169694,
+                  -0.395768,
+                  -0.61182,
+                  0.663512
+                ],
+                "leftElbow": [
+                  0.244568,
+                  0.620995,
+                  0.153525,
+                  -0.728685
+                ],
+                "leftWrist": [
+                  -0.06158,
+                  -0.033899,
+                  -0.223904,
+                  0.972073
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "idle-stretch": {
+      "windows": {
+        "hands": {
+          "arms": {
+            "right": {
+              "endFingers": [
+                0,
+                1,
+                0
+              ],
+              "endPalm": [
+                0,
+                0,
+                1
+              ],
+              "wristWeight": 0
+            },
+            "left": {
+              "endFingers": [
+                0,
+                1,
+                0
+              ],
+              "endPalm": [
+                0,
+                0,
+                1
+              ],
+              "wristWeight": 0
+            }
+          }
+        }
+      }
+    },
+    "dance": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-spin": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-bounce": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-sway": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-arm-wave": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dance-twist": {
+      "windows": {
+        "feet": {
+          "stride": 0.4,
+          "lift": 0.16,
+          "sink": 0.008,
+          "sinkPulse": 0.003,
+          "bounce": 0.008,
+          "stepPitch": 0,
+          "maxKneeBend": 70,
+          "modelStride": {
+            "MiniMax": 1
+          }
+        },
+        "offsets": {
+          "hips": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}
