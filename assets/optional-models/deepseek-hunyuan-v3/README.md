@@ -15,6 +15,8 @@
 
 肩部连接使用网格的真实边界环重新缝合，并补齐局部开口；躯干和双臂的组合表面通过闭合边和一致朝向检查。已有第一版肩臂修复的 VRM 可用 `scripts/seal-hunyuan-arm-surfaces.py <输入VRM> --out <新VRM>` 补齐，完整重建脚本会自动执行该步骤。泳装伸懒腰将手腕旋转的前臂分担限制为 `wristRoll: 0.3`，避免翻掌时肘部过度扭转；两端播放器均尊重显式比例，不重复叠加自动分担。
 
+泳装版胸前裸露皮肤上的两处鱼形投影已从身体贴图中清除，使用图案上方相邻皮肤补色并柔和过渡，保留泳衣本身的鱼图案。网格、UV、骨架、蒙皮、表情及其他贴图保持不变。可用 `scripts/repair-hunyuan-skin-projection.py <输入VRM> --out <新VRM>` 重建，修改范围与贴图哈希记录在 `models.json` 和 `extras.vaChestSkinProjectionRepair`。
+
 两套 VRM 的内裤下沿已在内嵌身体贴图中补齐对应服装材质：泳装延续原有彩虹渐变，珍珠白内衣延续原有白色蕾丝花纹。身体材质保持完全不透明。Windows 与 macOS 使用同一份资产，无需播放器特判；网格、UV、蒙皮、骨骼、表情和其他贴图保持不变。可用 `scripts/repair-hunyuan-groin-texture.py` 从修复前的 VRM 重建，纹理哈希和修改范围记录在 `models.json` 与 VRM 的 `extras.vaGroinGarmentRepair` 中。
 
 `*-body-reference.png` 是内置 image_gen 生成的身体设定图。`inputs/` 是为混元裁出的正面、左侧和背面输入；`reference-spec.json` 保存参考、提示词要求和生成参数。这些图片不是已经完成的新 3D 身体。
