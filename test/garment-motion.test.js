@@ -56,6 +56,6 @@ test('fitted skirts use shorter dance steps while keeping the same upper-body mo
     assert.ok(feet.right[2] > 0 && feet.right[2] < normal.right[2] * .5);
     assert.deepEqual(pose, normalPose);
   }
-  assert.equal(animationFor(action, 'Claude').strideScale ?? 1, 1);
+  assert.equal(animationFor(action, 'Grok').strideScale ?? 1, 1);
   assert.equal(animationFor('dance-front-back', '豆包').strideScale ?? 1, 1);
 });

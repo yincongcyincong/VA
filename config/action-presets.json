@@ -150,8 +150,8 @@
           "pose": {
             "sway": "sway * .56 * strength",
             "pulse": "sin(beat * 2) * .36 * strength",
-            "rightStep": "positiveSquare(step) * .68 * strength",
-            "leftStep": "positiveSquare(-step) * .68 * strength",
+            "rightStep": "(positiveSquare(step) * .68 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-step) * .68 * strength) * 0.75",
             "rightLift": "(.46 + sway * .14) * strength",
             "leftLift": "(.46 - sway * .14) * strength",
             "x": "sway * .48 * strength",
@@ -160,11 +160,11 @@
           },
           "ground": {
             "beats": 16,
-            "lift": 0.11,
+            "lift": 0.0825,
             "track": {
               "right": [
                 [0, 0, 0],
-                [-0.045, 0, 0.08],
+                [-0.03375, 0, 0.06],
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0]
@@ -173,7 +173,7 @@
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.045, 0, 0.08],
+                [0.03375, 0, 0.06],
                 [0, 0, 0]
               ]
             }
@@ -208,8 +208,8 @@
           "pose": {
             "sway": "stride * .68 * strength",
             "pulse": "step * .42 * strength",
-            "rightStep": "positiveSquare(step) * .95 * strength",
-            "leftStep": "positiveSquare(-step) * .95 * strength",
+            "rightStep": "(positiveSquare(step) * .95 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-step) * .95 * strength) * 0.75",
             "rightLift": "(.38 + stride * .25) * strength",
             "leftLift": "(.38 - stride * .25) * strength",
             "x": "stride * .42 * strength",
@@ -217,55 +217,55 @@
             "yaw": "stride * .15 * strength"
           },
           "feet": {
-            "lift": 0.042,
+            "lift": 0.0315,
             "right": [
               [0, 0, 0],
-              [-0.19, 0, 0.018],
-              [-0.19, 0, 0.018],
-              [-0.19, 0, 0.018],
+              [-0.1425, 0, 0.0135],
+              [-0.1425, 0, 0.0135],
+              [-0.1425, 0, 0.0135],
               [0, 0, 0],
               [0, 0, 0],
-              [0.14, 0, -0.012],
+              [0.105, 0, -0.009],
               [0, 0, 0],
               [0, 0, 0]
             ],
             "left": [
               [0, 0, 0],
               [0, 0, 0],
-              [-0.14, 0, -0.012],
+              [-0.105, 0, -0.009],
               [0, 0, 0],
               [0, 0, 0],
-              [0.19, 0, 0.018],
-              [0.19, 0, 0.018],
-              [0.19, 0, 0.018],
+              [0.1425, 0, 0.0135],
+              [0.1425, 0, 0.0135],
+              [0.1425, 0, 0.0135],
               [0, 0, 0]
             ],
             "accentHeld": true
           },
           "ground": {
             "beats": 16,
-            "lift": 0.095,
+            "lift": 0.07125,
             "track": {
               "right": [
                 [0, 0, 0],
-                [-0.14, 0, 0],
-                [-0.14, 0, 0],
-                [-0.14, 0, 0],
+                [-0.105, 0, 0],
+                [-0.105, 0, 0],
+                [-0.105, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.09, 0, 0],
+                [0.0675, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0]
               ],
               "left": [
                 [0, 0, 0],
                 [0, 0, 0],
-                [-0.09, 0, 0],
+                [-0.0675, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.14, 0, 0],
-                [0.14, 0, 0],
-                [0.14, 0, 0],
+                [0.105, 0, 0],
+                [0.105, 0, 0],
+                [0.105, 0, 0],
                 [0, 0, 0]
               ]
             }
@@ -302,8 +302,8 @@
           "pose": {
             "sway": "step * .12 * strength",
             "pulse": "cos(beat) * .22 * strength",
-            "rightStep": "positiveSquare(step) * .52 * strength",
-            "leftStep": "positiveSquare(-step) * .52 * strength",
+            "rightStep": "(positiveSquare(step) * .52 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-step) * .52 * strength) * 0.75",
             "rightLift": "(.34 + flourish * .32) * strength",
             "leftLift": "(.34 - flourish * .15) * strength",
             "x": "sin(turn) * flourish * .24 * strength",
@@ -314,8 +314,8 @@
             "spin": true,
             "beats": 16,
             "turns": 1,
-            "lift": 0.09,
-            "pitch": 0.1
+            "lift": 0.0675,
+            "pitch": 0.075
           }
         },
         "hand": {
@@ -349,8 +349,8 @@
           "pose": {
             "sway": "swing * .26 * strength",
             "pulse": "cos(beat) * .50 * strength",
-            "rightStep": "bend * .62 * strength",
-            "leftStep": "bend * .62 * strength",
+            "rightStep": "(bend * .62 * strength) * 0.75",
+            "leftStep": "(bend * .62 * strength) * 0.75",
             "rightLift": "(.44 + swing * .27 + jump * .11) * strength",
             "leftLift": "(.44 - swing * .27 + jump * .11) * strength",
             "x": "swing * .24 * strength",
@@ -359,11 +359,11 @@
           },
           "ground": {
             "beats": 16,
-            "lift": 0.09,
+            "lift": 0.0675,
             "track": {
               "right": [
                 [0, 0, 0],
-                [0, 0, 0.04],
+                [0, 0, 0.03],
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0]
@@ -372,7 +372,7 @@
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0, 0, 0.04],
+                [0, 0, 0.03],
                 [0, 0, 0]
               ]
             },
@@ -420,19 +420,19 @@
           },
           "pose": {
             "sway": "sway * .18 * strength",
-            "rightStep": "positiveSquare(step) * .42 * strength",
-            "leftStep": "positiveSquare(-(step)) * .42 * strength",
+            "rightStep": "(positiveSquare(step) * .42 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-(step)) * .42 * strength) * 0.75",
             "x": "sway * .34 * strength",
             "y": "(step * step - 1) * .10 * strength",
             "yaw": "(.15 * sway) * strength"
           },
           "ground": {
             "beats": 16,
-            "lift": 0.085,
+            "lift": 0.06375,
             "track": {
               "right": [
                 [0, 0, 0],
-                [-0.07, 0, 0],
+                [-0.0525, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0]
@@ -441,7 +441,7 @@
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.07, 0, 0],
+                [0.0525, 0, 0],
                 [0, 0, 0]
               ]
             }
@@ -484,19 +484,19 @@
           },
           "pose": {
             "sway": "sin(beat - .8) * .18 * strength",
-            "rightStep": "positiveSquare(cos(beat)) * .42 * strength",
-            "leftStep": "positiveSquare(-(cos(beat))) * .42 * strength",
+            "rightStep": "(positiveSquare(cos(beat)) * .42 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-(cos(beat))) * .42 * strength) * 0.75",
             "x": "sin(beat - .8) * .20 * strength",
             "y": "(cos(beat) * cos(beat) - 1) * .10 * strength",
             "yaw": "(.13 * sin(beat - .6)) * strength"
           },
           "ground": {
             "beats": 12,
-            "lift": 0.09,
+            "lift": 0.0675,
             "track": {
               "right": [
                 [0, 0, 0],
-                [-0.035, 0, -0.08],
+                [-0.02625, 0, -0.06],
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0]
@@ -505,7 +505,7 @@
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.035, 0, -0.08],
+                [0.02625, 0, -0.06],
                 [0, 0, 0]
               ]
             }
@@ -552,19 +552,19 @@
           },
           "pose": {
             "sway": "turn * .18 * strength",
-            "rightStep": "positiveSquare(step) * .42 * strength",
-            "leftStep": "positiveSquare(-(step)) * .42 * strength",
+            "rightStep": "(positiveSquare(step) * .42 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-(step)) * .42 * strength) * 0.75",
             "x": "turn * .52 * strength",
             "y": "(step * step - 1) * .10 * strength",
             "yaw": "(1.02 * turn) * strength"
           },
           "ground": {
             "beats": 16,
-            "lift": 0.1,
+            "lift": 0.075,
             "track": {
               "right": [
                 [0, 0, 0],
-                [-0.05, 0, -0.09],
+                [-0.0375, 0, -0.0675],
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0]
@@ -573,7 +573,7 @@
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.05, 0, -0.09],
+                [0.0375, 0, -0.0675],
                 [0, 0, 0]
               ]
             }
@@ -618,62 +618,62 @@
           },
           "pose": {
             "sway": "sweep * .18 * strength",
-            "rightStep": "positiveSquare(0) * .42 * strength",
-            "leftStep": "positiveSquare(-(0)) * .42 * strength",
+            "rightStep": "(positiveSquare(0) * .42 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-(0)) * .42 * strength) * 0.75",
             "x": "sweep * 0 * strength",
             "y": 0,
             "yaw": "(sweep * .13) * strength"
           },
           "feet": {
-            "lift": 0.05,
+            "lift": 0.0375,
             "right": [
               [0, 0, 0],
-              [-0.19, 0, 0.018],
-              [-0.19, 0, 0.018],
-              [-0.19, 0, 0.018],
+              [-0.1425, 0, 0.0135],
+              [-0.1425, 0, 0.0135],
+              [-0.1425, 0, 0.0135],
               [0, 0, 0],
               [0, 0, 0],
-              [0.14, 0, -0.012],
+              [0.105, 0, -0.009],
               [0, 0, 0],
               [0, 0, 0]
             ],
             "left": [
               [0, 0, 0],
               [0, 0, 0],
-              [-0.14, 0, -0.012],
+              [-0.105, 0, -0.009],
               [0, 0, 0],
               [0, 0, 0],
-              [0.19, 0, 0.018],
-              [0.19, 0, 0.018],
-              [0.19, 0, 0.018],
+              [0.1425, 0, 0.0135],
+              [0.1425, 0, 0.0135],
+              [0.1425, 0, 0.0135],
               [0, 0, 0]
             ],
             "accentHeld": true
           },
           "ground": {
             "beats": 16,
-            "lift": 0.095,
+            "lift": 0.07125,
             "track": {
               "right": [
                 [0, 0, 0],
-                [-0.14, 0, 0],
-                [-0.14, 0, 0],
-                [-0.14, 0, 0],
+                [-0.105, 0, 0],
+                [-0.105, 0, 0],
+                [-0.105, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.09, 0, 0],
+                [0.0675, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0]
               ],
               "left": [
                 [0, 0, 0],
                 [0, 0, 0],
-                [-0.09, 0, 0],
+                [-0.0675, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.14, 0, 0],
-                [0.14, 0, 0],
-                [0.14, 0, 0],
+                [0.105, 0, 0],
+                [0.105, 0, 0],
+                [0.105, 0, 0],
                 [0, 0, 0]
               ]
             }
@@ -716,17 +716,17 @@
           },
           "pose": {
             "sway": "swing * .18 * strength",
-            "rightStep": "positiveSquare(0) * .42 * strength",
-            "leftStep": "positiveSquare(-(0)) * .42 * strength",
+            "rightStep": "(positiveSquare(0) * .42 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-(0)) * .42 * strength) * 0.75",
             "x": "swing * 0 * strength",
             "y": 0,
             "yaw": "(-.09 * swing) * strength"
           },
           "feet": {
-            "lift": 0.022,
+            "lift": 0.0165,
             "right": [
               [0, 0, 0],
-              [-0.024, 0.19, 0.23],
+              [-0.018, 0.1425, 0.1725],
               [0, 0, 0],
               [0, 0, 0],
               [0, 0, 0]
@@ -735,17 +735,17 @@
               [0, 0, 0],
               [0, 0, 0],
               [0, 0, 0],
-              [0.024, 0.19, 0.23],
+              [0.018, 0.1425, 0.1725],
               [0, 0, 0]
             ]
           },
           "ground": {
             "beats": 16,
-            "lift": 0.035,
+            "lift": 0.02625,
             "track": {
               "right": [
                 [0, 0, 0],
-                [-0.015, 0.18, 0.17],
+                [-0.01125, 0.135, 0.1275],
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0]
@@ -754,7 +754,7 @@
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0.015, 0.18, 0.17],
+                [0.01125, 0.135, 0.1275],
                 [0, 0, 0]
               ]
             }
@@ -801,19 +801,19 @@
           },
           "pose": {
             "sway": "switchSide * .18 * strength",
-            "rightStep": "positiveSquare(0) * .42 * strength",
-            "leftStep": "positiveSquare(-(0)) * .42 * strength",
+            "rightStep": "(positiveSquare(0) * .42 * strength) * 0.75",
+            "leftStep": "(positiveSquare(-(0)) * .42 * strength) * 0.75",
             "x": "switchSide * 0 * strength",
             "y": 0,
             "yaw": "(.18 * switchSide) * strength"
           },
           "feet": {
-            "lift": 0.06,
+            "lift": 0.045,
             "right": [
               [0, 0, 0],
-              [0, 0, 0.22],
+              [0, 0, 0.165],
               [0, 0, 0],
-              [0, 0, -0.17],
+              [0, 0, -0.1275],
               [0, 0, 0],
               [0, 0, 0],
               [0, 0, 0],
@@ -826,21 +826,21 @@
               [0, 0, 0],
               [0, 0, 0],
               [0, 0, 0],
-              [0, 0, 0.22],
+              [0, 0, 0.165],
               [0, 0, 0],
-              [0, 0, -0.17],
+              [0, 0, -0.1275],
               [0, 0, 0]
             ]
           },
           "ground": {
             "beats": 16,
-            "lift": 0.1,
+            "lift": 0.075,
             "track": {
               "right": [
                 [0, 0, 0],
-                [0, 0, 0.18],
+                [0, 0, 0.135],
                 [0, 0, 0],
-                [0, 0, -0.12],
+                [0, 0, -0.09],
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
@@ -853,9 +853,9 @@
                 [0, 0, 0],
                 [0, 0, 0],
                 [0, 0, 0],
-                [0, 0, 0.18],
+                [0, 0, 0.135],
                 [0, 0, 0],
-                [0, 0, -0.12],
+                [0, 0, -0.09],
                 [0, 0, 0]
               ]
             }

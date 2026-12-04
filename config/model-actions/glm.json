@@ -51,13 +51,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -67,6 +67,23 @@
             0,
             0
           ]
+        }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045
+            }
+          }
         }
       }
     },
@@ -75,13 +92,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -92,6 +109,23 @@
             0
           ]
         }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045
+            }
+          }
+        }
       }
     },
     "dance-spin": {
@@ -99,13 +133,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25,
           "beats": 12
@@ -117,6 +151,25 @@
             0
           ]
         }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.03,
+              "beats": 12,
+              "pitch": 0
+            }
+          }
+        }
       }
     },
     "dance-bounce": {
@@ -124,13 +177,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -140,6 +193,23 @@
             0,
             0
           ]
+        }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045
+            }
+          }
         }
       }
     },
@@ -148,13 +218,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -164,6 +234,23 @@
             0,
             0
           ]
+        }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045
+            }
+          }
         }
       }
     },
@@ -172,13 +259,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -188,6 +275,23 @@
             0,
             0
           ]
+        }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045
+            }
+          }
         }
       }
     },
@@ -196,13 +300,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -212,6 +316,23 @@
             0,
             0
           ]
+        }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045
+            }
+          }
         }
       }
     },
@@ -220,13 +341,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -236,6 +357,23 @@
             0,
             0
           ]
+        }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045
+            }
+          }
         }
       }
     },
@@ -244,13 +382,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -261,6 +399,79 @@
             0
           ]
         }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045,
+              "track": {
+                "right": [
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    -0.01125,
+                    0.03375,
+                    0.1275
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ]
+                ],
+                "left": [
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    0.01125,
+                    0.03375,
+                    0.1275
+                  ],
+                  [
+                    0,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "dance-front-back": {
@@ -268,13 +479,13 @@
         "feet": {
           "enabled": true,
           "stride": 0.3,
-          "lift": 0.06,
+          "lift": 0.045,
           "sink": 0.003,
           "sinkPulse": 0.001,
           "bounce": 0.003,
           "weightShift": 0.012,
           "advance": 0.12,
-          "maxKneeBend": 100,
+          "maxKneeBend": 40,
           "stepPitch": 0,
           "footYawLimit": 25
         },
@@ -284,6 +495,23 @@
             0,
             0
           ]
+        }
+      },
+      "shared": {
+        "animation": {
+          "strideScale": 0.3,
+          "dance": {
+            "bones": {
+              "hips": [
+                0,
+                0,
+                0
+              ]
+            },
+            "ground": {
+              "lift": 0.045
+            }
+          }
         }
       }
     }
