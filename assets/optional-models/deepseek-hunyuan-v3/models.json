@@ -1,8 +1,8 @@
 [
   {
     "file": "DeepSeek-Swimwear-Hunyuan-V3.vrm",
-    "bytes": 76969820,
-    "sha256": "df9770d764203fd25bc58c3b228c34dbb30c1b0a539c68fc303cac9f6257046b",
+    "bytes": 76965268,
+    "sha256": "b31f8fb96ae1e924989526956059b6243cb8bcba31411dee049b0ba3bcd65680",
     "sourceIdentity": "assets/optional-models/deepseek-reference-v2/DeepSeek-Swimwear-Reference-V2.vrm",
     "bodyGenerator": {
       "model": "Tencent-Hunyuan/Hunyuan3D-2mv",
@@ -63,7 +63,9 @@
       "legsAndTorsoTextureUnchanged": true,
       "closedBodySurface": true,
       "consistentBodyFaceDirections": true,
-      "boundedStretchForearmRoll": true
+      "boundedStretchForearmRoll": true,
+      "exposedChestSkinHasNoSwimsuitArtwork": true,
+      "swimsuitArtworkPreserved": true
     },
     "status": "preview",
     "sourceCommit": "4d5afbfdbfc987108d065a0410671e54c5e0c752",
@@ -130,6 +132,16 @@
         "newCapFaces": 12,
         "torsoTextureAndSkeletonUnchanged": true
       }
+    },
+    "chestSkinProjectionRepair": {
+      "version": 1,
+      "kind": "remove-artwork-from-exposed-chest-skin",
+      "changedTexels": 9676,
+      "artworkTexels": 6294,
+      "originalTextureSha256": "43d07b0f4cc75d3bfccdec5d6ec139adeecba0edb4b3072ae5f7d2fe6576e49f",
+      "textureSha256": "fea6ca09bbd26db5b936d67324d4b9e126fd7ab72fdb416f975f4758e0ea1217",
+      "geometryUvsSkinningAndExpressionsUnchanged": true,
+      "swimsuitArtworkPreserved": true
     }
   },
   {
