@@ -36,6 +36,7 @@ for (const [id, name] of [['05_GLM_V1', 'GLM'], ['03_GPT_V2', 'GPT']]) {
   test(`${name} keeps alternating real steps without locking its lower body`, async () => {
     const f = await fixture(id);
     const rest = ['right', 'left'].map(side => f.rig[side + 'Foot'].getWorldPosition(new Vector3()));
+    let maximumBend = 0;
     const lifts = [0, 0], movements = [0, 0];
     for (const action of dances) for (let frame = 1; frame < 32; frame++) {
       const parameters = windowsMotionForModel(windowsMotionParameters(action), name);
@@ -44,12 +45,19 @@ for (const [id, name] of [['05_GLM_V1', 'GLM'], ['03_GPT_V2', 'GPT']]) {
       assert.ok(contacts);
       for (const [index, side] of ['right', 'left'].entries()) {
         const foot = f.rig[side + 'Foot'].getWorldPosition(new Vector3());
+        if (name === 'GLM') {
+          const upper = f.vrm.humanoid.getRawBoneNode(side + 'UpperLeg').getWorldPosition(new Vector3());
+          const knee = f.vrm.humanoid.getRawBoneNode(side + 'LowerLeg').getWorldPosition(new Vector3());
+          const ankle = f.vrm.humanoid.getRawBoneNode(side + 'Foot').getWorldPosition(new Vector3());
+          maximumBend = Math.max(maximumBend, 180 - upper.sub(knee).angleTo(ankle.sub(knee)) * 180 / Math.PI);
+        }
         lifts[index] = Math.max(lifts[index], foot.y - rest[index].y);
         movements[index] = Math.max(movements[index], foot.distanceTo(rest[index]));
       }
     }
     assert.ok(lifts.every(height => height > f.footwork.legLength * .01), 'both feet must leave the floor');
     assert.ok(movements.every(distance => distance > f.footwork.legLength * .05), 'both legs must really step');
+    if (name === 'GLM') assert.ok(maximumBend < 40.5, `GLM folds its leg by ${maximumBend.toFixed(1)} degrees`);
     const turn = windowsMotionForModel(windowsMotionParameters('dance-spin'), name);
     assert.equal(sampleWindowsMotion(turn, turn.seconds, turn.seconds).yaw, Math.PI * 2);
   });

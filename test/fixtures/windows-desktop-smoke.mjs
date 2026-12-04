@@ -126,6 +126,25 @@ async function verify() {
   const firstSettings = await until(() => BrowserWindow.getAllWindows().find(window =>
     window.webContents.getURL() === 'va-app://desktop/settings.html'), 'first settings window');
   await until(() => firstSettings.isVisible(), 'settings visible on the first open');
+  const originalGalleryModel = (await command({ type: 'status' })).model.path;
+  await firstSettings.webContents.executeJavaScript("document.getElementById('tab-models').click()");
+  await until(() => firstSettings.webContents.executeJavaScript(
+    "!!document.querySelector('#gallery-list [data-use=\"03_GPT_V2\"]')"), 'direct model selection buttons');
+  assert.equal(await firstSettings.webContents.executeJavaScript(
+    "!!document.getElementById('gallery-link') || !!document.querySelector('[data-gallery-provider]')"), false);
+  assert.equal(await firstSettings.webContents.executeJavaScript(
+    "document.querySelectorAll('#gallery-stage canvas').length"), 0);
+  await firstSettings.webContents.executeJavaScript(
+    "document.querySelector('#gallery-list [data-use=\"03_GPT_V2\"]').click()");
+  await until(async () => (await command({ type: 'status' })).model.path.includes('03_GPT_V2'), 'direct model switch');
+  await until(() => firstSettings.webContents.executeJavaScript(
+    "!document.querySelector('#gallery-list [data-use=\"03_GPT_V2\"]').disabled"), 'direct model switch completed');
+  assert.equal(await firstSettings.webContents.executeJavaScript(
+    "document.querySelectorAll('#gallery-stage canvas').length"), 0, 'direct selection does not load a preview');
+  assert.match(await firstSettings.webContents.executeJavaScript(
+    "window.va.modelLibrary('use-pack', 'not-a-library-model').then(() => '', error => error.message)"), /模型/);
+  assert.ok((await command({ type: 'status' })).model.path.includes('03_GPT_V2'));
+  await command({ type: 'model', path: originalGalleryModel });
   firstSettings.close();
   await until(() => firstSettings.isDestroyed(), 'settings closed');
 
@@ -278,7 +297,7 @@ async function verify() {
   assert.equal((await configRun('system-captions-status')).phase, 'idle');
   await until(() => evaluate("document.querySelector('#speech-recognition-form [name=language]')?.value === 'en-US'"), 'Windows recognition language setting');
   await until(() => evaluate("!!document.getElementById('windows-music-form')"), 'music model settings');
-  assert.equal(await evaluate("document.getElementById('character').hidden"), true);
+  assert.equal(await evaluate("document.getElementById('character')"), null);
   await command({ type: 'configuration', operation: 'set', target: 'agent', value: {
     mode: 'local', localAgent: { provider: 'deepseekharness' },
   } });

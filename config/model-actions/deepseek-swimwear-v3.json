@@ -1,7 +1,7 @@
 {
-  "model": "DeepSeek - Swimwear Hunyuan V3",
+  "model": "DeepSeek - Swimwear Hunyuan V3 Draft",
   "windowsAliases": [
-    "DeepSeek - Swimwear Hunyuan V3 Draft"
+    "DeepSeek - Swimwear Hunyuan V3"
   ],
   "actions": {
     "idle": {
@@ -16,7 +16,150 @@
     },
     "idle-stretch": {
       "windows": {
-        "wristTwist": 0.8
+        "wristTwist": 0,
+        "hands": {
+          "arms": {
+            "right": {
+              "wristWeight": 1,
+              "endAnchor": "shoulder",
+              "endTarget": [
+                -0.1,
+                0.95,
+                0.04
+              ],
+              "endFingers": [
+                1,
+                0.15,
+                0
+              ],
+              "endPalm": [
+                0,
+                1,
+                0.12
+              ]
+            },
+            "left": {
+              "wristWeight": 1,
+              "endAnchor": "shoulder",
+              "endTarget": [
+                0.1,
+                0.95,
+                -0.025
+              ],
+              "endFingers": [
+                -1,
+                0.15,
+                0
+              ],
+              "endPalm": [
+                0,
+                1,
+                0.12
+              ]
+            }
+          }
+        }
+      },
+      "shared": {
+        "animation": {
+          "hand": {
+            "mode": "aim",
+            "frequency": 0,
+            "release": [
+              0.12,
+              0.28
+            ],
+            "right": {
+              "from": {
+                "anchor": "shoulder",
+                "offset": [
+                  -0.42,
+                  0.3,
+                  0.08
+                ]
+              },
+              "to": {
+                "anchor": "shoulder",
+                "offset": [
+                  -0.1,
+                  0.95,
+                  0.04
+                ]
+              },
+              "bend": [
+                -1,
+                0.12,
+                -0.2
+              ],
+              "fingers": [
+                0.1,
+                1,
+                0
+              ],
+              "palm": [
+                0,
+                0,
+                1
+              ],
+              "roll": false,
+              "fingerRelease": [
+                0.9,
+                -0.85,
+                0
+              ],
+              "palmRelease": [
+                0,
+                1,
+                -0.88
+              ]
+            },
+            "left": {
+              "from": {
+                "anchor": "shoulder",
+                "offset": [
+                  0.42,
+                  0.3,
+                  0.08
+                ]
+              },
+              "to": {
+                "anchor": "shoulder",
+                "offset": [
+                  0.1,
+                  0.95,
+                  -0.025
+                ]
+              },
+              "bend": [
+                1,
+                0.12,
+                -0.2
+              ],
+              "fingers": [
+                -0.1,
+                1,
+                0
+              ],
+              "palm": [
+                0,
+                0,
+                1
+              ],
+              "roll": false,
+              "fingerRelease": [
+                -0.9,
+                -0.85,
+                0
+              ],
+              "palmRelease": [
+                0,
+                1,
+                -0.88
+              ]
+            }
+          }
+        },
+        "wristRoll": 0.3
       }
     },
     "idle-shift": {

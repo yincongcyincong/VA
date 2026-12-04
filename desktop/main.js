@@ -809,6 +809,11 @@ ipcMain.handle('va:model-library', async (event, operation, value) => {
       return modelLibrary.importPack(folder, path => changeModel(path, true));
     }
     case 'release': return dropGalleryPreview();
+    case 'use-pack': {
+      const model = await modelLibrary.preview(value);
+      if (!settingsAuthorized(event)) throw new Error('无效的模型库请求。');
+      return changeModel(model.path === defaultModelPath ? null : model.path);
+    }
     case 'use': {
       if (!galleryPreview || value !== galleryPreview.url) {
         throw new ControlError('MODEL_LIBRARY', '请重新预览要使用的模型。');

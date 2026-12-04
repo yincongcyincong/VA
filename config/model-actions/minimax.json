@@ -10,7 +10,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -39,7 +39,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -68,7 +68,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -97,7 +97,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -205,7 +205,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -228,7 +228,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -251,7 +251,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -274,7 +274,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -297,7 +297,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,
@@ -320,7 +320,7 @@
       "windows": {
         "feet": {
           "stride": 0.4,
-          "lift": 0.16,
+          "lift": 0.12,
           "sink": 0.008,
           "sinkPulse": 0.003,
           "bounce": 0.008,

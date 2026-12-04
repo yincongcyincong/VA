@@ -37,7 +37,7 @@
 | `motion` | 选择预设基底，例如 `wave` 或 `dance-side`。新动作省略时以 `idle` 为底。程序采样按原预设时长缩放到本次时长。 |
 | `clip`、`expression`、`dialogue` | 模型内置动画片段、默认表情编号、动作台词。片段和骨骼名称可在 `va model --json` 中查找。 |
 | `bones` | 固定的局部 XYZ 角度偏移，单位为度，叠加在求解和关键帧之后。 |
-| `armBase`、`wristRoll` | `armBase: "idle"` 采用待机手臂并关闭程序手部引导，`"motion"` 使用动作手臂。 `wristRoll` 为 0 到 1 的前臂分担比例，保留手掌朝向。 |
+| `armBase`、`wristRoll` | `armBase: "idle"` 采用待机手臂并关闭程序手部引导，`"motion"` 使用动作手臂。 `wristRoll` 为 0 到 1 的前臂分担比例，保留手掌朝向；显式设置时替代模型的自动分担，`0` 表示关闭。 |
 | `timeline` | 关键帧时间轴，包含 `keyframes` 和可选的 `fadeIn`、`fadeOut`。 |
 | `animation`、`models` | 程序动作参数和按模型的覆盖。 |
 

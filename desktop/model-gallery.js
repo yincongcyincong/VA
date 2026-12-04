@@ -27,7 +27,7 @@ function errorText(error) {
 function syncButtons() {
   local.disabled = importPack.disabled = busy;
   use.disabled = busy || !selected;
-  for (const button of list.querySelectorAll('[data-preview]')) button.disabled = busy;
+  for (const button of list.querySelectorAll('[data-preview], [data-use]')) button.disabled = busy;
 }
 
 function clearPreview() {
@@ -38,11 +38,6 @@ function clearPreview() {
   byId('gallery-placeholder').hidden = false;
   byId('gallery-controls').hidden = true;
   syncButtons();
-}
-
-async function openPage(operation, value) {
-  try { await call(operation, value); }
-  catch (error) { setText(status, errorText(error)); }
 }
 
 function button(text, click) {
@@ -78,7 +73,13 @@ function renderList() {
     const preview = button('预览', () => void showPreview(() => call('preview-pack', model.id),
       () => t('正在加载 {0}…', model.builtIn ? t(model.label) : model.label)));
     preview.dataset.preview = '';
-    item.append(title, info, preview);
+    const activate = button('设置', () => void useModel('use-pack', model.id));
+    activate.className = 'primary';
+    activate.dataset.use = model.id;
+    const controls = document.createElement('div');
+    controls.className = 'gallery-item-actions';
+    controls.append(preview, activate);
+    item.append(title, info, controls);
     list.append(item);
   }
   syncButtons();
@@ -163,14 +164,14 @@ importPack.addEventListener('click', async () => {
     }
   }
 });
-use.addEventListener('click', async () => {
-  if (!selected || busy) return;
+async function useModel(operation, value) {
+  if (busy) return;
   const current = revision;
   busy = true;
   syncButtons();
   setText(status, '正在检测并更换桌面角色…');
   try {
-    const model = await call('use', selected.url);
+    const model = await call(operation, value);
     if (current === revision) setText(status, '已设为桌面角色 · {0}', model.name);
   } catch (error) {
     if (current === revision) setText(status, errorText(error));
@@ -180,15 +181,11 @@ use.addEventListener('click', async () => {
       syncButtons();
     }
   }
+}
+use.addEventListener('click', () => {
+  if (selected) void useModel('use', selected.url);
 });
 
-for (const choice of panel.querySelectorAll('[data-gallery-provider]')) {
-  choice.addEventListener('click', () => void openPage('provider', choice.dataset.galleryProvider));
-}
-byId('gallery-link').addEventListener('submit', event => {
-  event.preventDefault();
-  void openPage('link', event.currentTarget.elements.url.value);
-});
 function syncPanel() {
   if (panel.hidden) {
     revision++;

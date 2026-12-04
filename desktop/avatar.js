@@ -511,8 +511,8 @@ export async function loadAvatar(stage, model) {
       if (windowsHands) windowsHands.apply(windowsParameters().hands, motionTime, strength, progress);
       else handGestures.apply(animation.hand, motionTime, strength, duration || length);
     }
-    if (windowsHands && procedural && !offsets && windowsParameters().wristTwist) windowsHands.stabilizeWrists(windowsParameters().wristTwist);
-    if (procedural && stabilizeWrists && !offsets) handGestures.stabilizeWrists();
+    if (windowsHands && procedural && !offsets && wristRoll === undefined && windowsParameters().wristTwist) windowsHands.stabilizeWrists(windowsParameters().wristTwist);
+    if (procedural && stabilizeWrists && !offsets && wristRoll === undefined) handGestures.stabilizeWrists();
 
     const fade = 1 - Math.exp(-dt * 19);
     const blinkTime = now % 4.6;

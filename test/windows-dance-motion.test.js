@@ -40,7 +40,7 @@ test('every Windows dance includes both legs, maintains support, and removes fre
       rightLift = Math.max(rightLift, pose.feet.right[1]);
       leftLift = Math.max(leftLift, pose.feet.left[1]);
     }
-    assert.ok(rightLift > .08 && leftLift > .08, action + ' must visibly lift both legs');
+    assert.ok(rightLift > .05 && leftLift > .05, action + ' must visibly lift both legs with smaller steps');
   }
 });
 
