@@ -509,8 +509,8 @@
         "step": "cos(beat)",
         "sway": "phaseSway * .56 * strength",
         "pulse": "sin(beat * 2) * .36 * strength",
-        "rightStep": "max(0, step) ** 2 * .68 * strength",
-        "leftStep": "max(0, -step) ** 2 * .68 * strength",
+        "rightStep": "(max(0, step) ** 2 * .68 * strength) * 0.75",
+        "leftStep": "(max(0, -step) ** 2 * .68 * strength) * 0.75",
         "rightLift": "(.46 + phaseSway * .14) * strength",
         "leftLift": "(.46 - phaseSway * .14) * strength",
         "danceX": 0,
@@ -525,7 +525,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 16,
-        "lift": 0.11,
+        "lift": 0.0825,
         "stride": 1,
         "track": {
           "right": [
@@ -535,9 +535,9 @@
               0
             ],
             [
-              -0.045,
+              -0.03375,
               0,
-              0.08
+              0.06
             ],
             [
               0,
@@ -572,9 +572,9 @@
               0
             ],
             [
-              0.045,
+              0.03375,
               0,
-              0.08
+              0.06
             ],
             [
               0,
@@ -584,7 +584,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -622,8 +622,8 @@
         "step": "cos(beat * pi / 2)",
         "sway": "stride * .68 * strength",
         "pulse": "step * .42 * strength",
-        "rightStep": "max(0, step) ** 2 * .95 * strength",
-        "leftStep": "max(0, -step) ** 2 * .95 * strength",
+        "rightStep": "(max(0, step) ** 2 * .95 * strength) * 0.75",
+        "leftStep": "(max(0, -step) ** 2 * .95 * strength) * 0.75",
         "rightLift": "(.38 + stride * .25) * strength",
         "leftLift": "(.38 - stride * .25) * strength",
         "danceX": 0,
@@ -638,7 +638,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 16,
-        "lift": 0.095,
+        "lift": 0.07125,
         "stride": 1,
         "track": {
           "right": [
@@ -648,22 +648,17 @@
               0
             ],
             [
-              -0.14,
+              -0.105,
               0,
               0
             ],
             [
-              -0.14,
+              -0.105,
               0,
               0
             ],
             [
-              -0.14,
-              0,
-              0
-            ],
-            [
-              0,
+              -0.105,
               0,
               0
             ],
@@ -673,7 +668,12 @@
               0
             ],
             [
-              0.09,
+              0,
+              0,
+              0
+            ],
+            [
+              0.0675,
               0,
               0
             ],
@@ -700,7 +700,7 @@
               0
             ],
             [
-              -0.09,
+              -0.0675,
               0,
               0
             ],
@@ -715,17 +715,17 @@
               0
             ],
             [
-              0.14,
+              0.105,
               0,
               0
             ],
             [
-              0.14,
+              0.105,
               0,
               0
             ],
             [
-              0.14,
+              0.105,
               0,
               0
             ],
@@ -737,7 +737,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -776,8 +776,8 @@
         "flourish": "sin(pi * turnProgress)",
         "sway": "step * .12 * strength",
         "pulse": "cos(beat) * .22 * strength",
-        "rightStep": "max(0, step) ** 2 * .52 * strength",
-        "leftStep": "max(0, -step) ** 2 * .52 * strength",
+        "rightStep": "(max(0, step) ** 2 * .52 * strength) * 0.75",
+        "leftStep": "(max(0, -step) ** 2 * .52 * strength) * 0.75",
         "rightLift": "(.34 + flourish * .32) * strength",
         "leftLift": "(.34 - flourish * .15) * strength",
         "danceX": 0,
@@ -793,7 +793,7 @@
         "enabled": true,
         "mode": "turn",
         "beats": 16,
-        "lift": 0.09,
+        "lift": 0.0675,
         "stride": 1,
         "track": {
           "right": [
@@ -852,7 +852,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.1,
+        "stepPitch": 0.075,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -892,8 +892,8 @@
         "swing": "sin(beat * .5)",
         "sway": "swing * .26 * strength",
         "pulse": "cos(beat) * .50 * strength",
-        "rightStep": "bend * .62 * strength",
-        "leftStep": "bend * .62 * strength",
+        "rightStep": "(bend * .62 * strength) * 0.75",
+        "leftStep": "(bend * .62 * strength) * 0.75",
         "rightLift": "(.44 + swing * .27 + jump * .11) * strength",
         "leftLift": "(.44 - swing * .27 + jump * .11) * strength",
         "danceX": 0,
@@ -908,7 +908,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 16,
-        "lift": 0.09,
+        "lift": 0.0675,
         "stride": 1,
         "track": {
           "right": [
@@ -920,7 +920,7 @@
             [
               0,
               0,
-              0.04
+              0.03
             ],
             [
               0,
@@ -957,7 +957,7 @@
             [
               0,
               0,
-              0.04
+              0.03
             ],
             [
               0,
@@ -967,7 +967,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -1005,8 +1005,8 @@
         "step": "cos(beat)",
         "hip": "sin(beat - .38)",
         "sway": "phaseSway * .18 * strength",
-        "rightStep": "max(0, step) ** 2 * .42 * strength",
-        "leftStep": "positiveSquare(-(step)) * .42 * strength",
+        "rightStep": "(max(0, step) ** 2 * .42 * strength) * 0.75",
+        "leftStep": "(positiveSquare(-(step)) * .42 * strength) * 0.75",
         "danceX": 0,
         "danceY": 0,
         "danceYaw": "max(-.30, min(.30, (.15 * phaseSway * strength)))"
@@ -1071,7 +1071,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 16,
-        "lift": 0.085,
+        "lift": 0.06375,
         "stride": 1,
         "track": {
           "right": [
@@ -1081,7 +1081,7 @@
               0
             ],
             [
-              -0.07,
+              -0.0525,
               0,
               0
             ],
@@ -1118,7 +1118,7 @@
               0
             ],
             [
-              0.07,
+              0.0525,
               0,
               0
             ],
@@ -1130,7 +1130,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -1165,8 +1165,8 @@
         "armOpening": 0.68,
         "beat": "time * (2 * pi) * .42",
         "sway": "sin(beat - (.8)) * .18 * strength",
-        "rightStep": "positiveSquare(cos(beat)) * .42 * strength",
-        "leftStep": "positiveSquare(-(cos(beat))) * .42 * strength",
+        "rightStep": "(positiveSquare(cos(beat)) * .42 * strength) * 0.75",
+        "leftStep": "(positiveSquare(-(cos(beat))) * .42 * strength) * 0.75",
         "danceX": 0,
         "danceY": 0,
         "danceYaw": "max(-.30, min(.30, (.13 * sin(beat - (.6)) * strength)))"
@@ -1226,7 +1226,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 12,
-        "lift": 0.09,
+        "lift": 0.0675,
         "stride": 1,
         "track": {
           "right": [
@@ -1236,9 +1236,9 @@
               0
             ],
             [
-              -0.035,
+              -0.02625,
               0,
-              -0.08
+              -0.06
             ],
             [
               0,
@@ -1273,9 +1273,9 @@
               0
             ],
             [
-              0.035,
+              0.02625,
               0,
-              -0.08
+              -0.06
             ],
             [
               0,
@@ -1285,7 +1285,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -1323,8 +1323,8 @@
         "step": "cos(beat * 2)",
         "reach": "sin(beat - .45)",
         "sway": "turn * .18 * strength",
-        "rightStep": "max(0, step) ** 2 * .42 * strength",
-        "leftStep": "positiveSquare(-(step)) * .42 * strength",
+        "rightStep": "(max(0, step) ** 2 * .42 * strength) * 0.75",
+        "leftStep": "(positiveSquare(-(step)) * .42 * strength) * 0.75",
         "danceX": 0,
         "danceY": 0,
         "danceYaw": "max(-.30, min(.30, (1.02 * turn * strength)))"
@@ -1389,7 +1389,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 16,
-        "lift": 0.1,
+        "lift": 0.075,
         "stride": 1,
         "track": {
           "right": [
@@ -1399,9 +1399,9 @@
               0
             ],
             [
-              -0.05,
+              -0.0375,
               0,
-              -0.09
+              -0.0675
             ],
             [
               0,
@@ -1436,9 +1436,9 @@
               0
             ],
             [
-              0.05,
+              0.0375,
               0,
-              -0.09
+              -0.0675
             ],
             [
               0,
@@ -1448,7 +1448,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -1485,8 +1485,8 @@
         "sweep": "-sin(beat * pi / 4)",
         "accent": "sin(beat * pi)",
         "sway": "sweep * .18 * strength",
-        "rightStep": "max(0, 0) ** 2 * .42 * strength",
-        "leftStep": "positiveSquare(-(0)) * .42 * strength",
+        "rightStep": "(max(0, 0) ** 2 * .42 * strength) * 0.75",
+        "leftStep": "(positiveSquare(-(0)) * .42 * strength) * 0.75",
         "danceX": 0,
         "danceY": 0,
         "danceYaw": "max(-.30, min(.30, (sweep * .13 * strength)))"
@@ -1546,7 +1546,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 16,
-        "lift": 0.095,
+        "lift": 0.07125,
         "stride": 1,
         "track": {
           "right": [
@@ -1556,22 +1556,17 @@
               0
             ],
             [
-              -0.14,
+              -0.105,
               0,
               0
             ],
             [
-              -0.14,
+              -0.105,
               0,
               0
             ],
             [
-              -0.14,
-              0,
-              0
-            ],
-            [
-              0,
+              -0.105,
               0,
               0
             ],
@@ -1581,7 +1576,12 @@
               0
             ],
             [
-              0.09,
+              0,
+              0,
+              0
+            ],
+            [
+              0.0675,
               0,
               0
             ],
@@ -1608,7 +1608,7 @@
               0
             ],
             [
-              -0.09,
+              -0.0675,
               0,
               0
             ],
@@ -1623,17 +1623,17 @@
               0
             ],
             [
-              0.14,
+              0.105,
               0,
               0
             ],
             [
-              0.14,
+              0.105,
               0,
               0
             ],
             [
-              0.14,
+              0.105,
               0,
               0
             ],
@@ -1645,7 +1645,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -1681,8 +1681,8 @@
         "beat": "time / .40",
         "swing": "sin(beat * pi / 2)",
         "sway": "swing * .18 * strength",
-        "rightStep": "max(0, 0) ** 2 * .42 * strength",
-        "leftStep": "positiveSquare(-(0)) * .42 * strength",
+        "rightStep": "(max(0, 0) ** 2 * .42 * strength) * 0.75",
+        "leftStep": "(positiveSquare(-(0)) * .42 * strength) * 0.75",
         "danceX": 0,
         "danceY": 0,
         "danceYaw": "max(-.30, min(.30, (-.09 * swing * strength)))"
@@ -1732,7 +1732,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 16,
-        "lift": 0.035,
+        "lift": 0.02625,
         "stride": 1,
         "track": {
           "right": [
@@ -1742,9 +1742,9 @@
               0
             ],
             [
-              -0.015,
-              0.18,
-              0.17
+              -0.01125,
+              0.135,
+              0.1275
             ],
             [
               0,
@@ -1779,9 +1779,9 @@
               0
             ],
             [
-              0.015,
-              0.18,
-              0.17
+              0.01125,
+              0.135,
+              0.1275
             ],
             [
               0,
@@ -1791,7 +1791,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,
@@ -1828,8 +1828,8 @@
         "switchSide": "sin(beat * pi / 4)",
         "reach": "sin(beat * pi / 2)",
         "sway": "switchSide * .18 * strength",
-        "rightStep": "max(0, 0) ** 2 * .42 * strength",
-        "leftStep": "positiveSquare(-(0)) * .42 * strength",
+        "rightStep": "(max(0, 0) ** 2 * .42 * strength) * 0.75",
+        "leftStep": "(positiveSquare(-(0)) * .42 * strength) * 0.75",
         "danceX": 0,
         "danceY": 0,
         "danceYaw": "max(-.30, min(.30, (.18 * switchSide * strength)))"
@@ -1894,7 +1894,7 @@
         "enabled": true,
         "mode": "steps",
         "beats": 16,
-        "lift": 0.1,
+        "lift": 0.075,
         "stride": 1,
         "track": {
           "right": [
@@ -1906,7 +1906,7 @@
             [
               0,
               0,
-              0.18
+              0.135
             ],
             [
               0,
@@ -1916,7 +1916,7 @@
             [
               0,
               0,
-              -0.12
+              -0.09
             ],
             [
               0,
@@ -1973,7 +1973,7 @@
             [
               0,
               0,
-              0.18
+              0.135
             ],
             [
               0,
@@ -1983,7 +1983,7 @@
             [
               0,
               0,
-              -0.12
+              -0.09
             ],
             [
               0,
@@ -1993,7 +1993,7 @@
           ]
         },
         "turn": 6.283185307179586,
-        "stepPitch": 0.12,
+        "stepPitch": 0.09,
         "balanceHeight": 0.04,
         "balanceWeight": 0.45,
         "weightShift": 0.075,

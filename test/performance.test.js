@@ -325,10 +325,10 @@ test('dance steps have bounded lift and movement while the spin still completes 
 });
 
 test('full-body dances move one foot at a time and land on the beat', () => {
-  const routines = [['dance-step-touch', .45, 0, -.19], ['dance-knee-lift', .4, 1, .19], ['dance-front-back', .45, 2, .22]];
+  const routines = [['dance-step-touch', .45, 0, -.1425], ['dance-knee-lift', .4, 1, .1425], ['dance-front-back', .45, 2, .165]];
   for (const [motion, beat, axis, firstStep] of routines) {
     const mid = danceMotion(motion, beat / 2, 1).feet;
-    assert.ok(mid.right[1] > .04, motion);
+    assert.ok(mid.right[1] > .03, motion);
     assert.equal(mid.left[1], 0, motion);
     const contact = danceMotion(motion, beat, 1).feet;
     assert.equal(contact.right[axis], firstStep);

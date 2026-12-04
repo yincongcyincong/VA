@@ -69,12 +69,7 @@ export function prepareWindowsSystemCaptions(initial) {
 }
 
 export function prepareWindowsSettings() {
-  const legacy = document.getElementById('character')?.closest('.card');
-  if (legacy) {
-    setText(legacy.querySelector('h2'), '动作与朗读');
-    setText(legacy.querySelector('p'), '动作静默播放，回复单独朗读，两者可以同时进行。控制条的「停止朗读」保留正在播放的动作。');
-    document.getElementById('character').hidden = true;
-  }
+  document.getElementById('character')?.closest('.card')?.remove();
 }
 
 export function renderWindowsMusic(config) {

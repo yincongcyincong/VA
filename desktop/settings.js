@@ -46,8 +46,6 @@ const recognitionForm = document.getElementById('speech-recognition-form');
 const agentMicLanguage = document.getElementById('agent-mic-language');
 const modelSummary = document.getElementById('model-summary');
 const modelStatus = document.getElementById('model-status');
-const modelFile = document.getElementById('model-file');
-const modelCheck = document.getElementById('model-check');
 const modelCapabilities = document.getElementById('model-capabilities');
 const performanceCategories = document.getElementById('performance-categories');
 const performanceActions = document.getElementById('performance-actions');
@@ -62,8 +60,6 @@ const rolePromptSave = rolePromptForm.querySelector('button[type=submit]');
 const rolePromptStatus = document.getElementById('role-prompt-status');
 let lastName;
 let lastRolePrompt;
-let modelPending = false;
-let inspectedModel;
 let actionCatalog;
 let actionReady = false;
 let catalogKey;
@@ -223,13 +219,9 @@ function render(settings) {
     const mode = modes[model.mode] ?? '';
     setText(modelSummary, () => [model.name, model.format.toUpperCase(), t(mode),
       model.animationCount ? t('{0} 段动画', model.animationCount) : ''].filter(Boolean).join(' · '));
-    modelFile.disabled = modelCheck.disabled = modelPending;
-    renderModelReport(inspectedModel ?? model);
-    if (!modelPending) {
-      const report = inspectedModel ?? model;
-      setText(modelStatus, () => [inspectedModel ? t('检测通过 · {0}', report.name) : report.checked && t('已通过显示检测'),
-        report.textureWarning && t('部分贴图或材质缺失'), model.warning && t(model.warning)].filter(Boolean).join(' · '));
-    }
+    renderModelReport(model);
+    setText(modelStatus, () => [model.checked && t('已通过显示检测'),
+      model.textureWarning && t('部分贴图或材质缺失'), model.warning && t(model.warning)].filter(Boolean).join(' · '));
     renderPerformance(settings.performance, model.checked);
   }
   if (languageChanged) renderSystemVoices();
@@ -741,24 +733,6 @@ async function prepareSystemCaptions() {
 void prepareSystemCaptions().catch(console.error);
 await update();
 await updateVoice();
-
-async function pickModel(checkOnly) {
-  modelPending = modelFile.disabled = modelCheck.disabled = true;
-  setText(modelStatus, '正在检测模型…');
-  let errorMessage;
-  try {
-    const report = await window.va.chooseModel(checkOnly);
-    if (report) inspectedModel = checkOnly ? report : undefined;
-  } catch (error) {
-    errorMessage = error.message.replace(/^Error invoking remote method '[^']+': Error: /, '');
-  } finally {
-    modelPending = false;
-    await update();
-    if (errorMessage) setText(modelStatus, errorMessage);
-  }
-}
-modelFile.addEventListener('click', () => void pickModel(false));
-modelCheck.addEventListener('click', () => void pickModel(true));
 
 async function checkRecognitionSetup() {
   const revision = ++recognitionCheck;
