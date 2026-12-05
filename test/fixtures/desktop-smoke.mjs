@@ -274,6 +274,39 @@ async function prepare() {
     await command({ type: 'chat' });
     const settings = await waitFor(() => BrowserWindow.getAllWindows().find(window =>
       window.webContents.getURL() === 'va-app://desktop/settings.html'), 'settings');
+    const settingsScript = code => settings.webContents.executeJavaScript(code);
+    await settingsScript("document.querySelector('#tab-performance').click()");
+    await waitFor(() => settingsScript("!document.querySelector('#dialogue-save').disabled"), 'the action dialogue editor');
+    assert.equal(await settingsScript(`(() => {
+      const style = selector => getComputedStyle(document.querySelector(selector));
+      const dialogue = style('#dialogue-scope');
+      const language = style('#interface-language');
+      return ['appearance', 'backgroundColor', 'borderRadius', 'fontFamily', 'paddingTop']
+        .every(property => dialogue[property] === language[property]);
+    })()`), true);
+    await settingsScript(`{
+      const lines = document.querySelector('#dialogue-lines');
+      lines.value = '全局测试台词';
+      document.querySelector('#dialogue-save').click();
+    }`);
+    await waitFor(() => settingsScript("document.querySelector('#dialogue-status').textContent === '已保存台词。'"),
+      'the saved global action dialogue');
+    await settingsScript(`{
+      const scope = document.querySelector('#dialogue-scope');
+      scope.value = 'model';
+      scope.dispatchEvent(new Event('change'));
+    }`);
+    await waitFor(() => settingsScript("document.querySelector('#dialogue-lines').value === '全局测试台词'"),
+      'the selected avatar inheriting global action dialogue');
+    await settingsScript(`{
+      document.querySelector('#dialogue-lines').value = '角色测试台词';
+      document.querySelector('#dialogue-save').click();
+    }`);
+    await waitFor(() => settingsScript("!document.querySelector('#dialogue-reset').disabled"),
+      'the saved model action dialogue');
+    await settingsScript("document.querySelector('#dialogue-reset').click()");
+    await waitFor(() => settingsScript("document.querySelector('#dialogue-lines').value === '全局测试台词'"),
+      'restoring default dialogue for the avatar');
     const chat = (operation, value) => settings.webContents.executeJavaScript(
       `window.va.localChat(${JSON.stringify(operation)}, ${JSON.stringify(value)})`);
     await chat('bind', history);

@@ -24,7 +24,7 @@
 
 播放器先读取内置定义，再合并用户动作字段，最后按当前 `modelKey` 应用模型覆盖。新动作可用 `motion` 引用一个内置动作，取得它的程序动画基底和按模型的调整。已存在的动作编号沿用原名称、分类、时长和表情，用户填写的字段优先。
 
-- `models` 可覆盖 `animation`、`timeline`、`armBase` 和 `wristRoll`。某个模型的值为 `null` 时取消该模型覆盖。整个 `models` 为 `null` 时取消此动作的所有模型覆盖。
+- `models` 可覆盖 `animation`、`timeline`、`armBase`、`wristRoll` 和 `dialogue`。某个模型的值为 `null` 时取消该模型覆盖。整个 `models` 为 `null` 时取消此动作的所有模型覆盖。
 - `animation.signals` 和 `animation.body.bones` 按名称合并。`animation.dance` 下的 `channels`、`pose`、`bones`、`feet`、`ground` 按各自的字段合并。数组整体替换。`animation.hand` 和 `timeline` 各自整体替换。
 - `animation: null` 关闭程序动作层，仍可使用时间轴、骨骼偏移、模型片段和表情。`hand: null` 关闭手部引导，`dance: null` 关闭程序舞步，`timeline: null` 取消关键帧覆盖。某条已有曲线可设为数字 `0`。
 - `idle` 的 `seconds: 0` 表示持续待机。为它配置非零时长和时间轴，可循环播放待机动作。自动播放的「左右观察」等短待机动作仍按各自动作编号配置。
@@ -40,6 +40,8 @@
 | `armBase`、`wristRoll` | `armBase: "idle"` 采用待机手臂并关闭程序手部引导，`"motion"` 使用动作手臂。 `wristRoll` 为 0 到 1 的前臂分担比例，保留手掌朝向；显式设置时替代模型的自动分担，`0` 表示关闭。 |
 | `timeline` | 关键帧时间轴，包含 `keyframes` 和可选的 `fadeIn`、`fadeOut`。 |
 | `animation`、`models` | 程序动作参数和按模型的覆盖。 |
+
+在「设置 → 动作」选中一个动作后，可切换「全局默认」或「当前角色」编辑台词并朗读预览。保存后写入同一个 `performance.json`。全局台词位于 `actions.<动作编号>.dialogue`，角色台词位于 `actions.<动作编号>.models.<modelKey>.dialogue`。每行一句，可用 `{{name}}` 引用角色名。角色台词填 `null` 时继承全局台词，全局台词填 `null` 时使用原 `character.json` 和内置默认。空数组表示该动作没有台词。
 
 ## 关键帧编排
 

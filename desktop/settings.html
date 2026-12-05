@@ -86,10 +86,6 @@
           <p id="role-prompt-status" class="feedback" role="status"></p>
         </div>
       </form>
-      <div class="card section-head">
-        <div><h2>动作默认台词</h2><p>编辑挥手、跳舞等动作自带的台词。</p></div>
-        <button id="character" type="button">打开台词配置…</button>
-      </div>
     </section>
 
     <section id="panel-models" class="panel" role="tabpanel" aria-labelledby="tab-models" hidden>
@@ -130,7 +126,7 @@
             <button id="performance-reload" type="button">重新加载配置</button>
           </div>
         </div>
-        <p>配置文件可添加动作和台词。修改并保存后，点「重新加载配置」。</p>
+        <p>手动修改动作配置文件后，点「重新加载配置」。</p>
         <fieldset class="plain">
           <legend>类别</legend>
           <div id="performance-categories" class="choices" role="group" aria-label="动作类别"></div>
@@ -143,6 +139,24 @@
           <button id="performance-preview" type="button" class="primary" disabled>预览</button>
           <p id="performance-status" class="feedback" role="status"></p>
         </div>
+        <form id="action-dialogue" class="settings-grid">
+          <label>动作台词
+            <select id="dialogue-scope">
+              <option value="global">全局默认</option>
+              <option value="model">当前角色</option>
+            </select>
+          </label>
+          <label><span id="dialogue-label">台词</span>
+            <textarea id="dialogue-lines" rows="3" maxlength="3612" aria-describedby="dialogue-help" disabled></textarea>
+          </label>
+          <p id="dialogue-help">每行一句。留空可让这个动作保持静默。</p>
+          <div class="row">
+            <button id="dialogue-save" type="submit" disabled>保存台词</button>
+            <button id="dialogue-reset" type="button" disabled>恢复默认台词</button>
+            <button id="dialogue-preview" type="button" disabled>朗读台词</button>
+            <p id="dialogue-status" class="feedback" role="status"></p>
+          </div>
+        </form>
       </div>
     </section>
 
