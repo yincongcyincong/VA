@@ -19,6 +19,7 @@ export function createAgentVoice({
   let interrupted;
   let pendingInput;
   let retry;
+  let recognitionRestarts = 0;
   let view = { enabled: false, text: '', message: '', problem: '',
     ...(capture && { canInterrupt: false, interrupting: false }) };
 
@@ -65,6 +66,7 @@ export function createAgentVoice({
 
   async function forward(text) {
     const recipient = target;
+    recognitionRestarts = 0;
     sending = true;
     if (!pcm?.ready) release();
     update({ text, message: '正在发送给本地 Agent…', problem: '' });
@@ -142,6 +144,20 @@ export function createAgentVoice({
     if (!playing && !sending) listen();
   }
 
+  function recoverRecognition(message) {
+    if (recognitionRestarts >= 2) return stop(message);
+    recognitionRestarts++;
+    clearTimeout(interrupted);
+    interrupted = undefined;
+    if (recognitionRestarts === 2 && useCapture) {
+      useCapture = false;
+      fallbackNote = '系统语音识别反复中断，已切换为轮流说话。';
+    }
+    release();
+    update({ message: '正在恢复麦克风监听…', problem: '' });
+    resume();
+  }
+
   function listen() {
     if (!target || child || sending || (playing && !useCapture)) return;
     const current = launch(binary, [useCapture ? '--agent-pcm' : '--agent-microphone',
@@ -162,7 +178,9 @@ export function createAgentVoice({
       if (child !== current || !target) return;
       let event;
       try { event = JSON.parse(line); } catch { return; }
-      if (event?.type === 'error') return stop(event.message);
+      if (event?.type === 'error') {
+        return event.retryable === true ? recoverRecognition(event.message) : stop(event.message);
+      }
       if (event?.type === 'ready' && pcm && !pcm.starting) {
         const input = pcm;
         input.starting = true;
@@ -190,6 +208,7 @@ export function createAgentVoice({
         recognitionLanguage = language;
         useCapture = Boolean(capture);
         fallbackNote = '';
+        recognitionRestarts = 0;
         update({ text: '', message: '等待麦克风就绪…', problem: '' });
         listen();
       }

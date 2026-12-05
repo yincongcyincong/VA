@@ -98,11 +98,30 @@ export function splitReplySpeech(text) {
 export function speechSegments(text, dialogue) {
   const spokenText = voiceText(dialogue);
   const whole = [{ text, spokenText }];
-  if (!spokenText || dialogue.length <= 52) return whole;
+  if (spokenText.length < 26) return whole;
+
+  const firstSentence = sentenceBoundaries.segment(dialogue).containing(0)?.segment ?? dialogue;
+  const lead = firstSentence.trimEnd().length;
+  let firstEnd = lead >= 8 && lead <= 24 && firstSentence.length < dialogue.length
+    ? firstSentence.length : 0;
+  if (!firstEnd && lead > 24) {
+    const opening = firstSentence.slice(0, dialogueCut(firstSentence, 24));
+    for (const pause of opening.matchAll(/[，；、;]|,(?!\d)/gu)) {
+      if (pause.index >= 10) firstEnd = pause.index + 1;
+    }
+  }
+  if (firstEnd && voiceText(dialogue.slice(firstEnd)).length < 8) firstEnd = 0;
+  if (!firstEnd && dialogue.length <= 52) return whole;
 
   const segments = [];
+  if (firstEnd) {
+    const opening = dialogue.slice(0, firstEnd).trimEnd();
+    const words = voiceText(opening);
+    if (words.length >= 8) segments.push({ text: opening, spokenText: words });
+    else firstEnd = 0;
+  }
   let pending = '';
-  for (const { segment } of sentenceBoundaries.segment(dialogue)) {
+  for (const { segment } of sentenceBoundaries.segment(dialogue.slice(firstEnd))) {
     pending += segment;
     const sentence = pending.trim();
     // Group very short interjections with the next sentence for continuous prosody.
