@@ -7,7 +7,7 @@ const own = Object.hasOwn;
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isName = value => typeof value === 'string' && value.trim() && value.length <= 120 && !/[\r\n\0]/u.test(value);
 const invalid = (field, message) => { throw new Error(field + ' ' + message); };
-const tuningFields = ['armBase', 'wristRoll', 'timeline', 'animation'];
+const tuningFields = ['armBase', 'wristRoll', 'timeline', 'animation', 'dialogue'];
 
 export const performanceDefaults = {
   actions: windowsMotion ? Object.fromEntries(Object.entries(actions).map(([id, action]) => [id, { ...action }])) : actions,
@@ -65,6 +65,10 @@ export function mergePerformanceActions(current = {}, patch = {}) {
 }
 
 function validateTuning(value, field) {
+  if (value.dialogue != null && (!Array.isArray(value.dialogue) || value.dialogue.length > 12 ||
+      value.dialogue.some(line => typeof line !== 'string' || !line.trim() || line.length > 300))) {
+    invalid(field + '.dialogue', '最多可填写 12 条台词，每条 1–300 字。');
+  }
   if (own(value, 'armBase') && !['motion', 'idle'].includes(value.armBase)) invalid(field + '.armBase', '请选择 motion 或 idle。');
   if (own(value, 'wristRoll') && (!Number.isFinite(value.wristRoll) || value.wristRoll < 0 || value.wristRoll > 1)) {
     invalid(field + '.wristRoll', '请填写 0 到 1 之间的数值。');
@@ -127,7 +131,7 @@ export function compilePerformance(config) {
   const definitions = Object.fromEntries(Object.entries(performanceDefaults.actions).map(([id, action]) => [id, { ...action }]));
   for (const [id, input] of entries(config.actions ?? {}, 'actions', key => performanceId.test(key), 96)) {
     const field = 'actions.' + id;
-    fields(input, ['label', 'category', 'seconds', 'motion', 'clip', 'bones', 'expression', 'dialogue', 'models', ...tuningFields, ...(windowsMotion ? ['parameters'] : [])], field);
+    fields(input, ['label', 'category', 'seconds', 'motion', 'clip', 'bones', 'expression', 'models', ...tuningFields, ...(windowsMotion ? ['parameters'] : [])], field);
     const prior = own(definitions, id) ? definitions[id] : { motion: 'idle', expression: 'neutral', category: 'custom' };
     const motion = input.motion ?? prior.motion;
     const animation = Object.hasOwn(actions, motion) ? actions[motion].animation : undefined;
@@ -149,10 +153,6 @@ export function compilePerformance(config) {
         }
         return [bone, angles];
       }));
-    }
-    if (own(action, 'dialogue') && (!Array.isArray(action.dialogue) || action.dialogue.length > 12 ||
-        action.dialogue.some(line => typeof line !== 'string' || !line.trim() || line.length > 300))) {
-      invalid(field + '.dialogue', '最多可填写 12 条台词，每条 1–300 字。');
     }
     if (own(input, 'models') && input.models !== null) {
       entries(input.models, field + '.models', isName, 96);
@@ -188,7 +188,14 @@ export function compilePerformance(config) {
 export function resolvePerformanceAction(action, media) {
   const model = media?.modelKey;
   const variant = model && action.models && own(action.models, model) && action.models[model];
-  return variant ? mergeTuning(action, variant) : action;
+  return variant ? { ...mergeTuning(action, variant), ...(variant.dialogue === null && { dialogue: action.dialogue }) } : action;
+}
+
+export function actionDialogue(action, media, defaults = []) {
+  const global = action.dialogue ?? defaults;
+  const model = media?.modelKey;
+  const override = model && own(action.models ?? {}, model) ? action.models[model]?.dialogue : undefined;
+  return { global, current: override ?? global, custom: override != null, globalCustom: action.dialogue != null };
 }
 
 export function actionSupported(action, media) {

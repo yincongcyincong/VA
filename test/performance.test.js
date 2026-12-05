@@ -8,7 +8,7 @@ import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoRep
 import { danceMotion } from '../desktop/dance-motion.js';
 import { createFootwork } from '../desktop/footwork.js';
 import { compileAnimation } from '../desktop/motion-rig.js';
-import { compilePerformance, describePerformance, mergePerformanceActions, performanceDefaults,
+import { actionDialogue, compilePerformance, describePerformance, mergePerformanceActions, performanceDefaults,
   resolvePerformanceAction } from '../desktop/performance-config.js';
 import { blendMouthMotion, createSpeechMotion, smoothMouthWeight, textSpeechDuration } from '../desktop/speech-motion.js';
 
@@ -55,6 +55,25 @@ test('model-specific settings inherit defaults and can be overridden independent
   assert.equal(resolve('heart-photo', 'Claude').wristRoll, undefined);
   assert.equal(resolve('heart-photo', 'builtin:Kimi').timeline.keyframes.length, 1);
   assert.throws(() => compilePerformance({ actions: { wave: { models: { Bad: 42 } } } }), /models/);
+});
+
+test('action lines use legacy defaults, global lines, and model overrides in order', () => {
+  const fallback = ['旧配置台词'];
+  const doubao = { modelKey: 'builtin:豆包' };
+  const getWave = inputs => compilePerformance({ actions: inputs }).actions.wave;
+  assert.deepEqual(actionDialogue(getWave({}), doubao, fallback).current, fallback);
+  const initial = { wave: { dialogue: ['全局台词'], models: {
+    'builtin:豆包': { dialogue: ['豆包台词'], wristRoll: .2 },
+    'builtin:GPT': { dialogue: [] },
+  } } };
+  assert.deepEqual(actionDialogue(getWave(initial), doubao, fallback).current, ['豆包台词']);
+  assert.deepEqual(actionDialogue(getWave(initial), { modelKey: 'builtin:GPT' }, fallback).current, []);
+  const reset = mergePerformanceActions(initial, { wave: { models: { 'builtin:豆包': { dialogue: null } } } });
+  const wave = getWave(reset);
+  assert.deepEqual(actionDialogue(wave, doubao, fallback).current, ['全局台词']);
+  assert.deepEqual(resolvePerformanceAction(wave, doubao).dialogue, ['全局台词']);
+  assert.equal(resolvePerformanceAction(wave, doubao).wristRoll, .2);
+  assert.throws(() => getWave({ wave: { models: { 'builtin:豆包': { dialogue: [' '] } } } }), /dialogue/);
 });
 
 test('a configured dance interpolates bone rotations and root motion and respects model compatibility', () => {

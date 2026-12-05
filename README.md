@@ -297,7 +297,7 @@ PMX 和 VRM 的内置动作取决于模型的骨骼和表情。GLB、glTF 和 FB
 | Seed-san（VRM 1.0） | [VRM Consortium](https://github.com/vrm-c/vrm-specification/tree/master/samples/Seed-san) |
 | Blocky Characters（含 FBX、OBJ、GLB） | [Kenney 在 OpenGameArt 的下载页](https://opengameart.org/content/3d-rigged-characters) |
 
-在「设置 → 桌面角色」修改「角色名称」。保存后，角色名牌、菜单、默认台词和角色 Prompt 都可以使用新名称。名称和默认台词位于 `~/Library/Application Support/VA Desktop/character.json`，也可通过 `VA_CHARACTER_CONFIG` 指定文件。编辑台词或 Prompt 时，用 `{{name}}` 引用当前名称。MCP 用 `va_character` 读取角色信息，命令行可用 `va character --json`。[默认台词](config/character.json)
+在「设置 → 桌面角色」修改「角色名称」。保存后，角色名牌、菜单、台词和角色 Prompt 都可以使用新名称。在「设置 → 动作」选中动作，可编辑全局台词或当前角色的专属台词。编辑台词或 Prompt 时，用 `{{name}}` 引用当前名称。MCP 用 `va_character` 读取角色信息，命令行可用 `va character --json`。[动作台词配置](docs/motion-presets.md#动作级字段)
 
 MCP 的 `va_actions` 和 `va_prompt` 会读取运行中的动作、表情和角色名。改完动作配置后用 `va_reload_actions`，再从 `supported: true` 和 `supportedExpressions` 选择编号。`va_perform` 静默表演，`va_say` 单独朗读并显示对白。`va_selfie` 可传入 `action` 和 `expression`，在表演过程中抓拍并返回 780 × 1040 的透明 PNG。CLI 可用 `va selfie --action pose-heart --expression smile --out /tmp/va-selfie.png --json`，也支持当前模型可用的自定义动作。省略动作时使用默认摆拍。角色隐藏或 VA 退出时也可以自拍。
 

@@ -35,7 +35,6 @@ contextBridge.exposeInMainWorld('va', {
   modelLibrary: (operation, value) => ipcRenderer.invoke('va:model-library', operation, value),
   onModelPreview: callback => ipcRenderer.on('va:model-preview', (_event, model) => callback(model)),
   performance: (operation, value) => ipcRenderer.invoke('va:performance', operation, value),
-  openCharacter: () => ipcRenderer.invoke('va:open-character'),
   characterName: () => ipcRenderer.invoke('va:character-name'),
   onCharacterName: callback => ipcRenderer.on('va:character-name-changed', (_event, name) => callback(name)),
   nameplateBounds: bounds => ipcRenderer.send('va:nameplate-bounds', bounds),

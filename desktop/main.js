@@ -7,7 +7,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import modelActionFiles from '../config/model-actions/index.json' with { type: 'json' };
 import { actionSupported, compilePerformance, describePerformance, mergePerformanceActions,
-  performanceDefaults, resolvePerformanceAction } from './performance-config.js';
+  actionDialogue, performanceDefaults, resolvePerformanceAction } from './performance-config.js';
 import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt,
   localizeRolePrompt, replyPerformance, requestedPerformance, requestsSelfie } from './character-performance.js';
 import { createReplyPresenter } from './reply-presenter.js';
@@ -866,15 +866,41 @@ ipcMain.handle('va:performance', async (event, operation, value) => {
       return settingsSnapshot();
     case 'preview':
       return perform({ action: value?.action, wait: false });
+    case 'dialogue':
+    case 'save-dialogue':
+    case 'preview-dialogue':
+      return configureActionDialogue(operation, value);
     default: throw new Error('无效的动作配置操作。');
   }
 });
-ipcMain.handle('va:open-character', async event => {
-  if (!settingsAuthorized(event)) throw new Error('无效的设置请求。');
-  // A malformed configuration still needs to be editable.
-  await readCharacter(characterPath, defaultCharacter).catch(() => {});
-  return shell.openPath(characterPath);
-});
+
+async function configureActionDialogue(operation, value) {
+  const { action, scope, modelKey, lines } = value ?? {};
+  const media = state.media;
+  if (typeof action !== 'string' || !Object.hasOwn(performanceCatalog.actions, action) ||
+      !['global', 'model'].includes(scope) || modelKey !== media?.modelKey || (scope === 'model' && !modelKey)) {
+    throw new ControlError('PERFORMANCE_CONFIG', '动作或角色已切换，请重试。');
+  }
+  if (operation === 'save-dialogue') {
+    if (lines !== null && !Array.isArray(lines)) {
+      throw new ControlError('PERFORMANCE_CONFIG', '请每行填写一句台词。');
+    }
+    const patch = scope === 'global' ? { dialogue: lines } : { models: { [modelKey]: { dialogue: lines } } };
+    await configureActions({ actions: { [action]: patch } });
+  }
+  const character = await getCharacter().catch(() => parseCharacter(defaultCharacter, defaultCharacter));
+  const fallback = Object.hasOwn(character.dialogue, action) ? character.dialogue[action] : [];
+  const dialogue = actionDialogue(performanceCatalog.actions[action], media, fallback);
+  if (operation === 'preview-dialogue') {
+    if (media !== state.media) throw new ControlError('PERFORMANCE_CONFIG', '动作或角色已切换，请重试。');
+    const line = (scope === 'global' ? dialogue.global : dialogue.current)[0];
+    if (!line) return { spoken: false };
+    const speech = line.replaceAll('{{name}}', () => character.name).slice(0, 300).toWellFormed();
+    await perform({ speech, wait: false });
+    return { spoken: true };
+  }
+  return dialogue;
+}
 ipcMain.handle('va:character-name', async (event, value) => {
   if (authorized(event) && value === undefined) return characterName;
   if (!settingsAuthorized(event)) throw new Error('无效的设置请求。');
@@ -2370,7 +2396,12 @@ async function handle(command) {
     case 'camera': return takeCameraPhoto(command);
     case 'character': {
       const character = await getCharacter();
-      return { path: characterPath, ...character, prompt: character.prompt
+      const dialogue = { ...character.dialogue };
+      for (const [id, action] of Object.entries(performanceCatalog.actions)) {
+        const { current, custom, globalCustom } = actionDialogue(action, state.media, dialogue[id]);
+        if (custom || globalCustom) dialogue[id] = current.map(line => line.replaceAll('{{name}}', () => character.name));
+      }
+      return { path: characterPath, ...character, dialogue, prompt: character.prompt
         .replaceAll('{{actionCommands}}', '').replaceAll('{{name}}', () => character.name) };
     }
     case 'prompt': return { prompt: await conversationPrompt(command.style) };

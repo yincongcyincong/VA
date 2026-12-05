@@ -51,6 +51,14 @@ const performanceCategories = document.getElementById('performance-categories');
 const performanceActions = document.getElementById('performance-actions');
 const performancePreview = document.getElementById('performance-preview');
 const performanceStatus = document.getElementById('performance-status');
+const dialogueForm = document.getElementById('action-dialogue');
+const dialogueScope = document.getElementById('dialogue-scope');
+const dialogueLines = document.getElementById('dialogue-lines');
+const dialogueLabel = document.getElementById('dialogue-label');
+const dialogueSave = document.getElementById('dialogue-save');
+const dialogueReset = document.getElementById('dialogue-reset');
+const dialoguePreview = document.getElementById('dialogue-preview');
+const dialogueStatus = document.getElementById('dialogue-status');
 const nameForm = document.getElementById('character-name-form');
 const nameInput = document.getElementById('character-name');
 const nameStatus = document.getElementById('character-name-status');
@@ -65,6 +73,8 @@ let actionReady = false;
 let catalogKey;
 let previewCategory = 'dance';
 let previewAction = 'idle';
+let actionModel;
+let dialogueEditor;
 let installedVoices;
 let voiceListError = '';
 let voiceOptionsKey;
@@ -107,13 +117,18 @@ function renderActionChoices() {
   markChoice(performanceCategories, previewCategory);
   markChoice(performanceActions, previewAction);
   performancePreview.disabled = !actionReady || !actionCatalog.actions[previewAction]?.supported;
+  void refreshActionDialogue();
 }
 
-function renderPerformance(next, ready) {
+function renderPerformance(next, ready, model) {
   actionCatalog = next;
   actionReady = ready;
   const key = JSON.stringify({ next, ready });
-  if (catalogKey === key) return;
+  actionModel = model;
+  if (catalogKey === key) {
+    void refreshActionDialogue();
+    return;
+  }
   catalogKey = key;
   const categories = new Set(Object.values(next.actions).filter(item => !item.alternate).map(item => item.category));
   const groups = Object.entries(next.categories).filter(([id]) => categories.has(id));
@@ -132,6 +147,72 @@ onChoice(performanceCategories, id => {
 onChoice(performanceActions, id => {
   previewAction = id;
   markChoice(performanceActions, previewAction);
+  void refreshActionDialogue();
+});
+
+function showActionDialogue(editor, data) {
+  const perModel = editor.scope === 'model';
+  const lines = perModel ? data?.current : data?.global;
+  setText(dialogueLabel, () => perModel ? t('{0}的台词', actionModel.name) : t('台词'));
+  dialogueLines.value = lines?.join('\n') ?? '';
+  dialogueLines.disabled = dialogueSave.disabled = !data;
+  dialogueReset.disabled = !(perModel ? data?.custom : data?.globalCustom);
+  dialoguePreview.disabled = !lines?.length;
+}
+
+async function refreshActionDialogue(force = false) {
+  const modelKey = actionModel?.modelKey;
+  dialogueScope.options[1].disabled = !modelKey;
+  if (!modelKey) dialogueScope.value = 'global';
+  const { value: scope } = dialogueScope;
+  const key = JSON.stringify([previewAction, scope, modelKey, actionModel?.path]);
+  if (!force && dialogueEditor?.key === key) return;
+  const editor = { key, action: previewAction, scope, modelKey };
+  dialogueEditor = editor;
+  showActionDialogue(editor);
+  setText(dialogueStatus, '');
+  if (!actionCatalog?.actions[previewAction]) return;
+  try {
+    const data = await window.va.performance('dialogue', editor);
+    if (dialogueEditor === editor) showActionDialogue(editor, data);
+  } catch (error) {
+    if (dialogueEditor === editor) setText(dialogueStatus, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+  }
+}
+
+async function saveActionDialogue(lines) {
+  const editor = dialogueEditor;
+  dialogueSave.disabled = dialogueReset.disabled = true;
+  try {
+    const data = await window.va.performance('save-dialogue', { ...editor, lines });
+    if (dialogueEditor === editor) {
+      showActionDialogue(editor, data);
+      setText(dialogueStatus, lines === null ? '已恢复默认台词。' : '已保存台词。');
+    }
+  } catch (error) {
+    if (dialogueEditor === editor) {
+      dialogueSave.disabled = dialogueReset.disabled = false;
+      setText(dialogueStatus, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+    }
+  }
+}
+
+dialogueScope.addEventListener('change', () => void refreshActionDialogue());
+dialogueForm.addEventListener('submit', event => {
+  event.preventDefault();
+  void saveActionDialogue(dialogueLines.value.split(/\r?\n/u).map(line => line.trim()).filter(Boolean));
+});
+dialogueReset.addEventListener('click', () => void saveActionDialogue(null));
+dialoguePreview.addEventListener('click', async () => {
+  const editor = dialogueEditor;
+  dialoguePreview.disabled = true;
+  try {
+    await window.va.performance('preview-dialogue', editor);
+  } catch (error) {
+    if (dialogueEditor === editor) setText(dialogueStatus, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+  } finally {
+    if (dialogueEditor === editor) dialoguePreview.disabled = false;
+  }
 });
 for (const operation of ['open', 'reload', 'preview']) {
   document.getElementById('performance-' + operation).addEventListener('click', async event => {
@@ -140,7 +221,10 @@ for (const operation of ['open', 'reload', 'preview']) {
     button.disabled = true;
     try {
       const result = await window.va.performance(operation, operation === 'preview' ? { action } : undefined);
-      if (operation === 'reload') render(result);
+      if (operation === 'reload') {
+        render(result);
+        void refreshActionDialogue(true);
+      }
       setText(performanceStatus, () => operation === 'open' ? t(result || '')
         : operation === 'reload' ? t('配置已加载。') : t('正在预览「{0}」。', t(actionCatalog.actions[action]?.label ?? action)));
     } catch (error) {
@@ -222,7 +306,7 @@ function render(settings) {
     renderModelReport(model);
     setText(modelStatus, () => [model.checked && t('已通过显示检测'),
       model.textureWarning && t('部分贴图或材质缺失'), model.warning && t(model.warning)].filter(Boolean).join(' · '));
-    renderPerformance(settings.performance, model.checked);
+    renderPerformance(settings.performance, model.checked, model);
   }
   if (languageChanged) renderSystemVoices();
 }
@@ -299,14 +383,10 @@ clickThrough.addEventListener('change', () => update({ clickThrough: clickThroug
 screenWatch.addEventListener('change', () => update({ screenWatch: screenWatch.checked }));
 onChoice(screenInterval, value => void update({ screenInterval: Number(value) }));
 musicDance.addEventListener('change', () => update({ musicDance: musicDance.checked }));
-for (const [id, open] of [
-  ['character', window.va.openCharacter], ['privacy', window.va.openCapturePrivacy],
-]) {
-  document.getElementById(id).addEventListener('click', async () => {
-    const error = await open().catch(error => error.message);
-    setText(status, error || '');
-  });
-}
+document.getElementById('privacy').addEventListener('click', async () => {
+  const error = await window.va.openCapturePrivacy().catch(error => error.message);
+  setText(status, error || '');
+});
 
 function renderVoicePanel() {
   markChoice(voiceProvider, voiceSelection);

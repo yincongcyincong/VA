@@ -242,7 +242,7 @@ Use `pmx`, `vrm`, or `morphs` for expression targets and weights from 0 to 1. Om
 | Seed-san, a VRM 1.0 model | [VRM Consortium](https://github.com/vrm-c/vrm-specification/tree/master/samples/Seed-san) |
 | Blocky Characters in FBX, OBJ, and GLB | [Kenney on OpenGameArt](https://opengameart.org/content/3d-rigged-characters) |
 
-Change the display name under **Settings → Desktop Avatar**, and use `{{name}}` in prompts or default lines to reuse it. On macOS, the name and dialogue are stored in `~/Library/Application Support/VA Desktop/character.json`. Set `VA_CHARACTER_CONFIG` to use another path. Use `va character --json` or MCP's `va_character` to inspect it. [Default dialogue](config/character.json)
+Change the display name under **Settings → Desktop Avatar**. Under **Settings → Actions**, select an action and edit its global dialogue or override it for the current avatar. Use `{{name}}` in prompts or dialogue to reuse the display name. Use `va character --json` or MCP's `va_character` to inspect the current dialogue. [Action dialogue configuration](docs/motion-presets.md#动作级字段)
 
 ## Agent Modes
 
