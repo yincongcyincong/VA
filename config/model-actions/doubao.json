@@ -1,6 +1,40 @@
 {
   "model": "豆包",
   "actions": {
+    "idle-stretch": {
+      "shared": {
+        "animation": {
+          "body": {
+            "bones": {
+              "rightArm": [
+                "-0.06 - armForward - .22 * stretch",
+                ".51 * stretch",
+                ".42 + armRest - rightBindDrop - .79 * stretch"
+              ],
+              "leftArm": [
+                "-0.07 - armForward - .22 * stretch",
+                "-.52 * stretch",
+                "-.42 - armRest + leftBindDrop + .79 * stretch"
+              ]
+            }
+          }
+        }
+      },
+      "windows": {
+        "hands": {
+          "arms": {
+            "right": {
+              "target": [-0.42, 0.3, 0.18],
+              "endTarget": [-0.02, 0.97, 0.23]
+            },
+            "left": {
+              "target": [0.42, 0.3, 0.18],
+              "endTarget": [0.02, 0.97, 0.23]
+            }
+          }
+        }
+      }
+    },
     "dance-knee-lift": {
       "shared": {
         "animation": {

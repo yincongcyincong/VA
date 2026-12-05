@@ -470,7 +470,9 @@ VA shows the dialogue bubble first and starts narration when audio is ready. Syn
 
 ### Set a Voice for Each Avatar
 
-Choose **Current Avatar** (当前角色) in Voice settings. Each avatar can inherit the global voice or use its own provider, reference recording, or voice. Switching avatars applies the saved voice. The global settings hold the synthesis service addresses, Volcengine API key, and ZipVoice runtime path.
+Choose **Current Avatar** (当前角色) in Voice settings. Each avatar can inherit the global voice or use its own provider, reference recording, or voice. The avatar appears while VA reads its voice settings and warms up ZipVoice in the background. The global settings hold the synthesis service addresses, Volcengine API key, and ZipVoice runtime path.
+
+To bundle a voice with a model, put a file with the same basename and the `.voice.json` suffix next to it. For example, `Paul.voice.json` next to `Paul.vrm` can contain `{"provider":"zipvoice","zipvoice":{"referenceAudio":"Paul-Reference.wav","referenceText":"Exact recording transcript."}}`. Keep the audio path relative to the model folder. A voice saved for that avatar in VA settings takes precedence.
 
 ```bash
 va config get model-voice --json

@@ -100,6 +100,18 @@ test('synthesis omits emoji glyphs, emoji codes and emoticons while preserving t
   assert.deepEqual(speechSegments(technical, displayDialogue(technical)), [{ text: technical, spokenText: technical }]);
 });
 
+test('an opening clause can start synthesis before the rest of a medium-length reply', () => {
+  const opening = '你先把头盔和护目镜戴好，';
+  const rest = '我们再沿着刚才确认过的路线一起出发。';
+  const text = opening + rest;
+  assert.deepEqual(speechSegments(text, text), [
+    { text: opening, spokenText: opening },
+    { text: rest, spokenText: rest },
+  ]);
+  const withoutPause = '请先输入编号1,234,567并核对屏幕上显示出来的所有数字。';
+  assert.deepEqual(speechSegments(withoutPause, withoutPause), [{ text: withoutPause, spokenText: withoutPause }]);
+});
+
 test('macOS voice listing keeps the exact names accepted by say', () => {
   assert.deepEqual(parseMacVoices([
     'Tingting             zh_CN    # 你好',

@@ -4,10 +4,12 @@ import CoreMedia
 import Foundation
 import FoundationModels
 import NaturalLanguage
+import os
 import Speech
 import Translation
 
 private let outputLock = NSLock()
+private let agentVoiceLog = Logger(subsystem: "local.va.desktop", category: "agent-voice")
 
 func emit(_ event: [String: Any]) {
     guard let data = try? JSONSerialization.data(withJSONObject: event) else { return }
@@ -346,20 +348,38 @@ final class CaptionAudio {
     }
 }
 
-// Detect a clear pause in the echo-cancelled stream. The system speech
-// detector still handles soft speech and rooms without a quiet baseline.
-private struct AgentVoicePause {
+// Close a turn only after a sustained pause. The system detector can flag
+// soft speech, but it cannot end a turn on its own.
+private struct AgentVoicePause: Sendable {
     static let sampleRate = 16_000
     private static let blockMs = 40
     private static let minimumSpeechBlocks = 200 / blockMs
-    private static let pauseBlocks = 720 / blockMs
+    private static let pauseMs = 1_200
+    private static let pauseBlocks = pauseMs / blockMs
+    private static let pauseDuration = CMTime(value: Int64(pauseMs), timescale: 1000)
     private static let quietRMS = 0.006
     static let blockSamples = sampleRate * blockMs / 1000
     static let blockBytes = blockSamples * MemoryLayout<Int16>.stride
-    private var speechBlocks = 0
-    private var quietBlocks = 0
 
-    mutating func reachedAfter(_ block: Data) -> Bool {
+    private struct State {
+        var speechBlocks = 0
+        var quietBlocks = 0
+        var speechEnd = CMTime.zero
+        var turnEnd = CMTime.zero
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func heardSpeech(through end: CMTime) {
+        guard end.isNumeric else { return }
+        state.withLock {
+            if CMTimeCompare(end, $0.turnEnd) > 0 && CMTimeCompare(end, $0.speechEnd) > 0 {
+                $0.speechEnd = end
+            }
+        }
+    }
+
+    func reachedAfter(_ block: Data, through end: CMTime) -> Bool {
         let energy = block.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
             var energy = 0.0
             for offset in stride(from: 0, to: bytes.count, by: MemoryLayout<Int16>.stride) {
@@ -368,17 +388,23 @@ private struct AgentVoicePause {
             }
             return energy / Double(Self.blockSamples)
         }
-        if energy >= Self.quietRMS * Self.quietRMS {
-            speechBlocks = min(Self.minimumSpeechBlocks, speechBlocks + 1)
-            quietBlocks = 0
-            return false
+        return state.withLock {
+            if energy >= Self.quietRMS * Self.quietRMS {
+                $0.speechBlocks = min(Self.minimumSpeechBlocks, $0.speechBlocks + 1)
+                $0.quietBlocks = 0
+                return false
+            }
+            $0.quietBlocks = min(Self.pauseBlocks, $0.quietBlocks + 1)
+            guard $0.quietBlocks == Self.pauseBlocks else { return false }
+            let detectedSpeech = CMTimeCompare($0.speechEnd, $0.turnEnd) > 0
+            if detectedSpeech && CMTimeCompare(CMTimeSubtract(end, $0.speechEnd), Self.pauseDuration) < 0 {
+                return false
+            }
+            let hasSpeech = detectedSpeech || $0.speechBlocks == Self.minimumSpeechBlocks
+            $0.speechBlocks = 0
+            if hasSpeech { $0.turnEnd = end }
+            return hasSpeech
         }
-        guard speechBlocks > 0 else { return false }
-        quietBlocks += 1
-        guard quietBlocks == Self.pauseBlocks else { return false }
-        let heardSpeech = speechBlocks == Self.minimumSpeechBlocks
-        speechBlocks = 0
-        return heardSpeech
     }
 }
 
@@ -394,52 +420,59 @@ func listenForAgentPCM(locale: Locale) async {
     let (input, continuation) = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingNewest(100))
     let capture = CaptionAudio(continuation, outputFormat: outputFormat, publishLevels: false)
     let analyzer = SpeechAnalyzer(modules: modules)
+    var analyzing = false
     do {
         try await analyzer.prepareToAnalyze(in: outputFormat)
         try await analyzer.start(inputSequence: input)
-        let (pauses, pauseTimes) = AsyncStream<CMTime>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let fastEndpoint = Task {
-            do {
-                for await end in pauses {
+        analyzing = true
+        let pause = AgentVoicePause()
+        let (endpoints, endpointTimes) = AsyncStream<CMTime>.makeStream(bufferingPolicy: .bufferingNewest(8))
+        let finalization = Task {
+            var lastFinalized: CMTime?
+            for await end in endpoints {
+                guard !Task.isCancelled else { break }
+                guard end.isNumeric, lastFinalized.map({ CMTimeCompare(end, $0) > 0 }) ?? true else { continue }
+                do {
                     try await analyzer.finalize(through: end)
+                    lastFinalized = end
+                } catch {
+                    guard !Task.isCancelled else { break }
+                    let detail = error as NSError
+                    agentVoiceLog.error("Could not finalize utterance: \(detail.domain, privacy: .public) (\(detail.code))")
                 }
-            } catch {
-                if !Task.isCancelled { fail("无法处理麦克风停顿，请重新开启麦克风识别。") }
             }
         }
-        let endpoint = Task {
-            var hadSpeech = false
+        let speechActivity = Task {
             do {
-                for try await result in detector.results {
-                    if hadSpeech && !result.speechDetected {
-                        try await analyzer.finalize(through: result.range.end)
-                    }
-                    hadSpeech = result.speechDetected
+                for try await result in detector.results where result.speechDetected {
+                    pause.heardSpeech(through: result.range.end)
                 }
             } catch {
-                if !Task.isCancelled { fail("无法确定讲话是否结束，请重新开启麦克风识别。") }
+                if !Task.isCancelled {
+                    let detail = error as NSError
+                    agentVoiceLog.error("Speech detector stopped: \(detail.domain, privacy: .public) (\(detail.code))")
+                }
             }
         }
         defer {
-            pauseTimes.finish()
-            fastEndpoint.cancel()
-            endpoint.cancel()
+            endpointTimes.finish()
+            finalization.cancel()
+            speechActivity.cancel()
         }
         emit(["type": "ready"])
         Task.detached {
             var remainder = Data()
-            var pause = AgentVoicePause()
             let blockBytes = AgentVoicePause.blockBytes
             while let bytes = try? FileHandle.standardInput.read(upToCount: blockBytes), !bytes.isEmpty {
                 remainder.append(bytes)
                 while remainder.count >= blockBytes {
                     let block = remainder.prefix(blockBytes)
                     remainder.removeFirst(blockBytes)
-                    let end = capture.appendPCM16(block, format: inputFormat)
-                    if pause.reachedAfter(block), let end {
+                    if let end = capture.appendPCM16(block, format: inputFormat),
+                       pause.reachedAfter(block, through: end) {
                         // Request the last delivered sample, so the analyzer waits for
                         // the complete utterance even if the decoder is still catching up.
-                        pauseTimes.yield(end)
+                        endpointTimes.yield(end)
                     }
                 }
             }
@@ -452,8 +485,11 @@ func listenForAgentPCM(locale: Locale) async {
             }
         }
     } catch {
-        fail("麦克风语音识别已中断，请重新开启。")
+        let detail = error as NSError
+        agentVoiceLog.error("Transcription stopped: \(detail.domain, privacy: .public) (\(detail.code))")
+        guard analyzing else { fail("无法启动麦克风语音识别。") }
     }
+    emit(["type": "error", "message": "麦克风语音识别已中断，请重新开启。", "retryable": true])
 }
 
 @available(macOS 26.0, *)

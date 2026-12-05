@@ -231,6 +231,8 @@ Windows 版的内置舞蹈都使用双腿交替落脚，并为长裙或鞋型不
 
 ![模型库的默认角色 3D 预览、模型搜索和导入入口](docs/screenshots/model-library.png)
 
+包警长（Paul）是用混元重建的可选角色，支持眨眼、挥手和舞蹈。在项目根目录运行 `va model assets/models/paul/Paul.vrm`，或在「桌面模型」中选择下载好的 VRM。[下载包警长 VRM](assets/models/paul/Paul.vrm) · [预览](assets/models/paul/Preview.png) · [模型署名](assets/models/ATTRIBUTION.md#包警长paul)
+
 原包提供七款静态 GLB，DeepSeek、Claude 和 GPT 提供 Blender 5.2 源文件。安装 Blender 5.2 或更新版本后，可以用以下命令为这三款导出 GLB。脚本保留已有的 GLB，导出后在模型库重新导入解压目录。
 
 ```bash
@@ -529,7 +531,19 @@ Windows 也能在同一设置页为默认扬声器的播放声音生成本机字
 
 ### 为角色设置专属音色
 
-在「设置 → 语音」选择「当前角色」。默认跟随「全局默认」，可以给角色单独选合成模型、参考录音或音色，再点「试听当前音色」。切换角色时会自动切换音色。合成服务地址、火山 API Key 和 ZipVoice 的运行路径在「全局默认」中维护。
+在「设置 → 语音」选择「当前角色」。默认跟随「全局默认」，可以给角色单独选合成模型、参考录音或音色，再点「试听当前音色」。切换角色时，角色先显示，对应音色在后台读取，ZipVoice 在后台预热。合成服务地址、火山 API Key 和 ZipVoice 的运行路径在「全局默认」中维护。
+
+支持把音色和模型一起保存。例如，把 `Paul.voice.json` 和参考录音放在 `Paul.vrm` 同一个目录。VA 会按模型文件名读取 `.voice.json`。录音使用相对路径，可放在模型目录或其子目录。把三个文件一起移动后，重新导入模型即可。用户在设置里保存的专属音色优先。
+
+```json
+{
+  "provider": "zipvoice",
+  "zipvoice": {
+    "referenceAudio": "Paul-Reference.wav",
+    "referenceText": "这里填写录音的准确台词。"
+  }
+}
+```
 
 ```bash
 va config get model-voice --json
