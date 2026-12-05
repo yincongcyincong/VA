@@ -129,7 +129,6 @@ async function perform({ plan, selfie }) {
 
 async function speak({ id, face, speech, segments, speakingStyle }) {
   doubao.stopClientSpeech();
-  avatar.stopIdleMotion();
   const controller = new AbortController();
   const { signal } = controller;
   speechPlayback = controller;

@@ -127,6 +127,49 @@ test('unsupported echo cancellation falls back to the default turn-taking microp
   assert.deepEqual(children[2].args, ['--agent-microphone']);
 });
 
+test('a recognition interruption resumes on the same Agent without resending the previous turn', async t => {
+  const sent = [];
+  const capture = { start: async () => true, stop: t.mock.fn() };
+  const { voice, children } = fixture(t, async (text, target) => sent.push([text, target]), { capture });
+  const target = { sessionId: 'bound' };
+  voice.start(target, { language: 'zh-CN' });
+  children[0].emitLine({ type: 'ready' });
+  await setTimeout(0);
+  children[0].emitLine({ type: 'user-input', text: '第一句' });
+  await setTimeout(0);
+  voice.setPlayback(true, '回复');
+  children[0].emitLine({ type: 'error', message: '识别已中断', retryable: true });
+  assert.equal(voice.state().enabled, true);
+  assert.equal(children.length, 1);
+  assert.equal(capture.stop.mock.callCount(), 1);
+  voice.setPlayback(false);
+  await setTimeout(15);
+  assert.deepEqual(children[1].args, ['--agent-pcm', '--language', 'zh-CN']);
+  children[0].emitLine({ type: 'user-input', text: '旧识别器的结果' });
+  children[1].emitLine({ type: 'ready' });
+  await setTimeout(0);
+  children[1].emitLine({ type: 'user-input', text: '第二句' });
+  assert.deepEqual(sent, [['第一句', target], ['第二句', target]]);
+});
+
+test('repeated native recognition interruptions fall back once and then stop retrying', async t => {
+  const capture = { start: async () => true, stop() {} };
+  const { voice, children } = fixture(t, () => assert.fail('no transcript was recognized'), { capture });
+  voice.start({ sessionId: 'bound' });
+  const failed = { type: 'error', message: '识别已中断', retryable: true };
+  children[0].emitLine(failed);
+  await setTimeout(15);
+  assert.deepEqual(children[1].args, ['--agent-pcm']);
+  children[1].emitLine(failed);
+  await setTimeout(15);
+  assert.deepEqual(children[2].args, ['--agent-microphone']);
+  children[2].emitLine(failed);
+  await setTimeout(15);
+  assert.equal(voice.state().enabled, false);
+  assert.equal(voice.state().problem, failed.message);
+  assert.equal(children.length, 3);
+});
+
 test('VA forwards a final microphone transcript only once and pauses until playback ends', async t => {
   const sent = [];
   const pending = Promise.withResolvers();

@@ -54,7 +54,7 @@ import { showWindowsSettings } from './windows-window.js';
 import { dialoguePages } from './dialogue-text.js';
 import { bindModel, modelFormats, modelMime, modelResource, restoreModelPath } from './model-files.js';
 import { aiGirlName, coverName, createModelLibrary, modelPage, modelSources } from './model-library.js';
-import { modelVoiceKey, modelVoiceProfile, voiceForModel } from './model-voice.js';
+import { modelVoiceKey, modelVoiceOverride, modelVoiceProfile, readModelVoiceProfile, voiceForModel } from './model-voice.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const mac = process.platform === 'darwin';
@@ -353,6 +353,7 @@ async function getVoiceConfig() {
     })),
     modelVoices: Object.fromEntries(Object.entries(stored?.modelVoices ?? {}).flatMap(([key, profile]) => {
       if (!/^(?:id|path):.+$/u.test(key)) return [];
+      if (profile === null) return [[key, null]];
       const result = modelVoiceSettings.safeParse(profile);
       return result.success ? [[key, result.data]] : [];
     })),
@@ -403,8 +404,29 @@ function activeVoiceKey() {
 }
 
 function pinVoice(key) {
+  const target = key ? selectedModel?.voiceTarget : undefined;
   let config;
-  return () => config ??= getVoiceConfig().then(stored => voiceForModel(stored, key));
+  return () => config ??= Promise.all([getVoiceConfig(), loadModelVoice(target)])
+    .then(([stored, profile]) => voiceForModel(stored, key, profile));
+}
+
+function loadModelVoice(model) {
+  if (!model) return;
+  return model.voiceLoading ??= readModelVoiceProfile(model.path)
+    .then(profile => { model.voiceProfile = profile; return profile; })
+    .catch(error => logger.write('warn', 'model.voice_profile_failed', { code: errorCode(error) }));
+}
+
+function refreshModelVoice(target) {
+  void loadModelVoice(target).then(() => {
+    if (selectedModel?.voiceTarget !== target) return;
+    return withVoiceConfig(config => {
+      if (selectedModel?.voiceTarget !== target) return;
+      if (windows) windowsVoiceWarning = undefined;
+      syncVoiceRuntime(config);
+      settingsWindow?.webContents.send('va:voice-changed', voiceSnapshot(config));
+    });
+  }).catch(reportAutomaticError);
 }
 
 function warmZipVoice(config) {
@@ -451,8 +473,8 @@ function publicVoice(config) {
 
 function modelVoiceSnapshot(config, model = selectedModel.voiceTarget) {
   const key = modelVoiceKey(model.target);
-  return { model: model.target, name: model.name, custom: Object.hasOwn(config.modelVoices, key),
-    voice: publicVoice(voiceForModel(config, key)) };
+  return { model: model.target, name: model.name, custom: Boolean(modelVoiceOverride(config, key, model.voiceProfile)),
+    voice: publicVoice(voiceForModel(config, key, model.voiceProfile)) };
 }
 
 function voiceSnapshot(config) {
@@ -461,13 +483,14 @@ function voiceSnapshot(config) {
 
 function syncVoiceRuntime(config) {
   const revision = ++voiceRuntimeRevision;
+  const target = selectedModel?.voiceTarget;
   function refresh() {
-    if (revision !== voiceRuntimeRevision) return;
+    if (revision !== voiceRuntimeRevision || selectedModel?.voiceTarget !== target) return;
     if (activeSpeech) {
       void activeSpeech.finished.then(refresh, refresh);
       return;
     }
-    const effective = voiceForModel(config, activeVoiceKey());
+    const effective = voiceForModel(config, activeVoiceKey(), target?.voiceProfile);
     if (effective.provider !== 'zipvoice') {
       zipVoicePreparation = undefined;
       zipVoice.stop();
@@ -476,7 +499,7 @@ function syncVoiceRuntime(config) {
       warmZipVoice(effective);
     }
   }
-  refresh();
+  void Promise.resolve(loadModelVoice(target)).then(refresh);
 }
 
 function withVoiceConfig(operation) {
@@ -1090,13 +1113,15 @@ async function configureVoice(change) {
 async function configureModelVoice({ model, voice }) {
   const target = await resolveVoiceTarget(model);
   const key = modelVoiceKey(target.target);
+  const modelProfile = await loadModelVoice(target);
   const config = await editVoice(async stored => {
     if (voice === null) {
-      delete stored.modelVoices[key];
+      if (modelProfile) stored.modelVoices[key] = null;
+      else delete stored.modelVoices[key];
       return;
     }
     if (voice.systemVoice !== undefined) await requireSystemVoice(voice.systemVoice);
-    const profile = modelVoiceProfile(voiceForModel(stored, key), voice);
+    const profile = modelVoiceProfile(voiceForModel(stored, key, modelProfile), voice);
     if ((voice.volc || profile.provider === 'volc') && !validVolcVoice(profile.volc)) {
       throw new ControlError('VOICE_CONFIG', '请检查当前角色的火山 TTS 音色 ID 和模型资源。');
     }
@@ -1693,7 +1718,7 @@ async function runDiagnostics({ forSettings = false } = {}) {
 
     replyNarration = mode === 'local' ? status.speakReplies === true : route?.speakReplies ?? (mode === 'doubao-client' && windows);
     if (replyNarration) {
-      const voice = voiceForModel(await getVoiceConfig(), activeVoiceKey());
+      const voice = await pinVoice(activeVoiceKey())();
       const provider = voice.provider;
       const missing = provider === 'volc' && !volcKey(voice.volc);
       const reference = provider === 'zipvoice' ? zipVoiceSettings(voice.zipvoice) : voice[provider];
@@ -2203,7 +2228,11 @@ async function handleConfiguration(command) {
         return windows ? { ...config, actions: compilePerformance(config).actions } : config;
       }
       case 'voice': return voiceSnapshot(await getVoiceConfig());
-      case 'model-voice': return modelVoiceSnapshot(await getVoiceConfig());
+      case 'model-voice': {
+        const target = selectedModel.voiceTarget;
+        await loadModelVoice(target);
+        return modelVoiceSnapshot(await getVoiceConfig(), target);
+      }
       case 'agent': return agentConfigSnapshot(await getAgentConfig(), currentMode, localizeRolePrompt(rolePrompt, language));
       case 'model': return { model: modelSnapshot(), useDefault: modelPath === null };
     }
@@ -2453,15 +2482,15 @@ function isBuiltInModel(path) {
 
 async function identifyVoiceTarget(binding) {
   const entry = await modelLibrary.identify(binding.path).catch(() => undefined);
-  return entry ? { target: { id: entry.id }, name: entry.label }
-    : { target: { path: binding.path }, name: publicModel(binding).name };
+  return entry ? { target: { id: entry.id }, name: entry.label, path: binding.path }
+    : { target: { path: binding.path }, name: publicModel(binding).name, path: binding.path };
 }
 
 async function resolveVoiceTarget(selection) {
   if (!selection) return selectedModel.voiceTarget;
   if (selection.id) {
     const entry = await modelLibrary.preview(selection.id);
-    return { target: { id: entry.id }, name: entry.label };
+    return { target: { id: entry.id }, name: entry.label, path: entry.path };
   }
   return identifyVoiceTarget(await bindModel(resolve(launchDirectory, selection.path)));
 }
@@ -2534,11 +2563,7 @@ async function changeModel(path, checkOnly = false) {
     settingsWindow?.webContents.send('va:settings-changed', settingsSnapshot());
     updateTray();
     await persistSettings();
-    await withVoiceConfig(config => {
-      if (windows) windowsVoiceWarning = undefined;
-      syncVoiceRuntime(config);
-      settingsWindow?.webContents.send('va:voice-changed', voiceSnapshot(config));
-    }).catch(reportAutomaticError);
+    refreshModelVoice(next.voiceTarget);
     logger.write('info', 'model.activated', { format: next.format });
     return modelSnapshot();
   } catch (error) {
@@ -3204,8 +3229,7 @@ if (!app.requestSingleInstanceLock()) {
       screenWatch = false;
       await persistSettings();
     }
-    const initialVoice = await getVoiceConfig().catch(error => console.error(error.message));
-    if (initialVoice) syncVoiceRuntime(initialVoice);
+    refreshModelVoice(selectedModel.voiceTarget);
     const getPrompt = promptLanguage => conversationPrompt('text', promptLanguage);
     const parseReply = reply => replyPerformance(reply, performanceSnapshot());
     localAgent = createLocalAgent({

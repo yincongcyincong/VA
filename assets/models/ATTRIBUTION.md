@@ -1,4 +1,4 @@
-# VA 内置模型
+# VA 模型与署名
 
 ## VA 封面角色
 
@@ -15,6 +15,10 @@
 [`ai-girls/`](ai-girls/) 收录十款源自同一模型包的动作版 VRM。DeepSeek 复用原骨骼，其余九款由 VA 添加人形骨骼和蒙皮。十款均适配基础表情和口型，并沿用原包的 CC BY-NC-SA 4.0 授权。[动作版授权与改动说明](ai-girls/LICENSE.md) · [原模型包](https://www.aplaybox.com/details/model/3uR3BbUTlkUW)
 
 腿部初始姿态、鞋底与衣物蒙皮权重、DeepSeek 的脸部贴图及口腔材质修正都保存在各自的 VRM 中。
+
+## 包警长（Paul）
+
+包警长的角色原型来自《超级飞侠》，角色设计及相关标识的权利归原权利人。VA 使用本机 Hunyuan3D-2mv 重建三维网格，制作内嵌贴图，并加入人形骨骼、机械关节蒙皮和眨眼表情。这是同人模型，角色素材的权利独立于 VA 源码的 Apache-2.0 许可。[官方角色介绍](https://www.superwings.es/personaje/paul) · [VRM](paul/Paul.vrm) · [模型预览](paul/Preview.png)
 
 ## 原包署名说明
 

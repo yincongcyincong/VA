@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import { configCatalog, mergeConfigEntries, parseConfigCommand } from '../lib/co
 import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig,
   removeLegacyAgentPrompts } from '../desktop/agent-settings.js';
 import { compilePerformance } from '../desktop/performance-config.js';
-import { modelVoiceKey, modelVoiceProfile, voiceForModel } from '../desktop/model-voice.js';
+import { modelVoiceKey, modelVoiceProfile, readModelVoiceProfile, voiceForModel } from '../desktop/model-voice.js';
 import { readSettings, settingsWriter } from '../desktop/config.js';
 import { translate } from '../desktop/i18n.js';
 
@@ -66,6 +66,36 @@ test('interface language is validated and round-trips without losing other deskt
   assert.equal((await readSettings(path)).language, 'zh-CN');
   assert.equal(translate('en', '当前会话：{0}', '设置'), 'Current session: 设置');
   assert.equal(translate('zh-CN', '当前会话：{0}', '设置'), '当前会话：设置');
+});
+
+test('a model voice file travels with its recording and respects local voice overrides', async t => {
+  const temporary = await mkdtemp(join(tmpdir(), 'va-model-voice-'));
+  t.after(() => rm(temporary, { recursive: true, force: true }));
+  const root = await realpath(temporary);
+  const folder = join(root, 'model');
+  await mkdir(folder);
+  const model = join(folder, 'Paul.vrm');
+  const audio = join(folder, 'paul.wav');
+  const settings = join(folder, 'Paul.voice.json');
+  const key = modelVoiceKey({ path: model });
+  const global = { provider: 'system', systemVoice: 'Default', zipvoice: { threads: 4 } };
+  assert.equal(await readModelVoiceProfile(model), undefined);
+  await writeFile(audio, '');
+  const writeProfile = (zipvoice, provider = 'zipvoice') => writeFile(settings, JSON.stringify({ provider, zipvoice }));
+  await writeProfile({ referenceAudio: 'paul.wav', referenceText: '参考录音' });
+  const profile = await readModelVoiceProfile(model);
+  assert.deepEqual(voiceForModel(global, key, profile).zipvoice,
+    { threads: 4, referenceAudio: audio, referenceText: '参考录音' });
+  assert.equal(voiceForModel({ ...global, modelVoices: { [key]: null } }, key, profile).provider, 'system');
+  const localOverride = { provider: 'system', systemVoice: 'Local override' };
+  assert.equal(voiceForModel({ ...global, modelVoices: { [key]: localOverride } }, key, profile).systemVoice,
+    localOverride.systemVoice);
+
+  await writeFile(join(root, 'outside.wav'), '');
+  await writeProfile({ referenceAudio: '../outside.wav' }, 'system');
+  await assert.rejects(readModelVoiceProfile(model), /必须位于模型目录内/);
+  await writeProfile({ referenceAudio: audio });
+  await assert.rejects(readModelVoiceProfile(model), /需要使用相对路径/);
 });
 
 test('desktop coordinates support multiple displays and model preview accepts exactly one source', () => {

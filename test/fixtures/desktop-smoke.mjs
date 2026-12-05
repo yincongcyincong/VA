@@ -607,6 +607,7 @@ async function prepare() {
     const beforeSwitchBack = await config('get', 'model-voice');
     assert.deepEqual(beforeSwitchBack.model, { path: anotherModel });
     assert.equal(beforeSwitchBack.voice.systemVoice, 'Tingting');
+    await writeFile(join(profile, '另一个角色.voice.json'), JSON.stringify({ provider: 'system', systemVoice: '' }));
     assert.equal((await config('set', 'model-voice', { model: { id: 'va-cover' }, voice: { systemVoice: '' } })).custom, true);
     await config('set', 'model', { id: 'va-cover' });
     await waitFor(() => voiceSummary('VA 封面角色 · 使用专属音色'), 'the saved voice restored after switching back');
@@ -614,6 +615,12 @@ async function prepare() {
     await evaluate("document.getElementById('model-voice-mode').click()");
     await waitFor(() => voiceSummary('VA 封面角色 · 跟随全局默认音色'), 'the default voice restored in settings');
     assert.equal((await config('get', 'model-voice')).voice.systemVoice, 'Tingting');
+    await config('set', 'model', { path: anotherModel });
+    await waitFor(() => voiceSummary('另一个角色.vrm · 使用专属音色'), 'the imported role voice file');
+    await checkPreview('model', '');
+    await config('set', 'model-voice', { voice: null });
+    await checkPreview('model', 'Tingting');
+    await config('set', 'model', { id: 'va-cover' });
 
     const referencePcm = Buffer.alloc(4800);
     const { pcmToWav } = await import(pathToFileURL(join(root, 'desktop', 'speech.js')).href);
