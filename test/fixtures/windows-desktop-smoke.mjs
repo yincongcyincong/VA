@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { app, BrowserWindow, protocol, systemPreferences } from 'electron';
 
 const [, , root, profile] = process.argv;
@@ -12,6 +16,8 @@ if (root.endsWith('.asar')) {
   Object.defineProperty(process, 'resourcesPath', { value: dirname(root) });
 }
 const data = join(profile, 'VA Desktop');
+// Keep the real named-pipe endpoint file in the fixture's disposable profile.
+process.env.APPDATA = profile;
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 app.commandLine.appendSwitch('mute-audio');
 // Windows can become ready while the isolated profile is being written.
@@ -54,10 +60,14 @@ async function verify() {
   const music = pathToFileURL(join(root, 'desktop/windows-music.js')).href;
   const captions = pathToFileURL(join(root, 'desktop/windows-system-captions.js')).href;
   const controlStub = 'data:text/javascript,' + encodeURIComponent(`
-    export { ControlError } from ${JSON.stringify(control + '?original')};
+    import { startControl as start } from ${JSON.stringify(control + '?original')};
+    export { ControlError, request } from ${JSON.stringify(control + '?original')};
     export let handle;
-    export async function startControl(callback) { handle = callback; return { close() {} }; }
-    export async function request(command) { return handle(command); }
+    export async function startControl(callback) {
+      const server = await start(callback);
+      handle = callback;
+      return server;
+    }
   `);
   // Exercise renderer playback without invoking SAPI, a microphone or a model service.
   const speechStub = 'data:text/javascript,' + encodeURIComponent(`
@@ -317,20 +327,53 @@ async function verify() {
   const originalDesktop = await getDesktop();
   await assert.rejects(evaluate("window.va.settings({ theme: 'sakura', scale: 400 })"), /缩放范围/u);
   assert.deepEqual(await getDesktop(), originalDesktop);
-  await Promise.all([
-    evaluate("window.va.settings({ theme: 'sakura' })"),
-    command({ type: 'configuration', operation: 'set', target: 'desktop', value: { scale: 81 } }),
-  ]);
-  const desktop = await getDesktop();
-  assert.equal(desktop.theme, 'sakura');
-  assert.equal(desktop.scale, 81);
-  await until(() => evaluate("document.querySelector('#scale').value === '81' && document.documentElement.dataset.theme === 'sakura'"),
-    'Windows desktop settings from both write paths');
+  await evaluate("window.va.settings({ theme: 'sakura' })");
+  const node = process.env.VA_TEST_NODE;
+  const cli = fileURLToPath(new URL('../../bin/va.js', import.meta.url));
+  const runCli = async (...args) => JSON.parse((await promisify(execFile)(node, [cli, '--json', ...args],
+    { cwd: profile, windowsHide: true })).stdout);
+
+  const client = new Client({ name: 'va-windows-desktop-smoke', version: '1.0.0' });
+  try {
+    await client.connect(new StdioClientTransport({ command: node, args: [cli, 'mcp'] }));
+    const mcp = async (name, args = {}) => {
+      const result = await client.callTool({ name, arguments: { section: 'desktop', ...args } });
+      assert.equal(Boolean(result.isError), false, JSON.stringify(result.content));
+      return JSON.parse(result.content[0].text);
+    };
+
+    const initial = await runCli('config', 'get', 'desktop');
+    assert.equal(initial.ok, true);
+    assert.equal(initial.theme, 'sakura', 'CLI reads the setting written by the window');
+
+    const [cliSet, mcpSet] = await Promise.all([
+      runCli('config', 'set', 'desktop', '{"scale":81}'),
+      mcp('va_config_set', { patch: { view: 'portrait' } }),
+    ]);
+    assert.equal(cliSet.ok, true);
+    assert.equal(cliSet.scale, 81);
+    assert.equal(mcpSet.view, 'portrait');
+
+    const [cliRead, mcpRead] = await Promise.all([runCli('config', 'get', 'desktop'), mcp('va_config_get')]);
+    const expected = { theme: 'sakura', scale: 81, view: 'portrait' };
+    for (const [field, value] of Object.entries(expected)) {
+      assert.equal(cliRead[field], value, 'CLI reads ' + field);
+      assert.equal(mcpRead[field], value, 'MCP reads ' + field);
+    }
+    const saved = JSON.parse(await readFile(join(data, 'settings.json'), 'utf8'));
+    for (const [field, value] of Object.entries(expected)) assert.equal(saved[field], value, 'disk persists ' + field);
+    await until(() => evaluate(`document.querySelector('#scale').value === '81'
+      && document.documentElement.dataset.theme === 'sakura'
+      && document.querySelector('#view [data-choice=portrait]').getAttribute('aria-pressed') === 'true'`),
+    'Windows settings window receives CLI and MCP updates');
+  } finally {
+    await client.close();
+  }
   hook.deregister();
   await writeFile(join(profile, 'result.json'), JSON.stringify({ camera: true, photoQuestion: true,
     isolatedAgent: true, selfie: true, independentPlayback: true, stopSpeaking: true,
     musicDance: true, pauseWhenHidden: true, windowsSettings: true, deepseekRole: true, captionSources: true,
-    systemCaptions: true, recognitionLanguage: true }));
+    systemCaptions: true, recognitionLanguage: true, desktopConfigClients: true }));
 }
 
 let failed = false;

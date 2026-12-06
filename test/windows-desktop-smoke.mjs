@@ -74,5 +74,5 @@ test('Windows desktop supports camera, independent playback, music dance and int
     assert.deepEqual(result, { camera: true, photoQuestion: true, isolatedAgent: true,
       selfie: true, independentPlayback: true, stopSpeaking: true, musicDance: true,
       pauseWhenHidden: true, windowsSettings: true, deepseekRole: true, captionSources: true,
-      systemCaptions: true, recognitionLanguage: true });
+      systemCaptions: true, recognitionLanguage: true, desktopConfigClients: true });
   });
