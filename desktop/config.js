@@ -1,18 +1,47 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
+import { z } from 'zod/v4';
 import { ControlError } from '../lib/control.js';
-import { defaultSpeakingStyle, isSpeakingStyle } from './speech-motion.js';
-import { defaultLanguage, defaultScreenInterval, languages, normalizeScreenInterval, themes } from './preferences.js';
+import { defaultSpeakingStyle, speakingStyles } from './speech-motion.js';
+import { defaultLanguage, defaultScreenInterval, isScreenInterval, languages, normalizeScreenInterval, screenIntervals, themeOptions, viewOptions } from './preferences.js';
 
-export const defaultScale = 68;
 export const minScale = 40;
 export const maxScale = 110;
 export const rolePromptLimit = 32_000;
 export const defaultRoleBackground = '你是住在用户桌面上的{{name}}。你喜欢热闹和玩笑，语气俏皮又友好。用简短、口语化的中文说话，回应用户当下的请求。台词控制在一两句话，直接说出口，不写括号里的舞台说明。';
-const defaultSettings = { language: defaultLanguage, theme: 'default', speakingStyle: defaultSpeakingStyle, scale: defaultScale, view: 'full', modelPath: null, clickThrough: false, screenWatch: false,
-  screenInterval: defaultScreenInterval, musicDance: false };
+export const desktopDefaults = { language: defaultLanguage, theme: 'default', speakingStyle: defaultSpeakingStyle,
+  scale: 68, view: 'full', clickThrough: false, screenWatch: false, screenInterval: defaultScreenInterval,
+  musicDance: false, windowPosition: undefined };
 
-export function isScale(value) {
-  return Number.isInteger(value) && value >= minScale && value <= maxScale;
+const desktopFields = {
+  language: z.enum(languages),
+  theme: z.enum(themeOptions.map(([theme]) => theme)),
+  speakingStyle: z.enum(Object.keys(speakingStyles)),
+  scale: z.number().int().min(minScale).max(maxScale),
+  view: z.enum(viewOptions.map(([view]) => view)),
+  clickThrough: z.boolean(),
+  screenWatch: z.boolean(),
+  screenInterval: z.number().int().refine(isScreenInterval),
+  musicDance: z.boolean(),
+  windowPosition: z.object({ x: z.int32(), y: z.int32() }).strict().nullable(),
+};
+
+export const desktopPatch = z.object(desktopFields).strict().partial();
+export const isScale = value => desktopFields.scale.safeParse(value).success;
+
+export function validateDesktopPatch(change, translate) {
+  const result = desktopPatch.safeParse(change);
+  if (result.success) return Object.fromEntries(Object.entries(result.data).filter(([, value]) => value !== undefined));
+  const messages = {
+    language: translate('界面语言无效。'),
+    speakingStyle: '说话风格无效。',
+    theme: '界面主题无效。',
+    view: '视角可选 full 或 portrait。',
+    scale: `缩放范围为 ${minScale}–${maxScale}%，请填写整数。`,
+    screenInterval: '请选择 ' + screenIntervals.map(([, label]) => label).slice(0, -1).join('、')
+      + ' 或 ' + screenIntervals.at(-1)[1] + '。',
+  };
+  const field = result.error.issues[0].path[0];
+  throw new ControlError('INVALID_REQUEST', Object.hasOwn(messages, field) ? messages[field] : '无效的设置请求。');
 }
 
 export function clampAvatarPosition({ x, y }, { width, height }, workArea) {
@@ -34,18 +63,16 @@ export function restoreAvatarPosition(position, size, workArea) {
 export async function readSettings(path) {
   try {
     const settings = JSON.parse(await readFile(path, 'utf8'));
+    // Old files are normalized field by field. A bad value must not discard other preferences.
+    const restored = { ...desktopDefaults };
+    for (const [key, fallback] of Object.entries(desktopDefaults)) {
+      restored[key] = desktopFields[key].safeParse(settings?.[key]).data ?? fallback;
+    }
     return {
-      language: languages.includes(settings?.language) ? settings.language : defaultLanguage,
-      theme: themes.includes(settings?.theme) ? settings.theme : 'default',
-      speakingStyle: isSpeakingStyle(settings?.speakingStyle) ? settings.speakingStyle : defaultSpeakingStyle,
-      scale: isScale(settings?.scale) ? settings.scale : defaultScale,
-      view: settings?.view === 'portrait' ? 'portrait' : 'full',
+      ...restored,
       modelPath: typeof settings?.modelPath === 'string' ? settings.modelPath : null,
-      clickThrough: settings?.clickThrough === true,
-      screenWatch: settings?.screenWatch === true,
       screenInterval: normalizeScreenInterval(settings?.screenInterval),
       screenSource: settings?.screenSource,
-      musicDance: settings?.musicDance === true,
       windowPosition: Number.isSafeInteger(settings?.windowPosition?.x) && Number.isSafeInteger(settings?.windowPosition?.y)
         ? { x: settings.windowPosition.x, y: settings.windowPosition.y } : undefined,
       rolePrompt: typeof settings?.rolePrompt === 'string' && settings.rolePrompt.trim()
@@ -53,7 +80,7 @@ export async function readSettings(path) {
     };
   } catch (error) {
     if (error.code !== 'ENOENT') console.error('VA settings:', error.message);
-    return { ...defaultSettings };
+    return { ...desktopDefaults, modelPath: null };
   }
 }
 

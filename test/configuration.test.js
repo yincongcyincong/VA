@@ -54,9 +54,17 @@ test('interface language is validated and round-trips without losing other deskt
   const parse = language => parseConfigCommand({ operation: 'set', target: 'desktop', value: { language } }).value;
   const save = settingsWriter(path);
   assert.equal((await readSettings(path)).language, 'zh-CN');
-  await writeFile(path, '{"scale":83,"rolePrompt":"保留角色人设"}');
+  await writeFile(path, JSON.stringify({ scale: 83, rolePrompt: '保留角色人设', view: 'portrait',
+    theme: 'old-theme', screenInterval: 59, screenSource: 'local', windowPosition: { x: -1200, y: 80 } }));
   const original = await readSettings(path);
   assert.equal(original.language, 'zh-CN');
+  assert.equal(original.theme, 'default');
+  assert.equal(original.scale, 83);
+  assert.equal(original.view, 'portrait');
+  assert.equal(original.screenInterval, 60);
+  assert.equal(original.screenSource, 'local');
+  assert.equal(original.rolePrompt, '保留角色人设');
+  assert.deepEqual(original.windowPosition, { x: -1200, y: 80 });
   for (const language of ['en', 'zh-CN']) {
     await save({ ...original, ...parse(language) });
     assert.deepEqual(await readSettings(path), { ...original, language });

@@ -57,20 +57,13 @@
         <h2>外观与操作</h2>
         <fieldset class="plain">
           <legend>界面主题</legend>
-          <div id="theme" class="choices theme-choices" role="group" aria-label="界面主题">
-            <button type="button" data-choice="default" aria-pressed="false">经典</button>
-            <button type="button" data-choice="sakura" aria-pressed="false">樱花漫画</button>
-            <button type="button" data-choice="starlight" aria-pressed="false">星夜霓虹</button>
-          </div>
+          <div id="theme" class="choices theme-choices" role="group" aria-label="界面主题"></div>
         </fieldset>
         <label for="scale" class="section-head">角色大小 <output id="value"></output></label>
-        <input id="scale" type="range" min="40" max="110" step="1" disabled>
+        <input id="scale" type="range" step="1" disabled>
         <fieldset class="plain">
           <legend>角色视角</legend>
-          <div id="view" class="choices" role="group" aria-label="角色视角">
-            <button type="button" data-choice="full" aria-pressed="false" disabled>全身</button>
-            <button type="button" data-choice="portrait" aria-pressed="false" disabled>半身</button>
-          </div>
+          <div id="view" class="choices" role="group" aria-label="角色视角"></div>
         </fieldset>
         <label class="toggle"><input id="click-through" type="checkbox" disabled> 鼠标穿透</label>
         <p>开启后，仍可通过底部控制条或 <span id="settings-shortcut">⌃⌥V</span> 打开设置。</p>

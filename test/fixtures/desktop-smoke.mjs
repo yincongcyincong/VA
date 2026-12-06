@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, chmod, mkdir, readFile, rmdir, writeFile } from 'node:fs/promises';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
 import { app, BrowserWindow, ipcMain, systemPreferences } from 'electron';
 
@@ -34,6 +37,7 @@ async function prepare() {
   app.setPath('documents', profile);
   app.setPath('downloads', profile);
   await writeFile(join(data, 'settings.json'), JSON.stringify({
+    screenInterval: 58,
     modelPath: join(profile, 'old-VA.app', 'Contents', 'Resources', 'app.asar', 'assets', 'models', 'Gemini 娘.glb'),
   }));
   await writeFile(join(data, 'agent.json'), JSON.stringify({
@@ -43,11 +47,35 @@ async function prepare() {
   // Reuse the actual main process and renderer while isolating the machine-wide control socket.
   const entry = pathToFileURL(join(root, 'desktop', 'main.js')).href;
   const control = pathToFileURL(join(root, 'lib', 'control.js')).href;
+  // Scope the real socket to the fixture. The CLI and MCP subprocesses use the same path hook.
+  const controlDir = process.env.VA_TEST_CONTROL_DIR;
+  await chmod(controlDir, 0o700);
+  const testPath = 'data:text/javascript,' + encodeURIComponent(`
+    export * from 'node:path';
+    import { join as realJoin } from 'node:path';
+    export function join(first, ...rest) {
+      return first === '/tmp' && rest[0] === 'va-desktop-' + process.getuid()
+        ? ${JSON.stringify(controlDir)} : realJoin(first, ...rest);
+    }
+  `);
+  const controlIsolation = 'data:text/javascript,' + encodeURIComponent(`
+    import { registerHooks } from 'node:module';
+    registerHooks({ resolve(specifier, context, next) {
+      return specifier === 'node:path' && context.parentURL?.split('?')[0].endsWith('/lib/control.js')
+        ? { url: ${JSON.stringify(testPath)}, shortCircuit: true }
+        : next(specifier, context);
+    } });
+  `);
+  await import(controlIsolation);
   const controlStub = 'data:text/javascript,' + encodeURIComponent(`
-    export { ControlError } from ${JSON.stringify(control + '?original')};
+    import { startControl as start } from ${JSON.stringify(control + '?original')};
+    export { ControlError, request } from ${JSON.stringify(control + '?original')};
     export let handle;
-    export async function startControl(callback) { handle = callback; return { close() {} }; }
-    export async function request(command) { return handle(command); }
+    export async function startControl(callback) {
+      const server = await start(callback);
+      handle = callback;
+      return server;
+    }
   `);
   const hook = registerHooks({ resolve(specifier, context, next) {
     const result = next(specifier, context);
@@ -275,6 +303,82 @@ async function prepare() {
     const settings = await waitFor(() => BrowserWindow.getAllWindows().find(window =>
       window.webContents.getURL() === 'va-app://desktop/settings.html'), 'settings');
     const settingsScript = code => settings.webContents.executeJavaScript(code);
+    const desktopConfig = operation => value => command({ type: 'configuration', operation, target: 'desktop', value });
+    const getDesktop = desktopConfig('get');
+    const setDesktop = desktopConfig('set');
+    const avatar = BrowserWindow.getAllWindows().find(window => window.webContents.getURL() === 'va-app://desktop/index.html');
+    const settingsPath = join(data, 'settings.json');
+    const diskSettings = async () => JSON.parse(await readFile(settingsPath, 'utf8'));
+    const original = await getDesktop();
+    const originalBounds = avatar.getBounds();
+    assert.equal(original.screenInterval, 60);
+    await waitFor(() => settingsScript("!document.querySelector('#scale').disabled"), 'desktop settings');
+    assert.deepEqual(await settingsScript("['min', 'max'].map(key => Number(document.querySelector('#scale')[key]))"), [40, 110]);
+    await assert.rejects(settingsScript("window.va.settings({ theme: 'sakura', screenInterval: 11 })"), /请选择/u);
+    assert.deepEqual(await getDesktop(), original);
+
+    // The slider previews the native size. Another settings write must only persist committed values.
+    await settingsScript(`{
+      const slider = document.querySelector('#scale');
+      slider.value = 79;
+      slider.dispatchEvent(new Event('input'));
+    }`);
+    await waitFor(() => avatar.getBounds().width !== originalBounds.width, 'the scale preview');
+    await settingsScript("window.va.settings({ theme: 'sakura' })");
+    assert.equal((await getDesktop()).scale, original.scale);
+    assert.equal((await diskSettings()).scale, original.scale);
+    assert.deepEqual((await diskSettings()).windowPosition, original.windowPosition);
+    assert.equal(await settingsScript("document.querySelector('#scale').value"), '79');
+    await settingsScript("document.querySelector('#scale').dispatchEvent(new Event('change'))");
+    await waitFor(async () => (await getDesktop()).scale === 79, 'the saved scale');
+
+    const stable = await getDesktop();
+    const stableBounds = avatar.getBounds();
+    const stableDisk = await diskSettings();
+    await mkdir(settingsPath + '.tmp');
+    try {
+      await assert.rejects(settingsScript("window.va.settings({ theme: 'starlight', view: 'portrait', scale: 83 })"), /EISDIR|EPERM/u);
+      assert.deepEqual(await getDesktop(), stable);
+      assert.deepEqual(avatar.getBounds(), stableBounds);
+      assert.deepEqual(await diskSettings(), stableDisk);
+      assert.equal(await settingsScript("document.documentElement.dataset.theme"), 'sakura');
+    } finally {
+      await rmdir(settingsPath + '.tmp');
+    }
+
+    const node = process.env.VA_TEST_NODE;
+    const cli = fileURLToPath(new URL('../../bin/va.js', import.meta.url));
+    const runCli = async (...args) => JSON.parse((await promisify(execFile)(node,
+      ['--import', controlIsolation, cli, '--json', ...args], { cwd: profile })).stdout);
+    const client = new Client({ name: 'va-desktop-smoke', version: '1.0.0' });
+    try {
+      await client.connect(new StdioClientTransport({ command: node, args: ['--import', controlIsolation, cli, 'mcp'] }));
+      const mcp = async (name, args) => {
+        const result = await client.callTool({ name, arguments: { section: 'desktop', ...args } });
+        assert.equal(Boolean(result.isError), false, JSON.stringify(result.content));
+        return JSON.parse(result.content[0].text);
+      };
+      const [cliSet, mcpSet] = await Promise.all([
+        runCli('config', 'set', 'desktop', '{"theme":"starlight"}'),
+        mcp('va_config_set', { patch: { view: 'portrait' } }),
+      ]);
+      assert.equal(cliSet.ok, true);
+      assert.equal(mcpSet.view, 'portrait');
+      const effective = await mcp('va_config_get');
+      const throughCli = await runCli('config', 'get', 'desktop');
+      assert.equal(throughCli.ok, true);
+      assert.equal(throughCli.theme, 'starlight');
+      assert.equal(effective.theme, 'starlight');
+      assert.equal(effective.view, 'portrait');
+      assert.equal(effective.scale, 79);
+      assert.equal((await diskSettings()).view, 'portrait');
+      await waitFor(() => settingsScript("document.documentElement.dataset.theme === 'starlight' && document.querySelector('#view [data-choice=portrait]').getAttribute('aria-pressed') === 'true'"),
+        'settings notifications from CLI and MCP');
+    } finally {
+      await client.close();
+    }
+    await setDesktop({ scale: original.scale, view: original.view, theme: original.theme, windowPosition: original.windowPosition });
+
     await settingsScript("document.querySelector('#tab-performance').click()");
     await waitFor(() => settingsScript("!document.querySelector('#dialogue-save').disabled"), 'the action dialogue editor');
     assert.equal(await settingsScript(`(() => {

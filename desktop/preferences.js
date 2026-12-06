@@ -10,7 +10,8 @@ export const normalizeScreenInterval = value => Number.isFinite(value)
     Math.abs(seconds - value) < Math.abs(nearest - value) ? seconds : nearest, defaultScreenInterval)
   : defaultScreenInterval;
 
-export const themes = ['default', 'sakura', 'starlight'];
+export const themeOptions = [['default', '经典'], ['sakura', '樱花漫画'], ['starlight', '星夜霓虹']];
+export const viewOptions = [['full', '全身'], ['portrait', '半身']];
 
 export const languages = ['zh-CN', 'en'];
 export const defaultLanguage = languages[0];

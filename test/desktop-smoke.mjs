@@ -26,8 +26,10 @@ test('the desktop renders the default cover after upgrade and keeps listening wh
   { skip: macVersion < 26 && 'requires a macOS 26+ desktop session', timeout: 45_000 }, async t => {
     const { default: electron } = await import('electron');
     const profile = await realpath(await mkdtemp(join(tmpdir(), 'va-desktop-smoke-')));
-    t.after(() => rm(profile, { recursive: true, force: true }));
-    const env = { ...process.env, CODEX_HOME: join(profile, 'codex'), CLAUDE_CONFIG_DIR: join(profile, 'claude'),
+    const controlDir = await mkdtemp('/tmp/va-smoke-control-');
+    t.after(() => Promise.all([profile, controlDir].map(path => rm(path, { recursive: true, force: true }))));
+    const env = { ...process.env, VA_TEST_NODE: process.execPath, VA_TEST_CONTROL_DIR: controlDir,
+      CODEX_HOME: join(profile, 'codex'), CLAUDE_CONFIG_DIR: join(profile, 'claude'),
       DSH_HOME: join(profile, 'deepseek'), VA_START_CWD: profile };
     for (const key of ['ELECTRON_RUN_AS_NODE', 'VA_CHARACTER_CONFIG', 'VA_PERFORMANCE_CONFIG',
       'VA_AGENT_CONFIG', 'VA_VOICE_CONFIG', 'AVATAR_DIR']) delete env[key];

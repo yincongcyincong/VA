@@ -313,6 +313,19 @@ async function verify() {
   assert.equal(await evaluate("document.getElementById('windows-music-form').querySelector('h2').textContent"), 'Music detection model');
   assert.equal(await evaluate("document.getElementById('doubao-audio-source').value"), source);
   assert.equal(await evaluate("document.getElementById('doubao-system-output').checked"), false);
+  const getDesktop = () => command({ type: 'configuration', operation: 'get', target: 'desktop' });
+  const originalDesktop = await getDesktop();
+  await assert.rejects(evaluate("window.va.settings({ theme: 'sakura', scale: 400 })"), /缩放范围/u);
+  assert.deepEqual(await getDesktop(), originalDesktop);
+  await Promise.all([
+    evaluate("window.va.settings({ theme: 'sakura' })"),
+    command({ type: 'configuration', operation: 'set', target: 'desktop', value: { scale: 81 } }),
+  ]);
+  const desktop = await getDesktop();
+  assert.equal(desktop.theme, 'sakura');
+  assert.equal(desktop.scale, 81);
+  await until(() => evaluate("document.querySelector('#scale').value === '81' && document.documentElement.dataset.theme === 'sakura'"),
+    'Windows desktop settings from both write paths');
   hook.deregister();
   await writeFile(join(profile, 'result.json'), JSON.stringify({ camera: true, photoQuestion: true,
     isolatedAgent: true, selfie: true, independentPlayback: true, stopSpeaking: true,
