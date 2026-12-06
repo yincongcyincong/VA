@@ -12,7 +12,10 @@ Bring your own 3D model, clone a voice locally, and customize actions and expres
 
 Open the local Codex, Claude Code, or DeepSeek Harness session you want to connect, then paste the prompt below in full. Keep the first line exactly as written so DeepSeek Harness can identify the session.
 
-Video walkthroughs in Chinese show how to bind a new DeepSeek Harness session and interact with the avatar. [Binding a new session](https://www.bilibili.com/video/BV1Po1LzJE3d/) · [Dancing and gestures](https://www.bilibili.com/video/BV1Ao1LzJED7/)
+Two English video walkthroughs cover VA with DeepSeek Harness.
+
+- [Quick Start: install VA and connect DeepSeek Harness](https://www.youtube.com/watch?v=C6scnz5TfQU)
+- [Bind an existing VA install, hear a spoken reply, and trigger a dance](https://www.youtube.com/watch?v=6YpKB0cYg4s)
 
 <details>
 <summary>Copy the quick-start prompt</summary>
