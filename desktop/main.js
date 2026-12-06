@@ -18,7 +18,7 @@ import { mergeConfigEntries, modelVoiceSettings, parseConfigCommand, systemCapti
 import { readCodexSession } from '../lib/current-codex.js';
 import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
 import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
-import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
+import { agentConfigSnapshot, legacyAgentPrompt, localAgentTargetChanged, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
 import { clampAvatarPosition, desktopDefaults, isScale, minScale, maxScale, rolePromptLimit,
   parseCharacter, readCharacter, readConfig, readSettings, restoreAvatarPosition, settingsWriter, validateDesktopPatch } from './config.js';
 import { actions as builtInActions } from './actions.js';
@@ -173,7 +173,9 @@ let agentVoiceRevision = 0;
 let captionAutoActions = false;
 let getAgentConfig;
 let editAgentConfig;
-let currentBindQueue = Promise.resolve();
+// Config writes can also be used by session operations. Serialize public target changes
+// through runtime activation and the settings effects that follow the write.
+let agentTransition = Promise.resolve();
 let currentMode = 'off';
 let externalHistory = [];
 let queuedReplies = [];
@@ -266,11 +268,19 @@ async function initializeRolePrompt(savedPrompt, agent) {
   if (cleaned !== agent) await saveAgent(cleaned);
 }
 
-function setRolePrompt(value) {
+function validateRolePrompt(value) {
   const prompt = typeof value === 'string' ? localizeRolePrompt(value.trim(), defaultLanguage) : '';
   if (!prompt || prompt.length > rolePromptLimit || prompt.includes('\0')) {
     throw new ControlError('CHARACTER_CONFIG', '请输入角色 Prompt，最多 32000 个字符。');
   }
+  return prompt;
+}
+
+function setRolePrompt(value) {
+  return saveRolePrompt(validateRolePrompt(value));
+}
+
+function saveRolePrompt(prompt) {
   return queueSettingsEdit(async () => {
     if (prompt === rolePrompt) return settingsSnapshot();
     await writeSettings(desktopSettings, prompt);
@@ -649,7 +659,7 @@ ipcMain.handle('va:local-chat', async (event, operation, value) => {
     throw new Error('无效的本地聊天请求。');
   }
   switch (operation) {
-    case 'status': return chatStatus();
+    case 'status': return agentTransition.then(chatStatus);
     case 'doctor': return runDiagnostics({ forSettings: true });
     case 'bind': return bindChat(value);
     case 'open-session':
@@ -1759,18 +1769,28 @@ function requireSupportedIntegration(mode) {
   }
 }
 
-async function changeIntegration(value) {
-  requireSupportedIntegration(value?.mode);
-  const next = await editAgentConfig(config => configureIntegration(config, value));
-  await activateIntegration(next.mode);
-  return chatStatus();
+function queueAgentTransition(change) {
+  const result = agentTransition.then(change);
+  agentTransition = result.catch(() => {});
+  return result;
 }
 
-function activateIntegration(mode) {
+function changeIntegration(value) {
+  return queueAgentTransition(async () => {
+    requireSupportedIntegration(value?.mode);
+    const next = await editAgentConfig(config => configureIntegration(config, value));
+    await activateIntegration(next.mode);
+    return chatStatus();
+  });
+}
+
+function activateIntegration(mode, { refreshLocal = false, targetChanged = false } = {}) {
   return queueSettingsEdit(async () => {
-    if (currentMode !== mode) {
-      stopAgentVoice();
-      interactions.reset();
+    const modeChanged = currentMode !== mode;
+    const localChanged = mode === 'local' && refreshLocal;
+    const clearSensors = modeChanged && mode === 'off' && (desktopSettings.screenWatch || desktopSettings.musicDance);
+
+    if (modeChanged) {
       logger.write('info', 'integration.changed', { previous: currentMode, mode });
       currentMode = mode;
       captionStartRevision++;
@@ -1781,69 +1801,83 @@ function activateIntegration(mode) {
       captionText = '';
       lastCaptionAt = 0;
       syncBubble();
-      localAgent.cancel();
       externalHistory = [];
-      queuedReplies.length = 0;
-      clearInputDances();
-      lastInputDanceAt = 0;
-      lastInputPerformanceAt = 0;
-      const clearSensors = currentMode === 'off' && (desktopSettings.screenWatch || desktopSettings.musicDance);
       if (clearSensors) desktopSettings.screenWatch = desktopSettings.musicDance = false;
+    }
+
+    if (modeChanged || localChanged) {
       queuedSpeech = undefined;
       screenRevision++;
-      const automaticSources = ['screen', 'music', 'local-agent', 'bot-chat', 'bot-action', 'doubao-client', 'input-dance', 'input-action'];
-      const stop = stopPerformance({ motion: automaticSources.includes(activeMotion?.source),
-        speech: automaticSources.includes(activeSpeech?.source) }).catch(reportAutomaticError);
+      let stop;
+      if (modeChanged || targetChanged) {
+        if (modeChanged) queuedReplies.length = 0;
+        // The reply monitor discards work for removed bindings. Keep replies for
+        // sessions that remain subscribed when only the local send target changes.
+        const retainedDances = modeChanged ? [] : inputDances.filter(item => item.scope);
+        clearInputDances();
+        inputDances.push(...retainedDances);
+        lastInputDanceAt = 0;
+        lastInputPerformanceAt = 0;
+        interactions.reset();
+        localAgent.cancel();
+        const sources = ['screen', 'input-dance', 'input-action'];
+        if (modeChanged) sources.push('local-agent', 'music', 'bot-chat', 'bot-action', 'doubao-client');
+        stop = stopPerformance({ motion: sources.includes(activeMotion?.source),
+          speech: sources.includes(activeSpeech?.source) }).catch(reportAutomaticError);
+        stopAgentVoice();
+      }
       syncSenses();
       await localAgent.monitorReplies(mode === 'local');
       await stop;
       drainAutomatic();
       if (clearSensors) await writeSettings();
     }
+
     updateTray();
     settingsWindow?.webContents.send('va:chat-refresh');
     settingsWindow?.webContents.send('va:settings-changed', settingsSnapshot());
   });
 }
 
-async function configureAgent(change) {
-  const { prompt, ...settings } = change;
-  if (prompt !== undefined && typeof prompt !== 'string') throw new ControlError('CHARACTER_CONFIG', '角色 Prompt 无效。');
-  requireSupportedIntegration(settings.mode);
-  if (change.localAgent) stopAgentVoice();
-  const edit = prepareBindings => editAgentConfig(async config => {
-    const nextConfig = await patchAgentConfig(config, settings, launchDirectory);
-    await prepareBindings?.(config.localAgent, nextConfig.localAgent);
-    return nextConfig;
+function configureAgent(change) {
+  return queueAgentTransition(async () => {
+    const { prompt, ...settings } = change;
+    if (prompt !== undefined && typeof prompt !== 'string') throw new ControlError('CHARACTER_CONFIG', '角色 Prompt 无效。');
+    const nextPrompt = prompt === undefined ? undefined : validateRolePrompt(prompt.trim() || createRolePrompt());
+    requireSupportedIntegration(settings.mode);
+    let previousLocal;
+    const edit = prepareBindings => editAgentConfig(async config => {
+      previousLocal = config.localAgent;
+      const nextConfig = await patchAgentConfig(config, settings, launchDirectory);
+      await prepareBindings?.(config.localAgent, nextConfig.localAgent);
+      return nextConfig;
+    });
+    const next = Object.hasOwn(settings.localAgent ?? {}, 'allowMultipleSessions')
+      ? await localAgent.configureBindingPolicy(edit)
+      : Object.keys(settings).length ? await edit() : await getAgentConfig();
+    await activateIntegration(integrationMode(next), {
+      refreshLocal: Boolean(settings.localAgent),
+      targetChanged: settings.localAgent && localAgentTargetChanged(previousLocal, next.localAgent),
+    });
+    if (nextPrompt !== undefined) await saveRolePrompt(nextPrompt);
+    return agentConfigSnapshot(next, currentMode, localizeRolePrompt(rolePrompt, desktopSettings.language));
   });
-  const next = Object.hasOwn(settings.localAgent ?? {}, 'allowMultipleSessions')
-    ? await localAgent.configureBindingPolicy(edit)
-    : Object.keys(settings).length ? await edit() : await getAgentConfig();
-  if (prompt !== undefined) await setRolePrompt(prompt.trim() || createRolePrompt());
-  const configuredMode = integrationMode(next);
-  const mode = configuredMode;
-  if (mode === currentMode && mode === 'local' && change.localAgent) {
-    localAgent.cancel();
-    await localAgent.monitorReplies(true);
-    queuedSpeech = undefined;
-    screenRevision++;
-    syncSenses();
-  }
-  await activateIntegration(mode);
-  return agentConfigSnapshot(next, currentMode, localizeRolePrompt(rolePrompt, desktopSettings.language));
 }
 
-async function localConfig(value) {
-  requireMode('local');
-  if (value?.provider !== undefined || value?.cwd !== undefined) stopAgentVoice();
-  await localAgent.configure(value);
-  if (value?.provider !== undefined || value?.cwd !== undefined) interactions.reset();
-  queuedSpeech = undefined;
-  screenRevision++;
-  syncSenses();
-  const status = await chatStatus();
-  logger.write('info', 'agent.configured', { provider: status.provider || null });
-  return status;
+function localConfig(value) {
+  return queueAgentTransition(async () => {
+    requireMode('local');
+    const previous = await getAgentConfig();
+    await localAgent.configure(value);
+    const next = await getAgentConfig();
+    await activateIntegration(integrationMode(next), {
+      refreshLocal: true,
+      targetChanged: localAgentTargetChanged(previous.localAgent, next.localAgent),
+    });
+    const status = await chatStatus();
+    logger.write('info', 'agent.configured', { provider: status.provider || null });
+    return status;
+  });
 }
 
 async function bindDoubao(isActive) {
@@ -1895,54 +1929,44 @@ async function installBoundDeepSeekRole() {
 async function bindChat(id, { quiet = false } = {}) {
   if (currentMode === 'doubao-client' && id === 'current') {
     await bindDoubao(() => currentMode === 'doubao-client');
-  } else {
+    interactions.reset();
+    return chatStatus();
+  }
+  return queueAgentTransition(async () => {
     requireMode('local');
     await localAgent.bind(id, { quiet });
-    stopAgentVoice();
-  }
-  interactions.reset();
-  return chatStatus();
+    await activateIntegration('local', { refreshLocal: true, targetChanged: true });
+    return chatStatus();
+  });
 }
 
 function bindCurrentSession({ id, provider } = {}) {
-  const binding = currentBindQueue.catch(() => {}).then(async () => {
+  return queueAgentTransition(async () => {
     const result = provider === 'deepseekharness'
       ? await localAgent.bindDeepSeek(await readCurrentDeepSeekSession({ id }))
       : await localAgent.bindCodex(await readCodexSession(id));
-    stopAgentVoice();
-    interactions.reset();
-    if (currentMode === 'local') {
-      queuedSpeech = undefined;
-      screenRevision++;
-      syncSenses();
-    }
-    await activateIntegration('local');
+    await activateIntegration('local', { refreshLocal: true, targetChanged: true });
     return result;
   });
-  currentBindQueue = binding;
-  return binding;
 }
 
 async function openAgentSession(ref, options) {
-  requireMode('local');
-  const application = await localAgent.openSession(ref, options);
-  if (options?.bind) {
-    stopAgentVoice();
-    interactions.reset();
-    screenRevision++;
-    syncSenses();
-  }
-  return { opened: true, application };
+  const open = async () => {
+    requireMode('local');
+    const application = await localAgent.openSession(ref, options);
+    if (options?.bind) await activateIntegration('local', { refreshLocal: true, targetChanged: true });
+    return { opened: true, application };
+  };
+  return options?.bind ? queueAgentTransition(open) : open();
 }
 
-async function restoreAgentSession(ref) {
-  requireMode('local');
-  await localAgent.restoreSession(ref);
-  stopAgentVoice();
-  interactions.reset();
-  screenRevision++;
-  syncSenses();
-  return chatStatus();
+function restoreAgentSession(ref) {
+  return queueAgentTransition(async () => {
+    requireMode('local');
+    await localAgent.restoreSession(ref);
+    await activateIntegration('local', { refreshLocal: true, targetChanged: true });
+    return chatStatus();
+  });
 }
 
 async function unbindAgentSession(ref) {
@@ -2251,7 +2275,8 @@ async function handleConfiguration(command) {
         await loadModelVoice(target);
         return modelVoiceSnapshot(await getVoiceConfig(), target);
       }
-      case 'agent': return agentConfigSnapshot(await getAgentConfig(), currentMode, localizeRolePrompt(rolePrompt, desktopSettings.language));
+      case 'agent': return agentTransition.then(async () =>
+        agentConfigSnapshot(await getAgentConfig(), currentMode, localizeRolePrompt(rolePrompt, desktopSettings.language)));
       case 'model': return { model: modelSnapshot(), useDefault: modelPath === null };
     }
   }
@@ -2364,7 +2389,7 @@ async function handle(command) {
         return { opened: true };
       }
       return sendChat(command.message, command.speak === true ? true : undefined);
-    case 'chat-status': return chatStatus();
+    case 'chat-status': return agentTransition.then(chatStatus);
     case 'doctor': return runDiagnostics();
     case 'chat-context': return syncDoubaoContext();
     case 'chat-use': return localConfig({ provider: command.provider });
@@ -2372,7 +2397,7 @@ async function handle(command) {
     case 'chat-new': return bindChat(null);
     case 'chat-cancel': return currentMode === 'doubao-client' ? doubaoClient.cancel() : localAgent.cancel();
     case 'integration':
-      return command.mode === undefined ? (await chatStatus()).integration : changeIntegration({ mode: command.mode });
+      return command.mode === undefined ? (await agentTransition.then(chatStatus)).integration : changeIntegration({ mode: command.mode });
     case 'bot-perform':
       if (!externalModes.includes(command.platform)) throw new ControlError('INTEGRATION_MODE', '请选择机器人平台。');
       requireMode(command.platform);

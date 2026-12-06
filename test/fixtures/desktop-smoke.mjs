@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { appendFile, chmod, mkdir, readFile, rmdir, writeFile } from 'node:fs/promises';
+import fs, { appendFile, chmod, mkdir, readFile, rmdir, writeFile } from 'node:fs/promises';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 import { basename, join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -413,6 +413,45 @@ async function prepare() {
       'restoring default dialogue for the avatar');
     const chat = (operation, value) => settings.webContents.executeJavaScript(
       `window.va.localChat(${JSON.stringify(operation)}, ${JSON.stringify(value)})`);
+    const changeAgent = value => command({ type: 'configuration', operation: 'set', target: 'agent', value });
+    const getAgent = () => command({ type: 'configuration', operation: 'get', target: 'agent' });
+    const beforeTransition = await getAgent();
+    const marker = '并发切换验收人设';
+    const promptWrite = Promise.withResolvers();
+    const resumeWrite = Promise.withResolvers();
+    const write = fs.writeFile;
+    fs.writeFile = async (file, data, ...options) => {
+      if (file === settingsPath + '.tmp' && data.includes(marker)) {
+        promptWrite.resolve();
+        await resumeWrite.promise;
+      }
+      return write(file, data, ...options);
+    };
+    syncBuiltinESMExports();
+    const firstTransition = changeAgent({ mode: 'astrbot', prompt: marker });
+    let secondTransition;
+    try {
+      await waitFor(() => Promise.race([promptWrite.promise.then(() => true), delay(25, false)]), 'the paused role prompt write');
+      secondTransition = command({ type: 'integration', mode: 'local' });
+      // A later switch must not write its configuration while the first transition is still active.
+      await delay(100);
+      assert.equal(JSON.parse(await readFile(join(data, 'agent.json'), 'utf8')).mode, 'astrbot');
+    } finally {
+      fs.writeFile = write;
+      syncBuiltinESMExports();
+      resumeWrite.resolve();
+      await Promise.allSettled([firstTransition, secondTransition]);
+    }
+    assert.equal((await firstTransition).mode, 'astrbot');
+    assert.equal((await secondTransition).integration.mode, 'local');
+    assert.equal((await getAgent()).mode, 'local');
+    assert.equal((await chat('status')).provider, beforeTransition.localAgent.provider);
+    assert.equal((await getAgent()).prompt, marker);
+    assert.equal(JSON.parse(await readFile(join(data, 'agent.json'), 'utf8')).mode, 'local');
+    await assert.rejects(changeAgent({ mode: 'off', localAgent: { cwd: join(profile, 'missing-work-directory') } }),
+      { code: 'AGENT_WORKDIR' });
+    assert.equal((await chat('status')).integration.mode, 'local');
+    await changeAgent({ prompt: beforeTransition.prompt });
     await chat('bind', history);
     assert.equal((await chat('bind', bound)).sessionId, bound);
     const diagnostics = await command({ type: 'doctor' });
@@ -436,6 +475,12 @@ async function prepare() {
     const microphoneEvent = (type, text) => microphone.stdout.write(JSON.stringify({ type, text }) + '\n');
     microphoneEvent('ready');
     await waitFor(async () => (await chat('status')).voiceInput.canInterrupt, 'echo-cancelled listening');
+    assert.equal((await changeAgent({ localAgent: { speakReplies: true } })).localAgent.speakReplies, true);
+    assert.equal((await chat('status')).voiceInput.enabled, true);
+    const localPreferences = await chat('configure', { speakReplies: false });
+    assert.equal(localPreferences.speakReplies, false);
+    assert.equal(localPreferences.voiceInput.enabled, true);
+    assert.equal(localPreferences.sessionId, bound);
     await waitFor(() => capturedBytes >= 1280, 'PCM from the fake Chromium microphone');
 
     const previousAudioStarts = await evaluateAvatar('window.audioStarts');
