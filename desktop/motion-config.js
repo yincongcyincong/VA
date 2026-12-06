@@ -40,11 +40,12 @@ function aim(value) {
   }, ['from', 'bend', 'palm']) && (own(value, 'fingers') || own(value, 'forearmFacing'));
 }
 
+const timing = value => list(value, fraction, 2) && value[1] > 0;
+
 function hand(value) {
   if (value === null) return true;
   if (value?.mode === 'aim') return fields(value, {
-    mode: () => true, frequency: nonnegative, release: value => list(value, fraction, 2) && value[1] > 0,
-    left: aim, right: aim, mirror: aim,
+    mode: () => true, frequency: nonnegative, release: timing, return: timing, left: aim, right: aim, mirror: aim,
   }) && (value.left || value.right || value.mirror);
   return value?.mode === 'follow' && fields(value, {
     mode: () => true, frequency: nonnegative, phase: finite, roll: finite, flex: finite, restFlex: finite,

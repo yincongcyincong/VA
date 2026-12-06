@@ -22,6 +22,28 @@ window.verify=async name=>{
  const avatar=await loadAvatar(document.getElementById('stage'),{url:'/models/'+name+'.vrm',format:'vrm',builtIn:false,platform:'win32',motionProfiles});
  const d=avatar.diagnostic;d.renderer.setAnimationLoop(null);
  if(!d.windowsHands)throw Error('V3 wrist controller is missing');
+ const draw=seconds=>{window.clock+=seconds*1000;d.draw(window.clock);};
+ const fingers={};
+ d.vrm.scene.traverse(bone=>{
+   for(const side of ['right','left']){
+     if(bone.name.toLowerCase().endsWith(side+'handmiddle1')) fingers[side]=bone;
+   }
+ });
+ let maxStretchWristBend=0;
+ const stretchHeight={};
+ const head=d.vrm.humanoid.getRawBoneNode('head');
+ avatar.play({motion:'idle-stretch',seconds:3.6,face:{}});
+ for(let frame=1;frame<24;frame++){
+   draw(.15);
+   for(const side of ['right','left']){
+     const wrist=d.vrm.humanoid.getRawBoneNode(side+'Hand').getWorldPosition(new Vector3());
+     const elbow=d.vrm.humanoid.getRawBoneNode(side+'LowerArm').getWorldPosition(new Vector3());
+     const middle=fingers[side].getWorldPosition(new Vector3());
+     maxStretchWristBend=Math.max(maxStretchWristBend,wrist.clone().sub(elbow).angleTo(middle.sub(wrist)));
+     if(frame===12)stretchHeight[side]=wrist.y-head.getWorldPosition(new Vector3()).y;
+   }
+ }
+ avatar.play();draw(.6);
  let calls=0,maxPositionError=0,maxFacingError=0;
  const stabilize=d.windowsHands.stabilizeWrists;
  d.windowsHands.stabilizeWrists=amount=>{
@@ -34,14 +56,13 @@ window.verify=async name=>{
      maxFacingError=Math.max(maxFacingError,hand.getWorldQuaternion(new Quaternion()).angleTo(facing));
    }
  };
- const draw=seconds=>{window.clock+=seconds*1000;d.draw(window.clock);};
  avatar.play({motion:'wave',seconds:3,face:{}});draw(.6);draw(.3);
  const ordinaryCalls=calls;
  avatar.play({motion:'wave',seconds:3,face:{},bones:{rightWrist:[10,20,30]}});draw(.6);draw(.3);
  const customCalls=calls-ordinaryCalls;
  avatar.play();draw(.8);draw(.3);
  const result={name,textureWarning:avatar.textureWarning,ordinaryCalls,customCalls,resumedCalls:calls-ordinaryCalls,
-   maxPositionError,maxFacingError};
+   maxPositionError,maxFacingError,maxStretchWristBend,stretchHeight};
  avatar.dispose();return result;
 };window.ready=true;</script>`;
 
@@ -68,7 +89,7 @@ void app.whenReady().then(async () => {
         const marker = '  return {\n    textureWarning,';
         if (!source.includes(marker)) throw Error('Missing diagnostic injection point');
         bytes = Buffer.from(source.replace(marker,
-          '  return {\n    diagnostic: {renderer,rig,draw,windowsHands},\n    textureWarning,'));
+          '  return {\n    diagnostic: {renderer,rig,draw,windowsHands,vrm},\n    textureWarning,'));
       }
       return new Response(bytes, { headers: { 'Content-Type': name ? 'model/gltf-binary' : path.endsWith('.json') ? 'application/json' : 'text/javascript' } });
     } catch { return new Response(null, { status: 404 }); }
@@ -86,6 +107,8 @@ void app.whenReady().then(async () => {
       const result = await window.webContents.executeJavaScript(`verify(${JSON.stringify(name)})`);
       report.push(result);
       assert.equal(result.textureWarning, false);
+      for (const side of ['right', 'left']) assert.ok(result.stretchHeight[side] > 0, name + ' wrist did not reach above the head');
+      assert.ok(result.maxStretchWristBend < Math.PI / 9, name + ' stretched with a bent wrist');
       assert.equal(result.ordinaryCalls, 2);
       assert.equal(result.customCalls, 0);
       assert.equal(result.resumedCalls, 2);

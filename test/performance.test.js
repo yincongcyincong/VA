@@ -7,6 +7,7 @@ import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoRep
   localizeRolePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
 import { danceMotion } from '../desktop/dance-motion.js';
 import { createFootwork } from '../desktop/footwork.js';
+import { handTiming } from '../desktop/hand-gestures.js';
 import { compileAnimation } from '../desktop/motion-rig.js';
 import { actionDialogue, compilePerformance, describePerformance, mergePerformanceActions, performanceDefaults,
   resolvePerformanceAction } from '../desktop/performance-config.js';
@@ -27,6 +28,23 @@ test('built-in catalog exposes nine dance actions and three choices in other cat
     .map(([id]) => id), ['idle-look', 'idle-stretch', 'idle-shift']);
   assert.equal(catalog.actions.dance.alternate, true);
   assert.ok(catalog.supportedExpressions.includes('smile'));
+});
+
+test('imported DeepSeek outfits raise and lower their hands using the matching stretch preset', () => {
+  const action = compilePerformance({}).actions['idle-stretch'];
+  for (const outfit of ['Swimwear', 'Pearl-Lace']) {
+    for (const suffix of ['', ' Draft']) {
+      const modelKey = 'DeepSeek - ' + outfit + ' Hunyuan V3' + suffix;
+      const { animation, seconds } = resolvePerformanceAction(action, { modelKey });
+      assert.deepEqual(animation, resolvePerformanceAction(action, { modelKey: 'builtin:' + modelKey }).animation);
+      const blend = progress => handTiming(animation.hand, seconds * progress, seconds).release;
+      assert.equal(blend(0), 0);
+      assert.equal(blend(.5), 1);
+      assert.ok(blend(.8) > 0 && blend(.8) < .5);
+      assert.equal(blend(1), 0);
+    }
+  }
+  assert.equal(resolvePerformanceAction(action, { modelKey: 'DeepSeek' }).animation.hand, undefined);
 });
 
 test('custom actions retain dialogue and require model clips and bones', () => {

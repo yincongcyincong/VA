@@ -2,9 +2,9 @@ import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import { aimLimb, worldDirection } from './limb-ik.js';
 export function handTiming(settings, elapsed, duration) {
   const swing = Math.sin(elapsed * (settings?.frequency ?? 0));
-  const [start, window] = settings?.release ?? [];
-  const t = window && duration > 0 ? MathUtils.clamp((elapsed / duration - start) / window, 0, 1) : 0;
-  return { swing, release: t * t * (3 - 2 * t) };
+  const progress = duration > 0 ? elapsed / duration : 0;
+  const ramp = ([start, width] = []) => width && duration > 0 ? MathUtils.smoothstep(progress, start, start + width) : 0;
+  return { swing, release: ramp(settings?.release) * (1 - ramp(settings?.return)) };
 }
 
 function basis(direction, normal) {

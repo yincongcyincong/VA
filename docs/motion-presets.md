@@ -8,6 +8,7 @@
 
 | 模型文件字段 | 用法 |
 | --- | --- |
+| `applySharedToImports` | 默认关闭。开启后，`shared` 也按模型名称及名称别名匹配导入的同款 VRM。 |
 | `actions.<动作编号>.shared` | 内置模型的动作覆盖，例如 `animation`、`timeline`、`armBase` 或 `wristRoll`。 |
 | `actions.<动作编号>.windows` | Windows 的动作参数覆盖，按 VRM 元数据中的名称匹配。 |
 | `actions.<动作编号>.windowsStride` | Windows 内置模型的额外步幅倍率，对应 `feet.modelStride`。 |
@@ -104,5 +105,5 @@
 ### 手部数据
 
 - `mode: "aim"` 用于定位手腕。可指定 `right`、`left`，或用 `mirror` 为双边提供同一份配置，镜像时 X 分量乘以左右符号。目标 `from`（可选 `to`）由 `anchor` 和手臂总长单位的 `offset: [x,y,z]` 定义。锚点可选 `shoulder`、`head`、`center`。 `center` 为双肩中点，可用 `gap` 追加相对于两掌长度的间距。`bend` 指手肘弯曲方向，`fingers`、`palm` 分别控制指尖和掌心朝向。
-- 瞄准设置支持以 `frequency`（弧度/秒）驱动正弦摆动。可以为目标填 `swing`，为手指填 `fingerSwing`。配置 `release: [开始进度, 持续进度]` 后，`to`、`fingerRelease`、`palmRelease` 控制释放动作。 `clavicle` 是锁骨抬起角度，`curl: [起始弧度, 递增弧度]` 控制有指关节的模型，`roll` 启用前臂分担扭转。也可用 `forearmFacing` 让手腕沿前臂方向摆动。
+- 瞄准设置支持以 `frequency`（弧度/秒）驱动正弦摆动。可以为目标填 `swing`，为手指填 `fingerSwing`。配置 `release: [开始进度, 持续进度]` 后，`to`、`fingerRelease`、`palmRelease` 控制释放动作。可用 `return: [开始进度, 持续进度]` 平滑回到起始手势。 `clavicle` 是锁骨抬起角度，`curl: [起始弧度, 递增弧度]` 控制有指关节的模型，`roll` 启用前臂分担扭转。也可用 `forearmFacing` 让手腕沿前臂方向摆动。
 - `mode: "follow"` 让手掌随前臂运动。 `frequency`、`phase` 控制摆动频率和相位，`roll`、`flex`、`restFlex` 控制扭转和屈伸。可选的 `reach` 包含 `max`、`loweredMax`（手臂正常和垂下时的伸展上限）、`loweredRange`（在两者之间切换的垂直范围）、`front`（最小前伸距离）、`lift`、`liftScale`、`liftBase`（锁骨抬起的上限、比例和起算位置），以及肘部偏向 `bend`。距离按手臂总长归一化，抬起角度以弧度为单位。字段例子见内置的 `dance-arm-wave` 封面角色覆盖。
