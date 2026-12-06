@@ -8,7 +8,7 @@ const profiles = await Promise.all(profileFiles.map(async file => {
 
 export const modelActionOverrides = new Map();
 const modelNames = new Set();
-for (const { model, actions, windowsAliases = [] } of profiles) {
+for (const { model, actions, windowsAliases = [], applySharedToImports = false } of profiles) {
   const windowsNames = [model, ...windowsAliases];
   for (const name of windowsNames) {
     if (modelNames.has(name)) throw new Error(`Duplicate model action profile: ${name}`);
@@ -20,7 +20,12 @@ for (const { model, actions, windowsAliases = [] } of profiles) {
       modelActionOverrides.set(id, { shared: {}, windows: {}, windowsStrides: {} });
     }
     const overrides = modelActionOverrides.get(id);
-    if (shared !== undefined) overrides.shared[`builtin:${model}`] = shared;
+    if (shared !== undefined) {
+      for (const name of applySharedToImports ? windowsNames : [model]) {
+        overrides.shared[`builtin:${name}`] = shared;
+        if (applySharedToImports) overrides.shared[name] = shared;
+      }
+    }
     if (windows !== undefined) {
       for (const name of windowsNames) overrides.windows[name] = windows;
     }

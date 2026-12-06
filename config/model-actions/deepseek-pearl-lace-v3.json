@@ -3,6 +3,7 @@
   "windowsAliases": [
     "DeepSeek - Pearl-Lace Hunyuan V3 Draft"
   ],
+  "applySharedToImports": true,
   "actions": {
     "idle": {
       "windows": {
@@ -16,7 +17,155 @@
     },
     "idle-stretch": {
       "windows": {
-        "wristTwist": 0.8
+        "wristTwist": 0,
+        "hands": {
+          "release": [
+            0.04,
+            0.42
+          ],
+          "return": [
+            0.61,
+            0.29
+          ],
+          "arms": {
+            "right": {
+              "wristWeight": 0,
+              "target": [
+                -0.23,
+                -0.75,
+                0.3
+              ],
+              "endTarget": [
+                -0.08,
+                0.94,
+                0.17
+              ],
+              "elbow": [
+                -0.24,
+                -0.97,
+                -0.18
+              ],
+              "swing": [
+                0,
+                0,
+                1.1
+              ]
+            },
+            "left": {
+              "wristWeight": 0,
+              "target": [
+                0.23,
+                -0.75,
+                0.3
+              ],
+              "endTarget": [
+                0.08,
+                0.94,
+                0.17
+              ],
+              "elbow": [
+                0.24,
+                -0.97,
+                -0.18
+              ],
+              "swing": [
+                0,
+                0,
+                1.1
+              ]
+            }
+          },
+          "frequency": 0.9
+        }
+      },
+      "shared": {
+        "animation": {
+          "armOpening": 0,
+          "signals": {
+            "stretch": "release * strength"
+          },
+          "hand": {
+            "mode": "aim",
+            "release": [
+              0.04,
+              0.42
+            ],
+            "return": [
+              0.61,
+              0.29
+            ],
+            "right": {
+              "from": {
+                "anchor": "shoulder",
+                "offset": [
+                  -0.23,
+                  -0.75,
+                  0.3
+                ],
+                "swing": [
+                  0,
+                  0,
+                  1.1
+                ]
+              },
+              "to": {
+                "anchor": "shoulder",
+                "offset": [
+                  -0.08,
+                  0.94,
+                  0.17
+                ]
+              },
+              "bend": [
+                -0.24,
+                -0.97,
+                -0.18
+              ],
+              "forearmFacing": 0,
+              "palm": [
+                0,
+                0,
+                1
+              ]
+            },
+            "left": {
+              "from": {
+                "anchor": "shoulder",
+                "offset": [
+                  0.23,
+                  -0.75,
+                  0.3
+                ],
+                "swing": [
+                  0,
+                  0,
+                  1.1
+                ]
+              },
+              "to": {
+                "anchor": "shoulder",
+                "offset": [
+                  0.08,
+                  0.94,
+                  0.17
+                ]
+              },
+              "bend": [
+                0.24,
+                -0.97,
+                -0.18
+              ],
+              "forearmFacing": 0,
+              "palm": [
+                0,
+                0,
+                1
+              ]
+            },
+            "frequency": 0.9
+          }
+        },
+        "wristRoll": 0.3
       }
     },
     "idle-shift": {

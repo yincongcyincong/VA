@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-test('Windows DeepSeek Hunyuan V3 wrists preserve palm placement and explicit custom bone poses',
+test('Windows DeepSeek Hunyuan V3 wrists stay aligned in a stretch and preserve explicit custom poses',
   { skip: process.platform !== 'win32', timeout: 45_000 }, async t => {
     const { default: electron } = await import('electron');
     const profile = await mkdtemp(join(tmpdir(), 'va-windows-hunyuan-wrists-'));
