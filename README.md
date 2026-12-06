@@ -60,9 +60,9 @@ The bundled model supports skeletal animation, lip sync, and facial expressions.
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/gallery/grok.png" width="150" alt="Grok avatar in VA"> | <img src="docs/gallery/qwen.png" width="150" alt="Qwen avatar in VA"> | <img src="docs/gallery/kimi.png" width="150" alt="Kimi avatar in VA"> | <img src="docs/gallery/minimax.png" width="150" alt="MiniMax avatar in VA"> | <img src="docs/gallery/doubao.png" width="150" alt="Doubao avatar in VA"> |
 
-VA rendered all ten previews. Both platforms use the same VRMs, which include fixes to leg bind poses and skinning around shoes and clothing. ApprenTice built the models based on ZipZipPipe's character designs. The preview images are licensed under CC BY-NC-SA 4.0. [Original model pack](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [Model credits and license](assets/models/ai-girls/LICENSE.md)
+VA rendered all ten previews. Both platforms use the same VRMs, which include fixes to leg bind poses and skinning around shoes and clothing. ApprenTice built the models based on ZipZipPipe's character designs. The preview images are licensed under CC BY-NC-SA 4.0. [Original model pack](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [Model credits and license](https://github.com/yincongcyincong/VA-models/blob/main/assets/models/ai-girls/LICENSE.md)
 
-**Other DeepSeek appearances** include the Hunyuan V3 swimwear and pearl-white lace models. Windows builds from the main branch include both in the Model Library. On macOS, download the VRM and use **Preview Local File**. [Previews and downloads](assets/optional-models/README.md)
+**Other DeepSeek appearances** include Hunyuan V3 swimwear and pearl-white lace avatars, available in the Model Library on both platforms. [Previews and downloads](https://github.com/yincongcyincong/VA-models/tree/main/assets/optional-models)
 
 ## Installation
 
@@ -190,7 +190,7 @@ Choose a theme under **Desktop Avatar → Theme** (桌面角色 → 界面主题
 
 Import PMX, VRM, GLB, glTF, FBX, or OBJ in Settings or with `va model "/path/to/character.vrm"`. Keep external textures, `.bin`, and `.mtl` files next to the model with their relative paths intact. Run `va model-check "/path/to/character.glb" --json` to inspect visible geometry, bones, morph targets, and animation clips. VA checks rendering before switching models and reports missing textures.
 
-Use **Settings → Model Library** (设置 → 模型库) to search, preview, and apply avatars. The source tree and Windows portable build include ten animated AI Girls VRMs. On macOS, download the repository and use **Import Extracted Folder** (导入解压目录…) to select `assets/models/ai-girls`. For other files, select **Preview Local File** (预览本机文件…), then **Set as Desktop Avatar** (设为桌面角色). [Model credits](assets/models/ai-girls/LICENSE.md) · [Original AI Girls pack](https://www.aplaybox.com/details/model/3uR3BbUTlkUW)
+Use **Settings → Model Library** (设置 → 模型库) to search, preview, and apply avatars. VA ships with the default Cover Avatar. Select **Download and preview** or **Download and use** to get an optional avatar from [VA Models](https://github.com/yincongcyincong/VA-models). Once downloaded it is available offline. You can also use **Preview Local File** (预览本机文件…) for your own models.
 
 ![Model Library with a 3D preview, search, and import controls](docs/screenshots/model-library.png)
 

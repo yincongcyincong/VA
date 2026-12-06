@@ -1,7 +1,7 @@
 import { listPackage } from '@electron/asar';
 import { packager } from '@electron/packager';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -21,21 +21,12 @@ if (mac && (process.platform !== 'darwin' || arch !== process.arch)) {
   throw new Error('请在目标架构的 Mac 上打包 macOS 版，以编译对应的 Swift 助手。');
 }
 const root = fileURLToPath(new URL('../', import.meta.url));
-const windowsAiGirls = platform === 'win32'
-  ? readdirSync(join(root, 'assets/models/ai-girls'), { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && /^\d{2}_.+_V\d+$/u.test(entry.name))
-    .map(entry => `/assets/models/ai-girls/${entry.name}/model.vrm`)
-  : [];
-const windowsReferences = platform === 'win32' ? await import('./windows-reference-models.js') : undefined;
-if (windowsReferences) windowsAiGirls.push(...windowsReferences.windowsReferenceModels
-  .map(model => `/assets/models/ai-girls/${model.id}/model.vrm`));
 // Only runtime sources, shipped assets and npm dependencies belong in the archive.
 const releasePaths = [
   'LICENSE',
   'package\\.json',
   'assets(?:/app-icon\\.png|/models(?:/VA Cover\\.vrm|/ATTRIBUTION\\.md)?)?',
-  ...(platform === 'win32' ? ['assets/models/ai-girls(?:/(?:\\d{2}_[^/]+_V\\d+(?:/model\\.vrm)?|LICENSE\\.md))?'] : []),
-  'config(?:/(?:action-presets|agent|character|voice)\\.json)?',
+  'config(?:/(?:action-presets|agent|character|model-catalog|voice)\\.json)?',
   'config/model-actions(?:/[a-z0-9-]+\\.json)?',
   ...(platform === 'win32' ? ['config/windows-motion\\.json'] : []),
   'desktop/deepseek-client-package\\.json',
@@ -63,19 +54,16 @@ const bundles = await packager({
   icon: join(root, 'assets', mac ? 'app-icon.icns' : 'app-icon.ico'),
   electronZipDir: values['electron-zip-dir'],
   ignore: excludedReleasePath,
-  ...(windowsReferences ? { afterCopy: [async ({ buildPath }) => {
-    await windowsReferences.stageWindowsReferenceModels(root, buildPath);
-  }] } : {}),
   afterAsar: [async ({ buildPath }) => {
     const paths = new Set(listPackage(`${buildPath}.asar`).map(path => path.replaceAll(sep, '/')));
     for (const path of paths) {
       if (excludedReleasePath.test(path)) throw new Error(`Unexpected release file: ${path}`);
     }
     for (const path of ['/package.json', '/desktop/main.js', '/bin/va.js', '/lib/doctor.js', '/assets/models/VA Cover.vrm',
-      '/config/action-presets.json', '/config/agent.json', '/config/character.json', '/config/voice.json',
+      '/config/action-presets.json', '/config/model-catalog.json', '/config/agent.json', '/config/character.json', '/config/voice.json',
       '/desktop/model-action-presets.js', '/config/model-actions/index.json',
       ...modelActionFiles.map(file => `/config/model-actions/${file}.json`),
-      ...(platform === 'win32' ? ['/config/windows-motion.json', '/assets/models/ai-girls/LICENSE.md', ...windowsAiGirls] : [])]) {
+      ...(platform === 'win32' ? ['/config/windows-motion.json'] : [])]) {
       if (!paths.has(path)) throw new Error(`Missing release file: ${path}`);
     }
   }],

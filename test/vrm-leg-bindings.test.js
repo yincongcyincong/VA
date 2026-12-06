@@ -1,14 +1,17 @@
+import { modelAssets, skipRemoteModelTests } from './fixtures/model-assets.mjs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 const parse = bytes => JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
 
-const pack = new URL('../assets/models/ai-girls/', import.meta.url);
-for (const entry of await readdir(pack, { withFileTypes: true })) {
+const pack = modelAssets && join(modelAssets, 'assets/models/ai-girls');
+if (!pack) test('Optional VRM leg-bind fixtures', { skip: skipRemoteModelTests }, () => {});
+for (const entry of pack ? await readdir(pack, { withFileTypes: true }) : []) {
   if (!entry.isDirectory()) continue;
   test(`VRM ${entry.name} includes its leg bind transforms`, async () => {
-    const bytes = await readFile(new URL(`${entry.name}/model.vrm`, pack));
+    const bytes = await readFile(join(pack, entry.name, 'model.vrm'));
     assert.equal(bytes.readUInt32LE(8), bytes.length);
     const gltf = parse(bytes);
     const names = ['left', 'right'].flatMap(side => ['UpperLeg', 'LowerLeg', 'Foot', 'Toes'].map(part => side + part));

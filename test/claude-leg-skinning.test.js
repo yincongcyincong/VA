@@ -1,3 +1,4 @@
+import { skipRemoteModelTests } from './fixtures/model-assets.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Vector3 } from 'three';
@@ -14,7 +15,7 @@ const dances = Object.keys(actions).filter(id => actions[id].category === 'dance
 const smooth = value => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
 const world = node => node.getWorldPosition(new Vector3());
 
-for (const platform of ['win32', 'darwin']) test(`Claude calf skin follows its shin and all ${platform} dances keep gentle, grounded steps`, async t => {
+for (const platform of ['win32', 'darwin']) test(`Claude calf skin follows its shin and all ${platform} dances keep gentle, grounded steps`, { skip: skipRemoteModelTests }, async t => {
   const vrm = await loadVrmRig('02_Claude_V3', { platform }), root = new Group();
   root.add(vrm.scene); root.updateMatrixWorld(true);
   const names = { hips: 'hips' };

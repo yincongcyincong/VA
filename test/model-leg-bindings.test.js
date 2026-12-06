@@ -1,3 +1,4 @@
+import { skipRemoteModelTests } from './fixtures/model-assets.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Matrix4, Vector3 } from 'three';
@@ -13,7 +14,7 @@ for (const [id, name, band, depth, centers] of [
   ['03_GPT_V2', 'GPT', [-.385, -.31], [.06, .12], [-.062, .039]],
   ['05_GLM_V1', 'GLM', [-.365, -.31], [-.025, .085], [-.090, .086]],
 ]) for (const platform of ['win32', 'darwin']) {
-  test(`${name} shared VRM keeps straight rest legs and stable calves through ${platform} dances`, async () => {
+  test(`${name} shared VRM keeps straight rest legs and stable calves through ${platform} dances`, { skip: skipRemoteModelTests }, async () => {
     const vrm = await loadVrmRig(id), root = new Group();
     root.add(vrm.scene); root.updateMatrixWorld(true);
     const rig = { hips: vrm.humanoid.getNormalizedBoneNode('hips') };

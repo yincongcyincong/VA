@@ -60,9 +60,9 @@ VA 快速使用
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="docs/gallery/grok.png" width="150" alt="VA 中的 Grok 角色"> | <img src="docs/gallery/qwen.png" width="150" alt="VA 中的 Qwen 角色"> | <img src="docs/gallery/kimi.png" width="150" alt="VA 中的 Kimi 角色"> | <img src="docs/gallery/minimax.png" width="150" alt="VA 中的 MiniMax 角色"> | <img src="docs/gallery/doubao.png" width="150" alt="VA 中的豆包角色"> |
 
-以上十款 AI 娘的图片均由 VA 渲染。两端使用同一批 VRM，腿部初始姿态、鞋底和衣物蒙皮等静态修正随模型提供。模型由 ApprenTice 制作，角色设计基于 ZipZipPipe 的《大 AI 与小 AI 们》，展示图沿用 CC BY-NC-SA 4.0。[AI 娘全家桶原帖](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [模型署名及许可](assets/models/ai-girls/LICENSE.md)
+以上十款 AI 娘的图片均由 VA 渲染。两端使用同一批 VRM，腿部初始姿态、鞋底和衣物蒙皮等静态修正随模型提供。模型由 ApprenTice 制作，角色设计基于 ZipZipPipe 的《大 AI 与小 AI 们》，展示图沿用 CC BY-NC-SA 4.0。[AI 娘全家桶原帖](https://www.aplaybox.com/details/model/3uR3BbUTlkUW) · [模型署名及许可](https://github.com/yincongcyincong/VA-models/blob/main/assets/models/ai-girls/LICENSE.md)
 
-**DeepSeek 其他形象**有泳装和珍珠白蕾丝两套混元身体 V3。Windows 从主分支打包后可在模型库直接选择，macOS 可下载 VRM 后用「预览本机文件…」导入。[预览及下载](assets/optional-models/README.md)
+**DeepSeek 其他形象**提供泳装和珍珠白蕾丝两套混元 V3，在两端的模型库中均可下载。 [预览及下载](https://github.com/yincongcyincong/VA-models/tree/main/assets/optional-models)
 
 ## 启动
 
@@ -92,7 +92,7 @@ Windows 版可用 `npm run build:win -- --arch=x64` 或 `--arch=arm64` 指定目
 
 直接运行 `bash scripts/package.sh` 会生成 DMG，缺少项目依赖时会先运行 `npm ci`。如果已缓存对应的 Electron ZIP，可运行 `ELECTRON_ZIP_DIR=/路径/到/ZIP目录 bash scripts/package.sh dmg`。
 
-封面角色是从封面设计重建的带贴图 VRM，支持骨骼动作、口型和表情。已有模型选择会随设置保存。可用 `va model default` 或在模型库选择「VA 封面角色」恢复默认。项目里的 AI 娘动作版放在 `assets/models/ai-girls/<角色目录>/model.vrm`，模型库会自动发现它们。[模型制作与署名](assets/models/ATTRIBUTION.md)
+封面角色是从封面设计重建的带贴图 VRM，支持骨骼动作、口型和表情。已有模型选择会随设置保存。可用 `va model default` 或在模型库选择「VA 封面角色」恢复默认。其他角色可从模型库中按需下载。[模型制作与署名](assets/models/ATTRIBUTION.md)
 
 在项目根目录也可用 `node bin/va.js start` 启动已打包的本机版本，或用 `node bin/va.js status --json` 查询状态。在 macOS 可把命令链接成 PATH 中的 `va`：
 
@@ -227,11 +227,11 @@ Windows 版的内置舞蹈都使用双腿交替落脚，并为长裙或鞋型不
 
 导入前会检查文件、可见网格和实际渲染结果，检测通过后才替换当前角色。可先点「检测模型…」或执行 `va model-check "/path/to/character.glb" --json`，预查骨骼、表情目标和动画片段。检测失败会保留当前角色。模型能渲染时，缺少部分贴图会显示提醒。
 
-在「设置 → 模型库 → 3D模型」可以按名称搜索、预览并选用角色。源码仓库的 [`assets/models/ai-girls`](assets/models/ai-girls/) 收录 DeepSeek、Claude、GPT、Gemini、GLM、Grok、Qwen、Kimi、MiniMax 和豆包的动作版 VRM。源码运行和 Windows 便携包会直接显示这十款模型。使用 macOS 安装包时，下载仓库后点「导入解压目录…」，选择其中的 `assets/models/ai-girls`。[模型授权与改动说明](assets/models/ai-girls/LICENSE.md) · [AI 娘全家桶原帖](https://www.aplaybox.com/details/model/3uR3BbUTlkUW)
+在「设置 → 模型库 → 3D 模型」按名称搜索角色。VA 默认内置封面角色。点「下载并预览」或「下载并使用」，即可从 [VA Models](https://github.com/yincongcyincong/VA-models) 下载其他角色，下载后也可离线使用。本机模型可以通过「预览本机文件…」导入。
 
 ![模型库的默认角色 3D 预览、模型搜索和导入入口](docs/screenshots/model-library.png)
 
-包警长（Paul）是用混元重建的可选角色，支持眨眼、挥手和舞蹈。在项目根目录运行 `va model assets/models/paul/Paul.vrm`，或在「桌面模型」中选择下载好的 VRM。[下载包警长 VRM](assets/models/paul/Paul.vrm) · [预览](assets/models/paul/Preview.png) · [模型署名](assets/models/ATTRIBUTION.md#包警长paul)
+包警长（Paul）是用混元重建的可选角色，支持眨眼、挥手和舞蹈。可在模型库中下载，也可导入本机 VRM。 [下载包警长 VRM](https://github.com/yincongcyincong/VA-models/blob/main/assets/models/paul/Paul.vrm?raw=true) · [模型署名](https://github.com/yincongcyincong/VA-models/blob/main/assets/models/ATTRIBUTION.md)
 
 原包提供七款静态 GLB，DeepSeek、Claude 和 GPT 提供 Blender 5.2 源文件。安装 Blender 5.2 或更新版本后，可以用以下命令为这三款导出 GLB。脚本保留已有的 GLB，导出后在模型库重新导入解压目录。
 

@@ -72,10 +72,8 @@ void app.whenReady().then(async () => {
     if (path.includes('..') || path.includes('\\')) return new Response(null, { status: 404 });
     if (!path) return new Response(html, { headers: { 'Content-Type': 'text/html' } });
     const name = /^models\/(swimwear|pearl-lace)\.vrm$/.exec(path)?.[1];
-    const file = name ? root.endsWith('.asar')
-      ? join(root, 'assets/models/ai-girls', name === 'swimwear' ? '13_DeepSeek泳装混元_V3' : '14_DeepSeek珍珠白蕾丝内衣混元_V3', 'model.vrm')
-      : join(root, 'assets/optional-models/deepseek-hunyuan-v3',
-        name === 'swimwear' ? 'DeepSeek-Swimwear-Hunyuan-V3.vrm' : 'DeepSeek-Pearl-Lace-Hunyuan-V3.vrm')
+    const file = name ? join(process.env.VA_MODEL_ASSETS, 'assets/optional-models/deepseek-hunyuan-v3',
+      name === 'swimwear' ? 'DeepSeek-Swimwear-Hunyuan-V3.vrm' : 'DeepSeek-Pearl-Lace-Hunyuan-V3.vrm')
       : path === 'three/three.module.js' ? join(root, 'node_modules/three/build/three.module.js')
       : path.startsWith('three/addons/') ? join(root, 'node_modules/three/examples/jsm', path.slice(13))
       : path === 'vendor/three-vrm.js' ? join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js')

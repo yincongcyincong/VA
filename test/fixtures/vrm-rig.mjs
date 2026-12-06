@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+import { modelAssets } from './model-assets.mjs';
 import { readFile } from 'node:fs/promises';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
@@ -8,7 +10,7 @@ globalThis.ProgressEvent ??= class extends Event {
 
 // Exercise the real VRM retargeting and skinning without a GPU or image decoder.
 export async function loadVrmRig(id) {
-  const bytes = await readFile(new URL(`../../assets/models/ai-girls/${id}/model.vrm`, import.meta.url));
+  const bytes = await readFile(join(modelAssets, 'assets/models/ai-girls', id, 'model.vrm'));
   const length = bytes.readUInt32LE(12), gltf = JSON.parse(bytes.toString('utf8', 20, 20 + length));
   gltf.buffers[0].uri = 'data:application/octet-stream;base64,' + bytes.subarray(28 + length).toString('base64');
   gltf.materials = gltf.materials.map(material => ({ name: material.name }));

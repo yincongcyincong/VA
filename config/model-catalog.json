@@ -1,0 +1,110 @@
+{
+  "repository": "yincongcyincong/VA-models",
+  "revision": "0876a39a44e27f3fb84c2b56b34c689e4d42c960",
+  "models": [
+    {
+      "id": "01_DeepSeek_V7",
+      "label": "DeepSeek",
+      "file": "assets/models/ai-girls/01_DeepSeek_V7/model.vrm",
+      "size": 30280380,
+      "sha256": "15ef743dd4120c862750b24fc438305d0ef49c7880e6ccd6b3d26e99593b072f",
+      "mouthSync": true
+    },
+    {
+      "id": "02_Claude_V3",
+      "label": "Claude",
+      "file": "assets/models/ai-girls/02_Claude_V3/model.vrm",
+      "size": 22693548,
+      "sha256": "68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c",
+      "mouthSync": true
+    },
+    {
+      "id": "03_GPT_V2",
+      "label": "GPT",
+      "file": "assets/models/ai-girls/03_GPT_V2/model.vrm",
+      "size": 27341400,
+      "sha256": "51982aea39d504f1b5d5430fc6e971d09661402d37e6af2f732bb3b642ccfc80",
+      "mouthSync": true
+    },
+    {
+      "id": "04_Gemini_V2",
+      "label": "Gemini",
+      "file": "assets/models/ai-girls/04_Gemini_V2/model.vrm",
+      "size": 59798384,
+      "sha256": "c3ad47c001fb1e0b4dfcad4549ef85a8dabe010510e208922e2587264bf6fccf",
+      "mouthSync": true
+    },
+    {
+      "id": "05_GLM_V1",
+      "label": "GLM",
+      "file": "assets/models/ai-girls/05_GLM_V1/model.vrm",
+      "size": 26422944,
+      "sha256": "a5d4460d7d714b4313bcc226ba473c22ed6ce2ba534aef9a83f810a00d69ccd6",
+      "mouthSync": true
+    },
+    {
+      "id": "06_Grok_V1",
+      "label": "Grok",
+      "file": "assets/models/ai-girls/06_Grok_V1/model.vrm",
+      "size": 28617708,
+      "sha256": "941aa8fb40f75bcdd9698d57fce6c08cb4cd60367bdb5d4966628355ed934428",
+      "mouthSync": true
+    },
+    {
+      "id": "07_Qwen_V1",
+      "label": "Qwen",
+      "file": "assets/models/ai-girls/07_Qwen_V1/model.vrm",
+      "size": 27356988,
+      "sha256": "8f02cb6686bcf49b5fe47b035161fb03253db30e339879f4a6dc15c92aa1216d",
+      "mouthSync": true
+    },
+    {
+      "id": "08_Kimi_V1",
+      "label": "Kimi",
+      "file": "assets/models/ai-girls/08_Kimi_V1/model.vrm",
+      "size": 62572004,
+      "sha256": "08f17854688e0c8bab14d313316b2c478a40b792508aa42d053ff856a363a383",
+      "mouthSync": true
+    },
+    {
+      "id": "09_MiniMax_V2",
+      "label": "MiniMax",
+      "file": "assets/models/ai-girls/09_MiniMax_V2/model.vrm",
+      "size": 60704836,
+      "sha256": "0bc82fbbe1d2004296b80099354139f4e6af24953ce1a5a7af6412ff3970621f",
+      "mouthSync": true
+    },
+    {
+      "id": "10_豆包_V2",
+      "label": "豆包",
+      "file": "assets/models/ai-girls/10_豆包_V2/model.vrm",
+      "size": 51353264,
+      "sha256": "af8d2b6361643bc991c997662362f47afcf43beb76a447227028451e8a52837c",
+      "mouthSync": true
+    },
+    {
+      "id": "paul",
+      "label": "包警长",
+      "file": "assets/models/paul/Paul.vrm",
+      "size": 10946872,
+      "sha256": "038e2d9072cbca401d8afa2f81372f07601c5d421190e240521f3cb1e7d26f7e",
+      "mouthSync": false
+    },
+    {
+      "id": "13_DeepSeek泳装混元_V3",
+      "label": "DeepSeek泳装混元 V3",
+      "file": "assets/optional-models/deepseek-hunyuan-v3/DeepSeek-Swimwear-Hunyuan-V3.vrm",
+      "size": 76965268,
+      "sha256": "b31f8fb96ae1e924989526956059b6243cb8bcba31411dee049b0ba3bcd65680",
+      "mouthSync": true
+    },
+    {
+      "id": "14_DeepSeek珍珠白蕾丝内衣混元_V3",
+      "label": "DeepSeek珍珠白蕾丝内衣混元 V3",
+      "file": "assets/optional-models/deepseek-hunyuan-v3/DeepSeek-Pearl-Lace-Hunyuan-V3.vrm",
+      "size": 61607372,
+      "sha256": "b502b06f8cec0f292e276e7bad8fd7b51551db54c3f14566a7cd7de7f74fea81",
+      "mouthSync": true
+    }
+  ]
+}

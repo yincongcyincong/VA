@@ -8,6 +8,7 @@ const stage = byId('gallery-stage');
 const status = byId('gallery-status');
 const local = byId('gallery-local');
 const importPack = byId('gallery-import');
+const github = byId('gallery-github');
 const empty = byId('gallery-empty');
 const search = byId('gallery-search');
 const noResults = byId('gallery-no-results');
@@ -56,7 +57,7 @@ function renderList() {
   const query = searchName(search.value);
   const models = query ? entries.filter(model => searchName(model.label).includes(query) ||
     (model.builtIn && searchName(translate('en', model.label)).includes(query))) : entries;
-  empty.hidden = Boolean(query) || entries.some(model => !model.builtIn);
+  empty.hidden = Boolean(query) || entries.some(model => model.remote || !model.builtIn);
   noResults.hidden = !query || models.length > 0;
   list.replaceChildren();
   for (const model of models) {
@@ -69,11 +70,12 @@ function renderList() {
       ? Math.ceil(model.size / 1024) + ' KB' : (model.size / 1024 / 1024).toFixed(1) + ' MB';
     const features = model.rigged ? '带骨骼' : '静态模型';
     setText(info, () => [model.format, size, t(features), model.isDefault && t('默认角色'),
-      model.mouthSync && t('支持口型')].filter(Boolean).join(' · '));
-    const preview = button('预览', () => void showPreview(() => call('preview-pack', model.id),
-      () => t('正在加载 {0}…', model.builtIn ? t(model.label) : model.label)));
+      model.mouthSync && t('支持口型'), model.remote && t(model.downloaded ? '已下载' : '从 GitHub 下载')].filter(Boolean).join(' · '));
+    const download = model.remote && !model.downloaded;
+    const preview = button(download ? '下载并预览' : '预览', () => void showPreview(() => call('preview-pack', model.id),
+      () => t(download ? '正在从 GitHub 下载 {0}…' : '正在加载 {0}…', model.builtIn ? t(model.label) : model.label)));
     preview.dataset.preview = '';
-    const activate = button('设置', () => void useModel('use-pack', model.id));
+    const activate = button(download ? '下载并使用' : '设置', () => void useModel('use-pack', model.id, download));
     activate.className = 'primary';
     activate.dataset.use = model.id;
     const controls = document.createElement('div');
@@ -91,6 +93,7 @@ async function refreshList() {
 }
 
 search.addEventListener('input', renderList);
+github.addEventListener('click', () => void call('provider', 'github').catch(error => setText(status, errorText(error))));
 
 async function showPreview(load, note, replace = false) {
   if (busy && !replace) return;
@@ -164,12 +167,12 @@ importPack.addEventListener('click', async () => {
     }
   }
 });
-async function useModel(operation, value) {
+async function useModel(operation, value, download = false) {
   if (busy) return;
   const current = revision;
   busy = true;
   syncButtons();
-  setText(status, '正在检测并更换桌面角色…');
+  setText(status, download ? '正在从 GitHub 下载角色…' : '正在检测并更换桌面角色…');
   try {
     const model = await call(operation, value);
     if (current === revision) setText(status, '已设为桌面角色 · {0}', model.name);
@@ -178,6 +181,7 @@ async function useModel(operation, value) {
   } finally {
     if (current === revision) {
       busy = false;
+      if (download && !panel.hidden) await refreshList().catch(error => setText(status, errorText(error)));
       syncButtons();
     }
   }

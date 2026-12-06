@@ -1,9 +1,10 @@
+import { skipRemoteModelTests } from './fixtures/model-assets.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Line3, Vector3 } from 'three';
 import { loadVrmRig } from './fixtures/vrm-rig.mjs';
 
-test('GPT exposed forearm skin keeps an even contour through arm poses and returns to rest', async () => {
+test('GPT exposed forearm skin keeps an even contour through arm poses and returns to rest', { skip: skipRemoteModelTests }, async () => {
   const vrm = await loadVrmRig('03_GPT_V2'), root = new Group();
   root.add(vrm.scene); root.updateMatrixWorld(true);
   let mesh;

@@ -38,7 +38,7 @@ flowchart LR
 
 模型先由 `bindModel` 校验路径及格式，并登记在 `va-app://desktop/assets/` 下。渲染端加载模型后会试渲染并报告骨骼、动画、表情目标及口型能力。用户切换模型时，主进程先要求渲染端检查，确认后再激活并保存路径。`model-check` 走同一检查流程，检查完成后释放临时模型。
 
-默认角色和 AI 娘的静态材质、腿部绑定与蒙皮修正随共用 VRM 提供。Windows 打包脚本额外将两套 DeepSeek 混元身体 V3 放入模型库，macOS 可从本机文件导入。[模型说明](../assets/models/ATTRIBUTION.md) · [可选 V3 模型](../assets/optional-models/README.md)
+两端安装包只内置 VA 封面 VRM。其他角色由 [VA-models](https://github.com/yincongcyincong/VA-models) 提供。模型目录固定到已发布提交，按需通过 SHA-256 校验后写入 `userData/catalog-models`。脚本和模型回归测试使用 `VA_MODEL_ASSETS` 指向独立模型仓库的 checkout。
 
 `actions.js` 读取共用动作与表情，`model-action-presets.js` 从 `config/model-actions/` 加载各角色覆盖。Windows 通过 `windows-motion-config.js` 将同一批角色文件的 `windows`、`windowsStride` 合入对应动作。随后 `performance-config.js` 合并用户的 `performance.json`，主进程根据当前模型和兼容性选择生效参数。仓库内置预设在启动时加载。本机 `performance.json` 可通过设置、`va actions --reload` 或 MCP 热重载。[动作配置](motion-presets.md)
 

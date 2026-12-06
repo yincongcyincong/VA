@@ -1,3 +1,4 @@
+import { skipRemoteModelTests } from './fixtures/model-assets.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
@@ -66,7 +67,7 @@ for (const [platform, relaxArms] of [
   ['Windows', createWindowsRelaxedArms],
 ]) {
   for (const id of ['04_Gemini_V2', '06_Grok_V1', '07_Qwen_V1', '08_Kimi_V1', '09_MiniMax_V2']) {
-    test(`${id} keeps the sleeves from overstretching throughout the ${platform} heart pose`, async () => {
+    test(`${id} keeps the sleeves from overstretching throughout the ${platform} heart pose`, { skip: skipRemoteModelTests }, async () => {
       const vrm = await loadVrmRig(id);
       const { scene, humanoid } = vrm;
       const bone = name => humanoid.getNormalizedBoneNode(name);

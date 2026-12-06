@@ -43,7 +43,20 @@ jobs:
           test -s "docs/releases/v$version.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: npm ci
+      - name: Read optional model revision
+        id: model-catalog
+        shell: bash
+        run: |
+          node -e 'const {repository,revision}=require("./config/model-catalog.json"); console.log("repository="+repository+"\nrevision="+revision)' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ steps.model-catalog.outputs.repository }}
+          ref: ${{ steps.model-catalog.outputs.revision }}
+          path: .test-models
+          persist-credentials: false
       - run: npm test
+        env:
+          VA_MODEL_ASSETS: ${{ github.workspace }}/.test-models
       - name: Build and verify the Apple Silicon DMG
         if: runner.os == 'macOS'
         run: |

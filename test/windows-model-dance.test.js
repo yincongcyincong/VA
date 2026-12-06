@@ -1,3 +1,4 @@
+import { skipRemoteModelTests } from './fixtures/model-assets.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Vector3 } from 'three';
@@ -33,7 +34,7 @@ function pose(f, parameters, progress) {
 }
 
 for (const [id, name] of [['05_GLM_V1', 'GLM'], ['03_GPT_V2', 'GPT']]) {
-  test(`${name} keeps alternating real steps without locking its lower body`, async () => {
+  test(`${name} keeps alternating real steps without locking its lower body`, { skip: skipRemoteModelTests }, async () => {
     const f = await fixture(id);
     const rest = ['right', 'left'].map(side => f.rig[side + 'Foot'].getWorldPosition(new Vector3()));
     let maximumBend = 0;
@@ -63,7 +64,7 @@ for (const [id, name] of [['05_GLM_V1', 'GLM'], ['03_GPT_V2', 'GPT']]) {
   });
 }
 
-test('Kimi keeps gentle knee bends while MiniMax lifts the entire rigid shoe above its resting floor', async t => {
+test('Kimi keeps gentle knee bends while MiniMax lifts the entire rigid shoe above its resting floor', { skip: skipRemoteModelTests }, async t => {
   for (const [id, name] of [['08_Kimi_V1', 'Kimi'], ['09_MiniMax_V2', 'MiniMax']]) {
     const f = await fixture(id), shoes = [[], []], initialFloor = [Infinity, Infinity];
     const feet = ['right', 'left'].map(side => f.vrm.humanoid.getRawBoneNode(side + 'Foot'));
@@ -119,7 +120,7 @@ test('Kimi completes a turn with deliberate steps rather than the previous rapid
   assert.ok(parameters.seconds / (episodes.right + episodes.left) >= .45);
 });
 
-test('MiniMax soles contain no triangles or elastic edges connecting left and right shoes', async () => {
+test('MiniMax soles contain no triangles or elastic edges connecting left and right shoes', { skip: skipRemoteModelTests }, async () => {
   const f = await fixture('09_MiniMax_V2');
   const feet = ['right', 'left'].map(side => f.vrm.humanoid.getRawBoneNode(side + 'Foot'));
   let checked = 0;
