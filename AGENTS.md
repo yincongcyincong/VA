@@ -69,7 +69,7 @@ Windows 音乐检测使用 `voice.musicDetection`，先用 `config run music-det
 
 `chat-sessions` 返回绑定记录及其 `ref`。可用 `chat-open-session` 打开记录、用 `chat-unbind-session` 解除绑定，或用 `chat-clear-sessions` 按 `ref` 或 `provider` 清理 VA 的记录。绑定和清理前核对会话所属的 Agent。AstrBot 和 OpenClaw 的部署、频道配对和 Docker 桥接见 [机器人接入指南](integrations/README.md)。
 
-绑定 Antigravity 时，先用 `agy conversations list` 确认用户指定的 CLI 会话完整 ID。用 `va integration local` 和 `va chat-use antigravity` 选择接入，再用 `va chat-bind <完整ID>` 绑定。MCP 对应 `va_config_set` 的 `agent` 配置组和 `va_config_run` 的 `chat-bind`。发消息前退出终端中打开的同一会话。App 导入、文字和语音接入见 [Antigravity 接入指南](README.md#接入-google-antigravity)。
+绑定 Antigravity 时，先用 `agy conversations list` 确认用户指定的 CLI 会话完整 ID。用 `va integration local` 和 `va chat-use antigravity` 选择接入，再用 `va chat-bind <完整ID>` 绑定。MCP 对应 `va_config_set` 的 `agent` 配置组和 `va_config_run` 的 `chat-bind`。发消息前退出终端中打开的同一会话。App 导入、文字和语音接入见 [Antigravity 接入指南](README.zh-CN.md#接入-google-antigravity)。
 
 ## 开发与打包
 
@@ -82,4 +82,4 @@ Windows 音乐检测使用 `voice.musicDetection`，先用 `config run music-det
 - `bash scripts/package.sh` 生成 DMG 和校验文件。`bash scripts/package.sh app` 只生成 macOS 应用。`bash scripts/package.sh integrations` 生成两种插件包。产物在本机 `dist/`。
 - 运行配置位于 macOS 应用数据目录的 `VA Desktop` 下。`config/` 是初始配置模板。诊断时可查看启动目录下的 `logs/va.log`。提交代码时保留用户的本地配置、凭据、日志和生成产物在本机。
 
-[代码结构与配置路径](docs/architecture.md) · [用户手册](README.md)
+[代码结构与配置路径](docs/architecture.md) · [用户手册](README.zh-CN.md)
