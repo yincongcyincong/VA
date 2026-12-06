@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { integrationMode } from './integration.js';
 import { patchLocalAgentConfig } from './local-agent.js';
 
@@ -51,6 +52,15 @@ export async function patchAgentConfig(current, change, launchDirectory) {
   if (change.doubaoClient) next.doubaoClient = { ...current.doubaoClient, ...change.doubaoClient };
   if (change.mode) next.mode = change.mode;
   return next;
+}
+
+export function localAgentTargetChanged(previous, next) {
+  const target = config => {
+    const { provider = '', cwd = '' } = config ?? {};
+    const { command, model, args } = config?.[provider] ?? {};
+    return { provider, cwd, command, model, args };
+  };
+  return !isDeepStrictEqual(target(previous), target(next));
 }
 
 export function agentConfigSnapshot(config, mode = integrationMode(config), prompt = '') {

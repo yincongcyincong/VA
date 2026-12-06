@@ -50,6 +50,8 @@ flowchart LR
 
 一次启用一种对话接入。Codex、Claude Code、DeepSeek Harness、OMP、Antigravity 和自定义 Agent 由本机适配器管理。Antigravity 绑定前通过 ACP 验证 CLI 会话，使用 JSON 流接收由 VA 发起的对话回复。主进程将桌面角色的 Prompt、动作说明和回复语言要求交给 Agent，默认内容随界面语言选择。明确的动作请求可先在本机处理，Agent 的回复也可附动作与表情。[Antigravity 接入](../README.md#接入-google-antigravity)
 
+接入模式切换、Agent 配置修改和本机会话发送目标切换按请求顺序执行。修改接入配置后，同一次操作会更新运行态与回复监听。切换模式时，主进程停止旧接入的麦克风和自动表演，并清除待播放内容。更换本地发送目标时，回复监听只清除已解除监听的会话输出，继续保留其他仍在监听的会话。仅调整朗读或多会话监听偏好时保留当前发送目标。
+
 AstrBot 和 OpenClaw 使用各自的模型和频道发送能力。插件通过 `va bridge` 转交入站动作、Prompt 请求与已发送的频道回复。直连和 SSH 走标准输入输出，Docker 方式先写共享目录，再由宿主机调用同一入口。频道绑定存放在 `agent.json`。
 
 ### 麦克风、系统音频与屏幕
