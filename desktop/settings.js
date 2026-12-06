@@ -1,4 +1,4 @@
-import { screenIntervals } from './preferences.js';
+import { screenIntervals, themeOptions, viewOptions } from './preferences.js';
 import { speakingStyles } from './speech-motion.js';
 import { choices, choiceValue, markChoice, onChoice } from './settings-tabs.js';
 import { currentLanguage, registerStaticText, setAttribute, setLanguage, setText, t } from './ui-language.js';
@@ -66,6 +66,8 @@ const rolePromptForm = document.getElementById('role-prompt-form');
 const rolePromptInput = document.getElementById('role-prompt');
 const rolePromptSave = rolePromptForm.querySelector('button[type=submit]');
 const rolePromptStatus = document.getElementById('role-prompt-status');
+let committedScale;
+let previewingScale = false;
 let lastName;
 let lastRolePrompt;
 let actionCatalog;
@@ -253,6 +255,9 @@ function showSection(section) {
 onChoice(tabs, showSection);
 window.va.onSettingsSection(showSection);
 void window.va.initialSettingsSection().then(showSection);
+choices(theme, themeOptions);
+choices(view, viewOptions);
+for (const option of view.children) option.disabled = true;
 choices(screenInterval, screenIntervals);
 choices(speakingStyle, Object.entries(speakingStyles).map(([value, { label }]) => [value, label]));
 
@@ -273,8 +278,14 @@ function render(settings) {
   document.documentElement.dataset.theme = settings.theme;
   markChoice(theme, settings.theme);
   markChoice(speakingStyle, settings.speakingStyle);
-  scale.value = settings.scale;
-  value.value = settings.scale + '%';
+  scale.min = settings.minScale;
+  scale.max = settings.maxScale;
+  if (committedScale !== settings.scale) previewingScale = false;
+  committedScale = settings.scale;
+  if (!previewingScale) {
+    scale.value = settings.scale;
+    value.value = settings.scale + '%';
+  }
   markChoice(view, settings.view);
   for (const option of view.children) option.disabled = false;
   clickThrough.checked = settings.clickThrough;
@@ -349,7 +360,7 @@ async function update(change) {
     render(await window.va.settings(change));
     setText(status, '');
   } catch (error) {
-    if (Object.hasOwn(change, 'screenWatch')) await window.va.settings().then(render).catch(() => {});
+    await window.va.settings().then(render).catch(() => {});
     setText(status, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
   }
 }
@@ -372,10 +383,15 @@ rolePromptForm.addEventListener('submit', async event => {
 window.va.onVoiceChanged(renderVoice);
 window.va.onSenses(renderSenses);
 scale.addEventListener('input', () => {
-  value.value = scale.value + '%';
-  window.va.previewScale(Number(scale.value));
+  const size = Number(scale.value);
+  previewingScale = size !== committedScale;
+  value.value = size + '%';
+  window.va.previewScale(size);
 });
-scale.addEventListener('change', () => update({ scale: Number(scale.value) }));
+scale.addEventListener('change', () => {
+  previewingScale = false;
+  void update({ scale: Number(scale.value) });
+});
 onChoice(view, value => void update({ view: value }));
 onChoice(theme, value => void update({ theme: value }));
 onChoice(speakingStyle, value => void update({ speakingStyle: value }));
