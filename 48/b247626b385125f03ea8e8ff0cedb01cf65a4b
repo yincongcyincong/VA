@@ -1,0 +1,27 @@
+assets/optional-models/deepseek-hunyuan-v3/README.md
+  s_bf6b584b7dc7c1::t_fca63da05b13da 14,16
+assets/optional-models/deepseek-hunyuan-v3/models.json
+  s_bf6b584b7dc7c1::t_40d2fa184af430 149-150,251-276
+config/model-actions/deepseek-pearl-lace-v3.json
+  s_bf6b584b7dc7c1::t_5937b33079af24 34-36,39-41,44-46,49,51,57-59,62-64,67-69,72,74,101-103,106,108,114-116,120-122,135-137,140,142,148-150,154-156
+scripts/repair-hunyuan-arm-surfaces.py
+  s_bf6b584b7dc7c1::t_5cfefce9b79382 117,125-127,225,227
+test/hunyuan-arm-surfaces.test.js
+  s_bf6b584b7dc7c1::t_2ee44e99a33e4c 12-13,36-71,73-79,82-85,88-89,91,93-114,117-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "48b247626b385125f03ea8e8ff0cedb01cf65a4b",
+  "prompts": {},
+  "sessions": {
+    "s_bf6b584b7dc7c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24925-8625-7d73-9269-c3e7a9f38f4a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
