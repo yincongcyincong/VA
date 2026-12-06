@@ -165,7 +165,7 @@
             "frequency": 0.9
           }
         },
-        "wristRoll": 0.3
+        "wristRoll": 0.85
       }
     },
     "idle-shift": {

@@ -11,7 +11,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
-import { app, BrowserWindow, ipcMain, systemPreferences } from 'electron';
+import { app, BrowserWindow, ipcMain, screen, systemPreferences } from 'electron';
 
 const [, , root, profile] = process.argv;
 const data = join(profile, 'VA Desktop');
@@ -128,6 +128,11 @@ async function prepare() {
     return microphone;
   };
   childProcess.execFile = (binary, ...args) => {
+    if (basename(binary) === 'va-doubao-captions' && args[0]?.[0] === '--reference-file') {
+      const stdout = JSON.stringify({ type: 'reference-text', text: '你好，这是参考录音。' });
+      queueMicrotask(() => args.at(-1)(null, stdout, ''));
+      return new EventEmitter();
+    }
     if (binary === '/usr/bin/say' && args[0]?.includes('--file-format=WAVE')) {
       synthesisRequests.push(args[0].at(-1));
       synthesisVoices.push(args[0][0] === '-v' ? args[0][1] : '');
@@ -411,6 +416,21 @@ async function prepare() {
     await settingsScript("document.querySelector('#dialogue-reset').click()");
     await waitFor(() => settingsScript("document.querySelector('#dialogue-lines').value === '全局测试台词'"),
       'restoring default dialogue for the avatar');
+    await command({ type: 'configuration', operation: 'set', target: 'actions', value: {
+      actions: { pet: { dialogue: ['全局摸摸台词'], models: {
+        [status.model.modelKey]: { dialogue: ['角色摸摸台词'] },
+      } } },
+    } });
+    await command({ type: 'show' });
+    const speechCount = synthesisRequests.length;
+    await command({ type: 'perform', action: 'pet', wait: false });
+    const bubble = await waitFor(() => BrowserWindow.getAllWindows().find(window =>
+      window.webContents.getURL() === 'va-app://desktop/bubble.html'), 'the pet dialogue bubble window');
+    await waitFor(async () => bubble.isVisible() && await bubble.webContents.executeJavaScript(
+      "document.querySelector('#bubble').textContent === '角色摸摸台词'"), 'the visible model-specific pet line');
+    assert.equal(synthesisRequests.length, speechCount);
+    await command({ type: 'stop' });
+    await waitFor(() => !bubble.isVisible(), 'the dismissed pet dialogue');
     const chat = (operation, value) => settings.webContents.executeJavaScript(
       `window.va.localChat(${JSON.stringify(operation)}, ${JSON.stringify(value)})`);
     const changeAgent = value => command({ type: 'configuration', operation: 'set', target: 'agent', value });
@@ -810,33 +830,53 @@ async function prepare() {
     const referencePath = join(profile, 'voice-reference.wav');
     await writeFile(referencePath, referenceWav);
     const referenceRequests = [];
+    const gptPreviewLanguages = [];
     const fixtureFetch = globalThis.fetch;
     globalThis.fetch = async (url, init) => {
       if (!['http://127.0.0.1:9880/tts', 'http://127.0.0.1:50000/inference_zero_shot'].includes(url)) {
         return fixtureFetch(url, init);
       }
       referenceRequests.push(url);
+      if (url.endsWith('/tts')) {
+        const request = JSON.parse(init.body);
+        gptPreviewLanguages.push(request.text_lang);
+        assert.equal(request.text_lang, request.text.startsWith('Hello') ? 'en' : 'zh');
+        assert.equal(request.prompt_text, '');
+      } else {
+        assert.equal(init.body.get('prompt_text'), '你好，这是参考录音。');
+        assert.match(init.body.get('tts_text'), /^嗨/u);
+      }
       return new Response(url.endsWith('/tts') ? referenceWav : referencePcm);
     };
     try {
       await evaluate(`document.querySelector('#voice-scope [data-choice="global"]').click();`);
       for (const provider of ['gpt-sovits', 'cosyvoice2']) {
+        const previewInEnglish = provider === 'gpt-sovits';
+        await config('set', 'desktop', { language: previewInEnglish ? 'en' : 'zh-CN' });
         assert.equal(await evaluate(`(() => {
           const provider = ${JSON.stringify(provider)};
           document.querySelector('#voice-provider [data-choice="' + provider + '"]').click();
           const form = document.querySelector('form[data-reference-voice="' + provider + '"]');
-          if (form.hidden || !form.elements.endpoint.value || form.elements.endpoint.disabled) return false;
+          if (form.hidden || !form.elements.endpoint.value || form.elements.endpoint.disabled || form.elements.referenceText) return false;
           form.elements.referenceAudio.value = ${JSON.stringify(referencePath)};
-          form.elements.referenceText.value = '你好，这是参考录音。';
-          form.requestSubmit();
+          document.getElementById('voice-preview').click();
           return true;
         })()`), true);
+        const previewStatus = previewInEnglish ? 'Voice preview complete.' : '试听完成。';
+        await waitFor(() => evaluate(`document.getElementById('voice-status').textContent === ${JSON.stringify(previewStatus)}`),
+          'the unsaved ' + provider + ' preview');
+        assert.equal((await config('get', 'voice')).provider, provider === 'gpt-sovits' ? 'system' : 'gpt-sovits');
+        await evaluate(`document.querySelector('form[data-reference-voice="${provider}"]').requestSubmit()`);
         await waitFor(async () => (await config('get', 'voice')).provider === provider, 'the saved ' + provider + ' tab');
+        await config('set', 'desktop', { language: 'zh-CN' });
         const preview = await config('run', 'voice-preview', { scope: 'global' });
+        assert.match(preview.speech, /^嗨/u);
         assert.equal(preview.voiceWarning, undefined);
         assert.equal(preview.completed, true);
       }
-      assert.deepEqual(referenceRequests, ['http://127.0.0.1:9880/tts', 'http://127.0.0.1:50000/inference_zero_shot']);
+      assert.deepEqual(referenceRequests, ['http://127.0.0.1:9880/tts', 'http://127.0.0.1:9880/tts',
+        'http://127.0.0.1:50000/inference_zero_shot']);
+      assert.deepEqual(gptPreviewLanguages, ['en', 'zh']);
     } finally {
       globalThis.fetch = fixtureFetch;
       await config('set', 'voice', { provider: 'system' });
@@ -898,7 +938,6 @@ async function prepare() {
     await waitFor(() => evaluate("document.documentElement.lang === 'en' && document.title === 'VA Settings'"), 'the English settings');
     assert.equal(await evaluate("document.getElementById('role-prompt').value"), '尚未保存的人设');
     assert.equal(await evaluate("document.getElementById('tab-models').textContent"), 'Model Library');
-    assert.equal(await evaluate("document.querySelector('[data-reference-voice] textarea').placeholder"), 'Enter the exact words in the recording');
     await waitFor(() => controls.webContents.executeJavaScript(
       "document.getElementById('stop-speaking').getAttribute('aria-label') === 'Stop narration'"), 'the English avatar controls');
     await waitFor(async () => JSON.parse(await readFile(join(data, 'settings.json'), 'utf8')).language === 'en',
@@ -926,6 +965,30 @@ async function prepare() {
     assert.equal((await askBot('Could you wave?')).reply, 'Sure, look over here.');
     assert.equal((await askBot('Please dance.')).reply, 'Here comes a dance!');
     await command({ type: 'stop' });
+
+    await command({ type: 'settings' });
+    await waitFor(() => settings.isVisible(), 'the visible settings window');
+    const workArea = screen.getDisplayMatching(settings.getBounds()).workArea;
+    settings.setPosition(workArea.x + 40, workArea.y + 40);
+    const scroll = await evaluate("document.getElementById('tab-performance').click(); window.scrollTo(0, 150); Math.round(window.scrollY)");
+    assert.ok(scroll > 0);
+    await waitFor(async () => {
+      const { settingsView } = JSON.parse(await readFile(join(data, 'settings.json'), 'utf8'));
+      return settingsView?.section === 'performance' && settingsView.scroll === scroll;
+    }, 'the saved settings tab and scroll');
+    const { x, y } = settings.getNormalBounds();
+    settings.close();
+    await waitFor(() => settings.isDestroyed(), 'the settings window to close');
+    await command({ type: 'settings' });
+    const reopenedSettings = await waitFor(() => BrowserWindow.getAllWindows().find(window =>
+      window.webContents.getURL() === 'va-app://desktop/settings.html' && window.isVisible()), 'the reopened settings window');
+    assert.deepEqual(reopenedSettings.getPosition(), [x, y]);
+    await waitFor(() => reopenedSettings.webContents.executeJavaScript(
+      `document.getElementById('tab-performance').getAttribute('aria-selected') === 'true' && Math.round(window.scrollY) === ${scroll}`),
+    'the restored settings tab and scroll');
+    assert.deepEqual(await reopenedSettings.webContents.executeJavaScript(
+      "Array.from(document.querySelectorAll('#voice-provider button'), button => [button.dataset.choice, button.textContent])"),
+    [['system', 'System voices'], ['zipvoice', 'ZipVoice'], ['gpt-sovits', 'GPT-SoVITS'], ['cosyvoice2', 'CosyVoice2']]);
 
     childProcess.spawn = spawn;
     childProcess.execFile = execFile;

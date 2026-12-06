@@ -224,10 +224,9 @@
         </div>
         <div id="voice-provider" class="choices" role="group" aria-label="朗读音色">
           <button type="button" data-choice="system" aria-pressed="false">本机音色</button>
-          <button type="button" data-choice="zipvoice" aria-pressed="false">本地音色复刻</button>
+          <button type="button" data-choice="zipvoice" aria-pressed="false">ZipVoice</button>
           <button type="button" data-choice="gpt-sovits" aria-pressed="false">GPT-SoVITS</button>
           <button type="button" data-choice="cosyvoice2" aria-pressed="false">CosyVoice2</button>
-          <button type="button" data-choice="volc" aria-pressed="false">火山 TTS</button>
         </div>
         <p id="active-voice-provider" role="status" hidden></p>
         <div id="system-voice-picker" class="voice-picker" hidden>
@@ -244,12 +243,11 @@
         </div>
         <form id="zipvoice-form" class="form-grid" hidden>
           <p id="zipvoice-status" class="wide feedback" role="status"></p>
-          <p class="wide">ZipVoice 在本机复刻音色。选一段约 3 秒的清晰人声，并填写录音里实际说的话。</p>
+          <p class="wide">ZipVoice 在本机复刻音色。选一段约 3 秒的清晰人声，VA 会自动识别录音内容。</p>
           <div class="row wide">
             <label class="reference-audio">参考录音 <input name="referenceAudio" type="text" required maxlength="4096" spellcheck="false"></label>
             <button id="choose-voice-reference" type="button">选择录音…</button>
           </div>
-          <label class="wide">录音原文 <textarea name="referenceText" rows="2" required maxlength="1000" placeholder="逐字填写录音里的台词"></textarea></label>
           <details id="zipvoice-runtime" class="wide">
             <summary>运行路径</summary>
             <p id="zipvoice-setup">缺少运行环境或模型时，可在项目目录运行 <code>make zipvoice-tts</code>。</p>
@@ -261,10 +259,10 @@
           <div class="wide"><button type="submit" class="primary">保存并使用 ZipVoice</button></div>
         </form>
         <form class="form-grid" data-reference-voice="gpt-sovits" hidden>
-          <p class="wide">先启动 GPT-SoVITS 的 API V2 服务。参考录音路径必须能被服务读取，录音原文使用普通话。</p>
+          <p class="wide">先启动 GPT-SoVITS 的 API V2 服务。参考录音路径必须能被服务读取。</p>
         </form>
         <form class="form-grid" data-reference-voice="cosyvoice2" hidden>
-          <p class="wide">先启动 CosyVoice2 的零样本合成服务。合成时会把参考录音和原文发给配置的服务。</p>
+          <p class="wide">先启动 CosyVoice2 的零样本合成服务。VA 在本机识别录音内容，合成时会把录音及识别结果发给配置的服务。</p>
         </form>
         <template id="reference-voice-fields">
           <label class="wide">合成服务地址 <input name="endpoint" type="url" required maxlength="2048" spellcheck="false"></label>
@@ -272,22 +270,8 @@
             <label class="reference-audio">参考录音 <input name="referenceAudio" type="text" required maxlength="4096" spellcheck="false"></label>
             <button type="button" data-select-reference>选择录音…</button>
           </div>
-          <label class="wide">录音原文 <textarea name="referenceText" rows="2" required maxlength="1000" placeholder="逐字填写录音里的台词"></textarea></label>
           <div class="wide"><button type="submit" class="primary">保存并使用</button></div>
         </template>
-        <form id="volc-form" class="form-grid" hidden>
-          <label id="volc-api-key">API Key <input name="apiKey" type="password" autocomplete="off" maxlength="1024"></label>
-          <label>音色 ID <input name="speaker" type="text" required maxlength="160"></label>
-          <fieldset class="plain wide">
-            <legend>模型资源</legend>
-            <div id="volc-resource" class="choices" role="group" aria-label="模型资源">
-              <button type="button" data-choice="seed-tts-2.0" aria-pressed="false">豆包语音合成 2.0</button>
-              <button type="button" data-choice="seed-icl-2.0" aria-pressed="false">声音复刻 2.0</button>
-            </div>
-          </fieldset>
-          <p class="wide">使用火山时，朗读文本由火山引擎处理。</p>
-          <div class="wide"><button type="submit" class="primary">保存并使用火山</button></div>
-        </form>
         <div class="row">
           <button id="voice-preview" type="button">试听当前音色</button>
           <button id="voice-config" type="button">语音服务配置…</button>

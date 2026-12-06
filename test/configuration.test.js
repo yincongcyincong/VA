@@ -7,7 +7,7 @@ import { configCatalog, mergeConfigEntries, parseConfigCommand } from '../lib/co
 import { agentConfigSnapshot, legacyAgentPrompt, normalizeAgentConfig, patchAgentConfig,
   removeLegacyAgentPrompts } from '../desktop/agent-settings.js';
 import { compilePerformance } from '../desktop/performance-config.js';
-import { modelVoiceKey, modelVoiceProfile, readModelVoiceProfile, voiceForModel } from '../desktop/model-voice.js';
+import { modelVoiceKey, modelVoiceProfile, readModelVoiceProfile, storedModelVoice, voiceForModel } from '../desktop/model-voice.js';
 import { readSettings, settingsWriter } from '../desktop/config.js';
 import { translate } from '../desktop/i18n.js';
 
@@ -132,28 +132,24 @@ test('CLI and MCP accept ZipVoice reference audio, transcript and runtime paths'
   assert.throws(() => parseConfigCommand({ ...request, value: { provider: 'matcha' } }), { code: 'CONFIG_VALUE' });
 });
 
-test('role voice settings share the global API key and runtime but keep their own speaker or reference audio', () => {
+test('role voice settings share the global runtime and keep their own reference audio', () => {
   const cover = modelVoiceKey({ id: 'va-cover' });
-  const imported = modelVoiceKey({ path: '/models/cover.vrm' });
   const global = { provider: 'system', systemVoice: 'Default', modelVoices: {},
-    volc: { speaker: 'global-speaker', resourceId: 'seed-tts-2.0', apiKey: 'test-key' },
     zipvoice: { python: '/shared/python', modelDirectory: '/shared/models', referenceAudio: '', referenceText: '' } };
   assert.equal(voiceForModel(global, cover), global);
   const voice = { provider: 'zipvoice', zipvoice: { referenceAudio: '/models/voice.wav', referenceText: '你好。' } };
   const set = value => parseConfigCommand({ operation: 'set', target: 'model-voice', value }).value;
   assert.deepEqual(set({ model: { id: 'va-cover' }, voice }), { model: { id: 'va-cover' }, voice });
   assert.deepEqual(set({ voice: null }), { voice: null });
+  assert.deepEqual(storedModelVoice({ ...voice, volc: { speaker: 'legacy' } }), voice);
+  assert.equal(storedModelVoice({ provider: 'volc', volc: { speaker: 'legacy' } }), null);
   for (const value of [{ voice: { volc: { apiKey: 'test-key' } } }, { voice: { zipvoice: { python: '/another/python' } } },
     { model: { id: 'va-cover', path: '/models/model.vrm' }, voice: null }]) {
     assert.throws(() => set(value), { code: 'CONFIG_VALUE' });
   }
   global.modelVoices[cover] = modelVoiceProfile(global, voice);
-  global.modelVoices[imported] = modelVoiceProfile(global, { provider: 'volc', volc: { speaker: 'role-speaker' } });
   const voiceAtActivation = voiceForModel(global, cover);
   assert.deepEqual(voiceAtActivation.zipvoice, { ...global.zipvoice, ...voice.zipvoice });
-  assert.equal(voiceForModel(global, imported).volc.apiKey, 'test-key');
-  assert.equal(voiceForModel(global, imported).volc.speaker, 'role-speaker');
-  assert.equal(Object.hasOwn(global.modelVoices[imported].volc, 'apiKey'), false);
   assert.equal(Object.hasOwn(global.modelVoices[cover].zipvoice, 'python'), false);
   global.modelVoices[cover] = modelVoiceProfile(global, { provider: 'system' });
   assert.equal(voiceAtActivation.provider, 'zipvoice');
@@ -168,7 +164,7 @@ test('reference TTS settings support both global services and role-specific reco
     assert.throws(() => set('voice', { [provider]: { endpoint: 'file:///example' } }), { code: 'CONFIG_VALUE' });
     assert.throws(() => set('model-voice', { voice: { [provider]: { endpoint: settings.endpoint } } }), { code: 'CONFIG_VALUE' });
     const voice = { provider, [provider]: { referenceAudio: '/role.wav', referenceText: '当前角色' } };
-    const base = { [provider]: settings, zipvoice: { referenceAudio: '', referenceText: '' }, volc: {} };
+    const base = { [provider]: settings, zipvoice: { referenceAudio: '', referenceText: '' } };
     const profile = modelVoiceProfile(base, set('model-voice', { voice }).voice);
     assert.deepEqual(profile[provider], voice[provider]);
     assert.deepEqual(voiceForModel({ ...base, modelVoices: { cover: profile } }, 'cover')[provider],

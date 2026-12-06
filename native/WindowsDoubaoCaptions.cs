@@ -76,6 +76,18 @@ static class WindowsDoubaoCaptions {
                 return 0;
             }
             var info = Preferred(Language(args));
+            int reference = Array.IndexOf(args, "--reference-file");
+            if (reference >= 0) {
+                if (reference + 1 >= args.Length) throw new ArgumentException("请选择参考录音。");
+                using (var engine = Recognizer(info)) {
+                    engine.SetInputToWaveFile(args[reference + 1]);
+                    var words = new List<string>();
+                    RecognitionResult result;
+                    while ((result = engine.Recognize()) != null) words.Add(result.Text);
+                    Emit(new { type = "reference-text", text = String.Join(" ", words) });
+                }
+                return 0;
+            }
             if (args.Contains("--recognition-test")) return RecognitionTest(info);
             if (args.Contains("--probe")) {
                 Emit(new { type = "probe", scope = "default-output-mix", language = info.Culture.Name,
