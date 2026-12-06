@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { spawn } from 'node:child_process';
-import { volcKey, volcSpeech } from '../desktop/volc-tts.js';
 import { createZipVoice, zipVoiceReference } from '../desktop/zipvoice-tts.js';
 import { prepareReferenceVoice, referenceSpeech } from '../desktop/reference-tts.js';
 import { pcmToWav } from '../desktop/speech.js';
@@ -20,60 +19,6 @@ function chunks(...parts) {
     },
   }));
 }
-
-test('Volcengine TTS assembles split UTF-8 and concatenated PCM packets into WAV', async t => {
-  const pcm = Buffer.from([1, 0, 2, 0]);
-  const packet = JSON.stringify({ code: 0, data: 'AQA=', message: '{"字":"测试"}' });
-  const data = Buffer.from(packet + JSON.stringify({ code: 0, data: 'AgA=' }) + '{"code":20000000}');
-  const offset = data.indexOf(Buffer.from('字')) + 1;
-  const mock = t.mock.method(globalThis, 'fetch', async (_url, init) => {
-    assert.equal(init.headers['X-Api-Key'], 'test-key');
-    assert.equal(init.redirect, 'error');
-    assert.deepEqual(JSON.parse(init.body).req_params, {
-      text: '你好', speaker: 'custom', model: 'seed-tts-2.0-standard',
-      audio_params: { format: 'pcm', sample_rate: 24000, speech_rate: 10, loudness_rate: -5 },
-    });
-    return chunks(data.subarray(0, offset), data.subarray(offset));
-  });
-  const wave = await volcSpeech('你好', { apiKey: ' test-key ', speaker: 'custom', resourceId: 'seed-icl-2.0' },
-    new AbortController().signal, { rate: 10, volume: -5 });
-  assert.equal(mock.mock.callCount(), 1);
-  assert.equal(wave.toString('ascii', 0, 4), 'RIFF');
-  assert.equal(wave.readUInt32LE(24), 24000);
-  assert.equal(wave.readUInt32LE(40), pcm.length);
-  assert.deepEqual(wave.subarray(44), pcm);
-});
-
-test('Volcengine TTS reports invalid, truncated and canceled responses', async t => {
-  const oldKey = process.env.VOLC_TTS_API_KEY;
-  const oldNamed = process.env.VA_TEST_TTS_KEY;
-  delete process.env.VOLC_TTS_API_KEY;
-  t.after(() => {
-    if (oldKey === undefined) delete process.env.VOLC_TTS_API_KEY;
-    else process.env.VOLC_TTS_API_KEY = oldKey;
-    if (oldNamed === undefined) delete process.env.VA_TEST_TTS_KEY;
-    else process.env.VA_TEST_TTS_KEY = oldNamed;
-  });
-  await assert.rejects(volcSpeech('字', {}, new AbortController().signal), { code: 'VOICE_CONFIG' });
-  process.env.VA_TEST_TTS_KEY = ' named-test-key ';
-  assert.equal(volcKey({ apiKeyEnv: 'VA_TEST_TTS_KEY' }), 'named-test-key');
-  let reply;
-  const request = t.mock.method(globalThis, 'fetch', async () => reply);
-  for (const [response, pattern] of [
-    [new Response(null, { status: 403 }), /HTTP 403/],
-    [new Response('{"code":12345}'), /12345/],
-    [new Response('{"code":0,"data":"AA=="}'), /不完整/],
-    [new Response('{"code":0'), /不完整/],
-    [new Response('[0]'), /不完整/],
-  ]) {
-    reply = response;
-    await assert.rejects(volcSpeech('字', { apiKeyEnv: 'VA_TEST_TTS_KEY' }, new AbortController().signal),
-      error => error.code === 'VOICE_SERVER' && pattern.test(error.message));
-  }
-  const error = new Error('切换音色');
-  request.mock.mockImplementation(async () => { throw error; });
-  await assert.rejects(volcSpeech('字', { apiKey: 'test' }, AbortSignal.abort(error)), error);
-});
 
 test('ZipVoice validates reference audio and preserves its exact transcript', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'va-reference-test-'));

@@ -14,7 +14,7 @@ export async function prepareReferenceVoice(provider, settings) {
   const { label } = referenceVoiceServices[provider];
   const { endpoint } = settings;
   if (!validVoiceEndpoint(endpoint)) throw new ControlError('VOICE_CONFIG', `请填写 ${label} 的 HTTP 或 HTTPS 服务地址。`);
-  const reference = await voiceReference(settings, message => new ControlError('VOICE_CONFIG', message));
+  const reference = await voiceReference(settings, message => new ControlError('VOICE_CONFIG', message), provider !== 'gpt-sovits');
   return { endpoint, reference: { ...reference, path: await realpath(reference.path) } };
 }
 
@@ -23,7 +23,7 @@ async function requestBody(provider, text, reference, rate) {
     return {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text, text_lang: 'zh', ref_audio_path: reference.path, prompt_lang: 'zh',
+        text, text_lang: speechLanguage(text), ref_audio_path: reference.path, prompt_lang: speechLanguage(reference.text),
         prompt_text: reference.text, media_type: 'wav', streaming_mode: false, speed_factor: 1 + rate / 100,
       }),
     };
@@ -35,6 +35,10 @@ async function requestBody(provider, text, reference, rate) {
     type: referenceMime[extname(reference.path).toLowerCase()] ?? 'application/octet-stream',
   }), basename(reference.path));
   return { body };
+}
+
+function speechLanguage(text) {
+  return /[A-Za-z]/u.test(text) && !/\p{Script=Han}/u.test(text) ? 'en' : 'zh';
 }
 
 async function readAudio(response) {

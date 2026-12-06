@@ -17,15 +17,16 @@ const referenceErrors = {
 };
 const failure = message => new ControlError('VOICE_ZIPVOICE', message);
 
-export async function voiceReference({ referenceAudio, referenceText }, referenceFailure = failure) {
-  if (!referenceAudio || !referenceText) throw referenceFailure('请选择参考录音并填写录音的原文。');
+export async function voiceReference({ referenceAudio, referenceText }, referenceFailure = failure, requireText = true) {
+  if (!referenceAudio) throw referenceFailure('请选择参考录音。');
   if (!['.wav', '.m4a', '.mp3'].includes(extname(referenceAudio).toLowerCase())) {
     throw referenceFailure(referenceErrors.invalid_reference);
   }
   const info = await stat(referenceAudio).catch(() => undefined);
   if (!info?.isFile() || !info.size) throw referenceFailure(referenceErrors.invalid_reference);
   if (info.size > 16 * 1024 * 1024) throw referenceFailure(referenceErrors.long_reference);
-  return { path: referenceAudio, text: referenceText, revision: [info.ino, info.size, info.mtimeMs, info.ctimeMs].join(':') };
+  if (requireText && !referenceText) throw referenceFailure('没有识别出参考录音中的人声。');
+  return { path: referenceAudio, text: referenceText || '', revision: [info.ino, info.size, info.mtimeMs, info.ctimeMs].join(':') };
 }
 
 export const zipVoiceReference = voiceReference;

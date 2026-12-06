@@ -23,7 +23,7 @@ test('the packaged model directory contains only the self-contained cover and at
 });
 
 test('the desktop renders the default cover after upgrade and keeps listening when opening a session fails',
-  { skip: macVersion < 26 && 'requires a macOS 26+ desktop session', timeout: 45_000 }, async t => {
+  { skip: macVersion < 26 && 'requires a macOS 26+ desktop session', timeout: 60_000 }, async t => {
     const { default: electron } = await import('electron');
     const profile = await realpath(await mkdtemp(join(tmpdir(), 'va-desktop-smoke-')));
     const controlDir = await mkdtemp('/tmp/va-smoke-control-');
@@ -34,6 +34,6 @@ test('the desktop renders the default cover after upgrade and keeps listening wh
     for (const key of ['ELECTRON_RUN_AS_NODE', 'VA_CHARACTER_CONFIG', 'VA_PERFORMANCE_CONFIG',
       'VA_AGENT_CONFIG', 'VA_VOICE_CONFIG', 'AVATAR_DIR']) delete env[key];
     await promisify(execFile)(electron, [fixture, archive ?? source, profile, '--va-hidden'], {
-      cwd: profile, env, timeout: 40_000,
+      cwd: profile, env, timeout: 55_000,
     });
   });

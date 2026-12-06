@@ -44,6 +44,10 @@ export function validateDesktopPatch(change, translate) {
   throw new ControlError('INVALID_REQUEST', Object.hasOwn(messages, field) ? messages[field] : '无效的设置请求。');
 }
 
+export function isSettingsSection(value) {
+  return ['avatar', 'models', 'performance', 'senses', 'voice', 'agent'].includes(value);
+}
+
 export function clampAvatarPosition({ x, y }, { width, height }, workArea) {
   return {
     x: Math.max(workArea.x, Math.min(x, workArea.x + workArea.width - width)),
@@ -68,6 +72,7 @@ export async function readSettings(path) {
     for (const [key, fallback] of Object.entries(desktopDefaults)) {
       restored[key] = desktopFields[key].safeParse(settings?.[key]).data ?? fallback;
     }
+    const { section, scroll, x, y } = settings?.settingsView ?? {};
     return {
       ...restored,
       modelPath: typeof settings?.modelPath === 'string' ? settings.modelPath : null,
@@ -75,6 +80,11 @@ export async function readSettings(path) {
       screenSource: settings?.screenSource,
       windowPosition: Number.isSafeInteger(settings?.windowPosition?.x) && Number.isSafeInteger(settings?.windowPosition?.y)
         ? { x: settings.windowPosition.x, y: settings.windowPosition.y } : undefined,
+      settingsView: isSettingsSection(section) ? {
+        section,
+        scroll: Number.isSafeInteger(scroll) && scroll >= 0 ? scroll : 0,
+        ...(Number.isSafeInteger(x) && Number.isSafeInteger(y) && { x, y }),
+      } : undefined,
       rolePrompt: typeof settings?.rolePrompt === 'string' && settings.rolePrompt.trim()
         ? settings.rolePrompt.trim() : undefined,
     };

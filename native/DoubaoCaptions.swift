@@ -590,7 +590,8 @@ struct Main {
             return
         }
         let agentInput = agentMode || agentPCM
-        let selectableLanguage = systemAudio || agentInput
+        let referencePath = option("--reference-file")
+        let selectableLanguage = systemAudio || agentInput || referencePath != nil
         let language = selectableLanguage ? option("--language") ?? "zh-CN" : "zh_CN"
         let languageName = selectableLanguage ? Locale(identifier: "zh-CN").localizedString(forIdentifier: language) ?? language : "中文"
         let translateTo = systemAudio ? option("--translate-to") : nil
@@ -608,6 +609,19 @@ struct Main {
                let installation = try await AssetInventory.assetInstallationRequest(supporting: modules) {
                 emit(["type": "loading", "message": "正在准备 macOS \(languageName)语音识别模型…"])
                 try await installation.downloadAndInstall()
+            }
+            if let referencePath {
+                let file = try AVAudioFile(forReading: URL(fileURLWithPath: referencePath))
+                guard Double(file.length) / file.fileFormat.sampleRate <= 30 else { fail("参考录音最长支持 30 秒。") }
+                let analyzer = SpeechAnalyzer(modules: modules)
+                async let analysis: Void = analyzer.start(inputAudioFile: file, finishAfterFile: true)
+                var text = ""
+                for try await result in transcriber.results where result.isFinal {
+                    text += String(result.text.characters)
+                }
+                try await analysis
+                emit(["type": "reference-text", "text": text])
+                return
             }
             if agentPCM {
                 await listenForAgentPCM(locale: locale)

@@ -1,8 +1,9 @@
 import { app, BrowserWindow, Menu, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net,
   protocol, screen, shell, systemPreferences } from 'electron';
-import { mkdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { execFile } from 'node:child_process';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import modelActionFiles from '../config/model-actions/index.json' with { type: 'json' };
@@ -14,13 +15,13 @@ import { createReplyPresenter } from './reply-presenter.js';
 import { createInteractionStatus } from './interaction-status.js';
 import { ControlError, startControl } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
-import { mergeConfigEntries, modelVoiceSettings, parseConfigCommand, systemCaptionLanguages } from '../lib/configuration.js';
+import { mergeConfigEntries, parseConfigCommand, referenceVoicePreview, systemCaptionLanguages } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
 import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
 import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
 import { agentConfigSnapshot, legacyAgentPrompt, localAgentTargetChanged, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
 import { clampAvatarPosition, desktopDefaults, isScale, minScale, maxScale, rolePromptLimit,
-  parseCharacter, readCharacter, readConfig, readSettings, restoreAvatarPosition, settingsWriter, validateDesktopPatch } from './config.js';
+  parseCharacter, readCharacter, readConfig, readSettings, restoreAvatarPosition, settingsWriter, isSettingsSection, validateDesktopPatch } from './config.js';
 import { actions as builtInActions } from './actions.js';
 import { speakingPreset } from './speech-motion.js';
 import { defaultLanguage, macAgentMicLanguages, screenIntervalLabel } from './preferences.js';
@@ -35,12 +36,11 @@ import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
 import { deepSeekNavigation } from './deepseek-navigation.js';
-import { createSystemVoiceCatalog, defaultSystemVoice, displayDialogue, speechSegments, splitReplySpeech, systemSpeech } from './speech.js';
+import { createSystemVoiceCatalog, defaultSystemVoice, displayDialogue, pcmToWav, speechSegments, splitReplySpeech, systemSpeech } from './speech.js';
 import { createSpeechCache } from './speech-cache.js';
 import { createZipVoice, zipVoiceReference } from './zipvoice-tts.js';
 import { prepareReferenceVoice, referenceSpeech } from './reference-tts.js';
 import { referenceVoiceServices, validVoiceEndpoint } from '../lib/reference-voice.js';
-import { volcDefaults, volcKey, volcSpeech } from './volc-tts.js';
 import { callDoubaoClient, createDoubaoClient } from './doubao-client.js';
 import { createWindowsDoubaoRequest, openWindowsDoubao } from './windows-doubao-client.js';
 import { createDoubaoCaptions } from './doubao-captions.js';
@@ -55,12 +55,13 @@ import { dialoguePages } from './dialogue-text.js';
 import { bindModel, modelFormats, modelMime, modelResource, restoreModelPath } from './model-files.js';
 import { aiGirlName, coverName, createModelLibrary, modelPage, modelSources } from './model-library.js';
 import { createRemoteModels } from './remote-models.js';
-import { modelVoiceKey, modelVoiceOverride, modelVoiceProfile, readModelVoiceProfile, voiceForModel } from './model-voice.js';
+import { mergeReferenceRecording, modelVoiceKey, modelVoiceOverride, modelVoiceProfile, readModelVoiceProfile, storedModelVoice, voiceForModel } from './model-voice.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const mac = process.platform === 'darwin';
 const windows = process.platform === 'win32';
 const windowsDoubaoHelper = join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-client.exe');
+const captionHelper = join(app.isPackaged ? process.resourcesPath : join(root, 'build'), windows ? 'va-doubao-captions.exe' : 'va-doubao-captions');
 if (!mac && !windows) {
   throw new ControlError('UNSUPPORTED_PLATFORM', 'VA 桌面版目前支持 macOS 和 Windows。');
 }
@@ -133,7 +134,7 @@ let settingsWindow;
 let settingsLoad;
 let modelLibrary;
 let remoteModels;
-let settingsSection = 'avatar';
+let settingsView = { section: 'avatar', scroll: 0 };
 let screenRevision = 0;
 let controlsWindow;
 let controlsReady = false;
@@ -331,17 +332,16 @@ async function asset(request) {
 
 async function getVoiceConfig() {
   const stored = await readConfig(voicePath, defaultVoice, 'VOICE_CONFIG', 'voice.json');
-  const { provider, volc, systemVoice, zipvoice } = stored ?? {};
+  const { provider, systemVoice, zipvoice } = stored ?? {};
   return {
-    provider: ['volc', 'zipvoice'].includes(provider) || Object.hasOwn(referenceVoiceServices, provider) ? provider : 'system',
+    provider: provider === 'zipvoice' || Object.hasOwn(referenceVoiceServices, provider) ? provider : 'system',
     systemVoice: typeof systemVoice === 'string' ? systemVoice : defaultSystemVoice,
-    volc: { ...volcDefaults, ...volc },
     zipvoice: Object.fromEntries([...Object.keys(zipVoiceDefaults), 'referenceText']
       .map(key => [key, typeof zipvoice?.[key] === 'string' ? zipvoice[key].trim() : ''])),
     ...Object.fromEntries(Object.entries(referenceVoiceServices).map(([name, { endpoint }]) => {
       const saved = stored?.[name];
       const referenceAudio = saved?.referenceAudio ?? zipvoice?.referenceAudio;
-      const referenceText = saved?.referenceText ?? zipvoice?.referenceText;
+      const referenceText = saved?.referenceText ?? (referenceAudio === zipvoice?.referenceAudio ? zipvoice?.referenceText : '');
       return [name, {
         endpoint: typeof saved?.endpoint === 'string' ? saved.endpoint.trim() : endpoint,
         referenceAudio: typeof referenceAudio === 'string' ? referenceAudio.trim() : '',
@@ -350,9 +350,8 @@ async function getVoiceConfig() {
     })),
     modelVoices: Object.fromEntries(Object.entries(stored?.modelVoices ?? {}).flatMap(([key, profile]) => {
       if (!/^(?:id|path):.+$/u.test(key)) return [];
-      if (profile === null) return [[key, null]];
-      const result = modelVoiceSettings.safeParse(profile);
-      return result.success ? [[key, result.data]] : [];
+      const result = storedModelVoice(profile);
+      return result === undefined ? [] : [[key, result]];
     })),
     ...(mac && { agentMicLanguage: macAgentMicLanguages.includes(stored?.agentMicLanguage) ? stored.agentMicLanguage : macAgentMicLanguages[0] }),
     ...(windows ? { recognition: windowsRecognition(stored?.recognition ?? null, (await getAgentConfig()).doubaoClient) } : {}),
@@ -431,7 +430,7 @@ function warmZipVoice(config) {
   zipVoicePreparation = preparation;
   void (async () => {
     try {
-      const sample = await zipVoiceReference(paths);
+      const sample = await zipVoiceReference(await withReferenceTranscript('zipvoice', paths));
       if (zipVoicePreparation !== preparation) return;
       await zipVoice.warm(paths, sample);
       preparation.phase = 'ready';
@@ -451,7 +450,7 @@ function warmZipVoice(config) {
 }
 
 function publicVoice(config) {
-  const { provider, systemVoice, volc, zipvoice } = config;
+  const { provider, systemVoice, zipvoice } = config;
   const settings = zipVoiceSettings(zipvoice);
   const preparation = provider === 'zipvoice' && zipVoicePreparation?.key === JSON.stringify(settings) ? zipVoicePreparation : undefined;
   return {
@@ -463,7 +462,6 @@ function publicVoice(config) {
     ...(windows ? { playbackWarning: windowsVoiceWarning } : {}),
     ...(windows ? { recognition: config.recognition } : {}),
     ...(windows ? { musicDetection: config.musicDetection } : {}),
-    volc: { speaker: volc.speaker, resourceId: volc.resourceId, apiKeyEnv: volc.apiKeyEnv, hasKey: Boolean(volcKey(volc)) },
   };
 }
 
@@ -545,25 +543,16 @@ async function synthesize(text, job) {
       if (config.provider === 'zipvoice') {
         const settings = zipVoiceSettings(config.zipvoice);
         const { python, modelDirectory } = settings;
-        const reference = await zipVoiceReference(settings);
+        const reference = await zipVoiceReference(await withReferenceTranscript('zipvoice', settings));
         const { audio, cached } = await speechCache.get(text, ['zipvoice', python, modelDirectory, reference, rate, volume],
           signal, () => zipVoice.speak(text, settings, reference, signal, prosody));
         logger.write('info', 'speech.ready', { provider: 'zipvoice', cached });
         if (windows) publishWindowsVoiceWarning(undefined, config);
         return transferAudio(audio);
       }
-      if (config.provider === 'volc') {
-        const { speaker, resourceId } = config.volc;
-        const apiKey = volcKey(config.volc);
-        const { audio, cached } = await speechCache.get(text, ['volc', speaker, resourceId, apiKey, rate, volume],
-          signal, () => volcSpeech(text, { speaker, resourceId, apiKey }, signal, prosody));
-        logger.write('info', 'speech.ready', { provider: 'volc', cached });
-        if (windows) publishWindowsVoiceWarning(undefined, config);
-        return transferAudio(audio);
-      }
       if (Object.hasOwn(referenceVoiceServices, config.provider)) {
         const { provider } = config;
-        const settings = await prepareReferenceVoice(provider, config[provider]);
+        const settings = await prepareReferenceVoice(provider, await withReferenceTranscript(provider, config[provider]));
         const { audio, cached } = await speechCache.get(text, [provider, settings, rate, volume], signal,
           () => referenceSpeech(provider, text, settings, signal, prosody));
         logger.write('info', 'speech.ready', { provider, cached });
@@ -646,7 +635,12 @@ ipcMain.on('va:quit', event => {
 });
 ipcMain.handle('va:settings-section', event => {
   if (!settingsAuthorized(event)) throw new Error('无效的设置请求。');
-  return settingsSection;
+  const { section, scroll } = settingsView;
+  return { section, scroll };
+});
+ipcMain.on('va:settings-view', (event, section, scroll) => {
+  if (!settingsAuthorized(event) || !isSettingsSection(section) || !Number.isSafeInteger(scroll) || scroll < 0) return;
+  rememberSettingsView({ section, scroll });
 });
 const interactions = createInteractionStatus(value => settingsWindow?.webContents.send('va:interaction-status', value));
 
@@ -743,7 +737,8 @@ ipcMain.on('va:bubble', (event, text, page) => {
 });
 ipcMain.on('va:bubble-painted', (event, revision) => {
   if (event.sender === bubbleWindow?.webContents && event.senderFrame?.url === bubbleURL &&
-      revision === bubbleRevision && (captionText || systemCaptionText || bubblePage) && window.isVisible() && !bubbleWindow.isVisible()) {
+      revision === bubbleRevision && (captionText || systemCaptionText || bubblePage || activeMotion?.caption) &&
+      window.isVisible() && !bubbleWindow.isVisible()) {
     bubbleWindow.showInactive();
   }
 });
@@ -885,9 +880,7 @@ async function configureActionDialogue(operation, value) {
     const patch = scope === 'global' ? { dialogue: lines } : { models: { [modelKey]: { dialogue: lines } } };
     await configureActions({ actions: { [action]: patch } });
   }
-  const character = await getCharacter().catch(() => parseCharacter(defaultCharacter, defaultCharacter));
-  const fallback = Object.hasOwn(character.dialogue, action) ? character.dialogue[action] : [];
-  const dialogue = actionDialogue(performanceCatalog.actions[action], media, fallback);
+  const { character, dialogue } = await currentActionDialogue(action, media);
   if (operation === 'preview-dialogue') {
     if (media !== state.media) throw new ControlError('PERFORMANCE_CONFIG', '动作或角色已切换，请重试。');
     const line = (scope === 'global' ? dialogue.global : dialogue.current)[0];
@@ -897,6 +890,12 @@ async function configureActionDialogue(operation, value) {
     return { spoken: true };
   }
   return dialogue;
+}
+
+async function currentActionDialogue(action, media) {
+  const character = await getCharacter().catch(() => parseCharacter(defaultCharacter, defaultCharacter));
+  const fallback = Object.hasOwn(character.dialogue, action) ? character.dialogue[action] : [];
+  return { character, dialogue: actionDialogue(performanceCatalog.actions[action], media, fallback) };
 }
 ipcMain.handle('va:character-name', async (event, value) => {
   if (authorized(event) && value === undefined) return characterName;
@@ -1042,9 +1041,53 @@ async function requireSystemVoice(voice) {
   }
 }
 
-function validVolcVoice({ speaker, resourceId }) {
-  return typeof speaker === 'string' && /^[-_a-z0-9.]{1,160}$/i.test(speaker) &&
-    ['seed-tts-2.0', 'seed-icl-2.0'].includes(resourceId);
+let lastReferenceTranscript;
+
+async function withReferenceTranscript(provider, settings) {
+  if (provider === 'gpt-sovits' || settings.referenceText) return settings;
+  const locale = desktopSettings.language === 'en' ? 'en-US' : 'zh-CN';
+  if (!mac && !windows) throw new ControlError('VOICE_CONFIG', '此平台暂不支持本机识别参考录音。');
+  const recordingError = message => new ControlError('VOICE_CONFIG', message);
+  const reference = await zipVoiceReference(settings, recordingError, false);
+  const key = JSON.stringify([reference.path, reference.revision, locale]);
+  if (lastReferenceTranscript?.key !== key) {
+    const pending = { key, text: transcribeReference(reference.path, locale) };
+    lastReferenceTranscript = pending;
+    void pending.text.catch(() => {
+      if (lastReferenceTranscript === pending) lastReferenceTranscript = undefined;
+    });
+  }
+  return { ...settings, referenceText: await lastReferenceTranscript.text };
+}
+
+async function transcribeReference(path, locale) {
+  let folder;
+  try {
+    let input = resolve(path);
+    if (windows) {
+      const data = await readFile(input);
+      const samples = Buffer.from(await renderer({
+        type: 'decode-reference', audio: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+      }));
+      folder = await mkdtemp(join(tmpdir(), 'va-reference-'));
+      input = join(folder, 'reference.wav');
+      await writeFile(input, pcmToWav([samples], samples.length, 16_000));
+    }
+    const stdout = await new Promise((resolve, reject) => {
+      execFile(captionHelper, ['--reference-file', input, '--language', locale],
+        { timeout: 70_000, maxBuffer: 64 * 1024, windowsHide: true },
+        (error, output) => error ? reject(error) : resolve(output));
+    });
+    const events = stdout.trim().split(/\r?\n/u).map(line => JSON.parse(line));
+    const text = events.find(event => event.type === 'reference-text')?.text?.trim();
+    if (text) return text.slice(0, 1000);
+    throw new ControlError('VOICE_CONFIG', '没有识别出参考录音中的人声。请检查录音和语言。');
+  } catch (error) {
+    if (error instanceof ControlError) throw error;
+    throw new ControlError('VOICE_CONFIG', '无法在本机识别参考录音。请检查录音和系统语音识别语言。');
+  } finally {
+    if (folder) await rm(folder, { recursive: true, force: true }).catch(reportAutomaticError);
+  }
 }
 
 async function requireZipVoice(config) {
@@ -1054,7 +1097,9 @@ async function requireZipVoice(config) {
   if (!python?.isFile() || !model?.isDirectory()) {
     throw new ControlError('VOICE_ZIPVOICE', '请检查 ZipVoice 的 Python 和模型目录，或运行 make zipvoice-tts。');
   }
-  await zipVoiceReference(paths);
+  const recording = await withReferenceTranscript('zipvoice', paths);
+  await zipVoiceReference(recording);
+  return recording.referenceText;
 }
 
 async function configureVoice(change) {
@@ -1084,26 +1129,15 @@ async function configureVoice(change) {
     if (windows && change.musicDetection) config.musicDetection = windowsMusicConfig({ ...config.musicDetection, ...change.musicDetection });
     if (windows && change.recognition) config.recognition = windowsRecognition({ ...config.recognition, ...change.recognition });
     if (Object.hasOwn(change, 'systemVoice')) config.systemVoice = change.systemVoice;
-    if (change.volc) {
-      const { speaker, resourceId } = { ...config.volc, ...change.volc };
-      const { apiKey = '', apiKeyEnv, clearKey } = change.volc;
-      if (!validVolcVoice({ speaker, resourceId }) ||
-          typeof apiKey !== 'string' || apiKey.length > 1024 || /[\r\n]/.test(apiKey)) {
-        throw new ControlError('VOICE_CONFIG', '请检查火山 TTS 的音色 ID、模型资源和 API Key。');
-      }
-      Object.assign(config.volc, { speaker, resourceId });
-      if (clearKey) delete config.volc.apiKey;
-      else if (apiKey.trim()) config.volc.apiKey = apiKey.trim();
-      if (apiKeyEnv !== undefined) config.volc.apiKeyEnv = apiKeyEnv;
-    }
     if (change.zipvoice) {
       for (const [key, value] of Object.entries(change.zipvoice)) {
         const limit = key === 'referenceText' ? 1000 : 4096;
         if (!Object.hasOwn(config.zipvoice, key) || typeof value !== 'string' || value.length > limit || value.includes('\0')) {
           throw new ControlError('VOICE_CONFIG', '请检查 ZipVoice 的参考录音、录音原文和运行路径。');
         }
-        config.zipvoice[key] = value.trim();
       }
+      config.zipvoice = mergeReferenceRecording(config.zipvoice,
+        Object.fromEntries(Object.entries(change.zipvoice).map(([key, value]) => [key, value.trim()])));
     }
     for (const name of Object.keys(referenceVoiceServices)) {
       if (!Object.hasOwn(change, name)) continue;
@@ -1113,21 +1147,22 @@ async function configureVoice(change) {
             value.includes('\0') || (key === 'endpoint' && !validVoiceEndpoint(value))) {
           throw new ControlError('VOICE_CONFIG', `请检查 ${referenceVoiceServices[name].label} 的服务地址和参考录音。`);
         }
-        config[name][key] = value.trim();
       }
+      config[name] = mergeReferenceRecording(config[name],
+        Object.fromEntries(Object.entries(change[name] ?? {}).map(([key, value]) => [key, value.trim()])));
     }
     if (Object.hasOwn(change, 'provider')) {
-      if (!['system', 'volc', 'zipvoice'].includes(change.provider) && !Object.hasOwn(referenceVoiceServices, change.provider)) {
+      if (!['system', 'zipvoice'].includes(change.provider) && !Object.hasOwn(referenceVoiceServices, change.provider)) {
         throw new ControlError('VOICE_CONFIG', '无效的声音来源。');
-      }
-      if (change.provider === 'volc' && !volcKey(config.volc)) {
-        throw new ControlError('VOICE_CONFIG', '请填写火山 TTS 的 API Key。');
       }
       config.provider = change.provider;
     }
-    if (config.provider === 'zipvoice' && (change.provider === 'zipvoice' || change.zipvoice)) await requireZipVoice(config);
+    if (config.provider === 'zipvoice' && (change.provider === 'zipvoice' || change.zipvoice)) {
+      config.zipvoice.referenceText = await requireZipVoice(config);
+    }
     if (Object.hasOwn(referenceVoiceServices, config.provider) &&
         (change.provider === config.provider || change[config.provider])) {
+      config[config.provider] = await withReferenceTranscript(config.provider, config[config.provider]);
       await prepareReferenceVoice(config.provider, config[config.provider]);
     }
   });
@@ -1147,16 +1182,14 @@ async function configureModelVoice({ model, voice }) {
     }
     if (voice.systemVoice !== undefined) await requireSystemVoice(voice.systemVoice);
     const profile = modelVoiceProfile(voiceForModel(stored, key, modelProfile), voice);
-    if ((voice.volc || profile.provider === 'volc') && !validVolcVoice(profile.volc)) {
-      throw new ControlError('VOICE_CONFIG', '请检查当前角色的火山 TTS 音色 ID 和模型资源。');
-    }
-    if (profile.provider === 'volc' && !volcKey(stored.volc)) {
-      throw new ControlError('VOICE_CONFIG', '请先在全局默认音色中配置火山 TTS 的 API Key。');
-    }
     stored.modelVoices[key] = profile;
-    if (profile.provider === 'zipvoice') await requireZipVoice(voiceForModel(stored, key));
+    if (profile.provider === 'zipvoice') {
+      profile.zipvoice.referenceText = await requireZipVoice(voiceForModel(stored, key));
+    }
     if (Object.hasOwn(referenceVoiceServices, profile.provider)) {
-      await prepareReferenceVoice(profile.provider, voiceForModel(stored, key)[profile.provider]);
+      const recording = await withReferenceTranscript(profile.provider, voiceForModel(stored, key)[profile.provider]);
+      await prepareReferenceVoice(profile.provider, recording);
+      profile[profile.provider].referenceText = recording.referenceText;
     }
   });
   return modelVoiceSnapshot(config, target);
@@ -1166,17 +1199,29 @@ ipcMain.handle('va:open-voice-config', event => {
   if (!settingsAuthorized(event)) throw new Error('无效的声音设置请求。');
   return shell.openPath(voicePath);
 });
-ipcMain.handle('va:voice-preview', async (event, scope) => {
+ipcMain.handle('va:voice-preview', async (event, scope, reference) => {
   if (!settingsAuthorized(event)) throw new Error('无效的声音设置请求。');
-  return previewVoice(scope);
+  return previewVoice(scope, reference);
 });
 
-async function previewVoice(scope = 'model') {
+async function previewVoice(scope = 'model', reference) {
   if (!['model', 'global'].includes(scope)) throw new ControlError('VOICE_CONFIG', '请选择要试听的音色。');
+  let config = await pinVoice(scope === 'model' ? activeVoiceKey() : undefined)();
+  if (reference !== undefined) {
+    const draft = referenceVoicePreview.safeParse(reference);
+    if (!draft.success) throw new ControlError('VOICE_CONFIG', '请检查参考录音、录音原文和服务地址。');
+    const { provider, settings } = draft.data;
+    const { endpoint, python, modelDirectory, ...recording } = settings;
+    const runtime = scope === 'global' ? { endpoint, python, modelDirectory } : {};
+    const patch = { ...recording, ...Object.fromEntries(Object.entries(runtime).filter(([, value]) => value !== undefined)) };
+    const selected = await withReferenceTranscript(provider, mergeReferenceRecording(config[provider], patch));
+    config = { ...config, provider, [provider]: selected };
+  }
+  const speech = desktopSettings.language === 'en' ? 'Hello! This is what my voice sounds like.' : `嗨，我是${characterName}。听听我现在的声音！`;
   if (activeSpeech?.source === 'screen') await stopPerformance({ motion: false });
-  return await perform({ speech: `嗨，我是${characterName}。听听我现在的声音！`, expression: 'smile' },
-    { source: 'voice-preview', getVoice: pinVoice(scope === 'model' ? activeVoiceKey() : undefined) });
+  return await perform({ speech, expression: 'smile' }, { source: 'voice-preview', getVoice: () => config });
 }
+
 ipcMain.handle('va:speech', (event, id, text) => {
   if (!authorized(event) || typeof text !== 'string' || !text.trim() || text.length > 300) {
     throw new Error('无效的语音请求。');
@@ -1235,7 +1280,7 @@ function status() {
     screenWatch,
     musicDance,
     senses: senses?.status(),
-    speech: speechText || captionText || systemCaptionText || null,
+    speech: speechText || captionText || systemCaptionText || activeMotion?.caption || null,
     doubaoCaptions: currentMode === 'doubao-client' ? doubaoCaptions?.state() : undefined,
     settingsShortcut: shortcutRegistered ? (mac ? 'Control+Option+V' : 'Ctrl+Alt+V') : null,
     view,
@@ -1375,6 +1420,15 @@ async function perform(command, {
   logger.write('info', 'performance.started', context);
   updateTray();
   const result = Promise.resolve().then(async () => {
+    if (action === 'pet' && !line && !selfie) {
+      const { character, dialogue } = await currentActionDialogue(action, state.media);
+      if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
+      const text = dialogue.current[Math.floor(Math.random() * dialogue.current.length)];
+      if (text) {
+        job.caption = text.replaceAll('{{name}}', () => character.name);
+        syncBubble();
+      }
+    }
     const dialogue = readAloud && line ? (speechPrepared ? line : displayDialogue(line)) : '';
     const segments = line ? speechSegments(line, dialogue) : [];
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
@@ -1418,6 +1472,7 @@ async function perform(command, {
   }).finally(() => {
     if (activeMotion === job) activeMotion = undefined;
     if (activeSpeech === job) activeSpeech = undefined;
+    if (job.caption) syncBubble();
     if (voicePlayback) agentVoice?.setPlayback(false);
     updateTray();
     if (!job.canceled) drainAutomatic();
@@ -1747,13 +1802,11 @@ async function runDiagnostics({ forSettings = false } = {}) {
     if (replyNarration) {
       const voice = await pinVoice(activeVoiceKey())();
       const provider = voice.provider;
-      const missing = provider === 'volc' && !volcKey(voice.volc);
       const reference = provider === 'zipvoice' ? zipVoiceSettings(voice.zipvoice) : voice[provider];
       const referenceMissing = (provider === 'zipvoice' || Object.hasOwn(referenceVoiceServices, provider)) &&
-        (!reference?.referenceAudio || !existsSync(reference.referenceAudio) || !reference.referenceText);
-      check('voice', missing || referenceMissing ? 'notice' : 'ok', missing ? '火山 TTS 缺少 API Key。'
-        : referenceMissing ? '参考录音或录音原文未就绪。请检查「语音」设置。'
-          : '已开启朗读，当前音色来源：{0}。', missing || referenceMissing ? 'VOICE_CONFIG' : undefined, provider);
+        (!reference?.referenceAudio || !existsSync(reference.referenceAudio));
+      check('voice', referenceMissing ? 'notice' : 'ok', referenceMissing ? '参考录音未就绪。请检查「语音」设置。'
+          : '已开启朗读，当前音色来源：{0}。', referenceMissing ? 'VOICE_CONFIG' : undefined, provider);
     } else if (mode !== 'off') check('voice', 'notice', '当前接入未启用 VA 朗读。');
   } catch (error) {
     const code = errorCode(error);
@@ -2563,7 +2616,7 @@ function modelSnapshot(binding = selectedModel, report = state) {
 }
 
 function writeSettings(settings = desktopSettings, prompt = rolePrompt) {
-  return saveSettings({ ...settings, modelPath, rolePrompt: prompt });
+  return saveSettings({ ...settings, modelPath, rolePrompt: prompt, settingsView });
 }
 
 function persistSettings() {
@@ -2586,6 +2639,10 @@ function rememberWindowPosition() {
   const { windowPosition } = desktopSettings;
   if (windowPosition?.x === x && windowPosition.y === y) return;
   desktopSettings.windowPosition = { x, y };
+  queueSettingsSave();
+}
+
+function queueSettingsSave() {
   clearTimeout(positionTimer);
   positionTimer = setTimeout(saveWindowPosition, 180);
 }
@@ -2723,24 +2780,38 @@ function localWindow(web) {
   web.on('will-navigate', event => event.preventDefault());
 }
 
-function openSettings(section = 'avatar') {
-  settingsSection = section;
+function rememberSettingsView(change) {
+  if (Object.entries(change).every(([key, value]) => settingsView[key] === value)) return;
+  settingsView = { ...settingsView, ...change };
+  queueSettingsSave();
+}
+
+function rememberSettingsPosition() {
+  if (!settingsWindow || settingsWindow.isDestroyed() || !settingsWindow.isVisible()) return;
+  const { x, y } = settingsWindow.getNormalBounds();
+  rememberSettingsView({ x, y });
+}
+
+function openSettings(section) {
+  if (section) rememberSettingsView({ section, scroll: 0 });
   if (settingsWindow) {
-    if (windows) {
-      showWindowsSettings(settingsWindow);
-      settingsWindow.webContents.send('va:settings-section', section);
-      return settingsLoad;
+    if (windows) showWindowsSettings(settingsWindow);
+    else {
+      if (settingsWindow.isMinimized()) settingsWindow.restore();
+      settingsWindow.show();
     }
-    if (settingsWindow.isMinimized()) settingsWindow.restore();
-    settingsWindow.show();
-    settingsWindow.webContents.send('va:settings-section', section);
+    if (section) settingsWindow.webContents.send('va:settings-section', { section, scroll: 0 });
     return settingsLoad;
   }
+  const size = { width: 780, height: 680 };
+  const { x, y } = settingsView;
+  const position = x === undefined ? {} : restoreAvatarPosition({ x, y }, size,
+    screen.getDisplayMatching({ x, y, ...size }).workArea);
   settingsWindow = new BrowserWindow({
     title: ui('VA 设置'),
     icon: appIconPath,
-    width: 780,
-    height: 680,
+    ...size,
+    ...position,
     minWidth: 520,
     minHeight: 460,
     show: false,
@@ -2749,6 +2820,8 @@ function openSettings(section = 'avatar') {
   });
   if (windows) settingsWindow.setMenu(null);
   localWindow(settingsWindow.webContents);
+  settingsWindow.on('move', rememberSettingsPosition);
+  settingsWindow.on('close', rememberSettingsPosition);
   settingsWindow.on('closed', () => {
     settingsWindow = undefined;
     settingsLoad = undefined;
@@ -2933,7 +3006,8 @@ function stopControlsHover() {
 
 function syncBubble() {
   if (!bubbleReady || !bubbleWindow || bubbleWindow.isDestroyed() || !window || window.isDestroyed()) return;
-  const page = bubblePage || (windows ? windowsCaptionDisplay.page() : dialoguePages(captionText || systemCaptionText).at(-1));
+  const page = bubblePage || (windows ? windowsCaptionDisplay.page() : dialoguePages(captionText || systemCaptionText).at(-1))
+    || dialoguePages(activeMotion?.caption ?? '').at(-1);
   if (!page || !window.isVisible()) {
     bubbleRevision++;
     if (bubbleWindow.isVisible()) bubbleWindow.hide();
@@ -3113,6 +3187,7 @@ if (!app.requestSingleInstanceLock()) {
   let flushingPosition = false;
   app.on('before-quit', event => {
     if (window && !window.isDestroyed()) rememberWindowPosition();
+    rememberSettingsPosition();
     if (positionTimer || positionSave || settingsEdit || flushingPosition) {
       event.preventDefault();
       if (!flushingPosition) {
@@ -3249,8 +3324,9 @@ if (!app.requestSingleInstanceLock()) {
       return result;
     };
     const savedSettings = await readSettings(settingsPath);
-    const { modelPath: savedModelPath, rolePrompt: savedRolePrompt, screenSource, ...preferences } = savedSettings;
+    const { modelPath: savedModelPath, rolePrompt: savedRolePrompt, screenSource, settingsView: savedSettingsView, ...preferences } = savedSettings;
     desktopSettings = preferences;
+    if (savedSettingsView) settingsView = savedSettingsView;
     modelPath = restoreModelPath(savedModelPath, root);
     const localAha = await findLocalAha();
     if (localAha) builtInModels.add(localAha.path);

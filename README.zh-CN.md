@@ -128,7 +128,7 @@ VA 将运行日志写到启动目录下的 `logs/va.log`。通过 `va start` 启
 | `desktop` | 主题、说话风格、缩放、视角、窗口位置、鼠标穿透、屏幕观察、间隔和音乐 |
 | `character` | 显示名、角色 Prompt 和默认台词 |
 | `actions` | 按编号合并动作和表情，`null` 删除单个覆盖 |
-| `voice` | 系统音色、ZipVoice、GPT-SoVITS、CosyVoice2、火山 TTS 和动作朗读开关 |
+| `voice` | 系统音色、ZipVoice、GPT-SoVITS、CosyVoice2和动作朗读开关 |
 | `model-voice` | 查看当前角色使用的音色，按模型设置或清除专属朗读音色 |
 | `agent` | 接入方式、本地 Agent 的命令、机器人路由和豆包通话字幕选项 |
 | `model` | 使用模型文件或模型库编号，路径设为 `null` 恢复默认 |
@@ -521,7 +521,7 @@ Windows 也能在同一设置页为默认扬声器的播放声音生成本机字
 
 ## 语音和口型
 
-「设置 → 语音」可选择**本机音色**、**本地音色复刻（ZipVoice）**、**GPT-SoVITS**、**CosyVoice2** 或 **火山 TTS**。选择本机音色后，点击「搜索本机音色或语言」即可浏览列表，也可以输入「中文」或「婷婷」来筛选。VA 会先显示上次读取的音色，再在后台更新列表。当前选择会自动保存，「试听当前音色」会播放测试台词。更多音色可在 macOS「系统设置 → 辅助功能 → 阅读与朗读 → 系统声音」中下载，完成后回到 VA 点「刷新」。命令行可用 `va config run system-voices --json` 查看音色名称，再用 `va config set voice '{"provider":"system","systemVoice":"Tingting"}' --json` 切换。[Apple 朗读音色设置](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
+「设置 → 语音」可选择**本机音色**、**ZipVoice**、**GPT-SoVITS**、**CosyVoice2**。选择本机音色后，点击「搜索本机音色或语言」即可浏览列表，也可以输入「中文」或「婷婷」来筛选。VA 会先显示上次读取的音色，再在后台更新列表。当前选择会自动保存，「试听当前音色」会播放测试台词。更多音色可在 macOS「系统设置 → 辅助功能 → 阅读与朗读 → 系统声音」中下载，完成后回到 VA 点「刷新」。命令行可用 `va config run system-voices --json` 查看音色名称，再用 `va config set voice '{"provider":"system","systemVoice":"Tingting"}' --json` 切换。[Apple 朗读音色设置](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
 
 ![语音设置中的全局和角色音色切换、本机中文音色搜索结果](docs/screenshots/system-voice.png)
 
@@ -531,7 +531,7 @@ Windows 也能在同一设置页为默认扬声器的播放声音生成本机字
 
 ### 为角色设置专属音色
 
-在「设置 → 语音」选择「当前角色」。默认跟随「全局默认」，可以给角色单独选合成模型、参考录音或音色，再点「试听当前音色」。切换角色时，角色先显示，对应音色在后台读取，ZipVoice 在后台预热。合成服务地址、火山 API Key 和 ZipVoice 的运行路径在「全局默认」中维护。
+在「设置 → 语音」选择「当前角色」。默认跟随「全局默认」，可以给角色单独选合成模型、参考录音或音色，再点「试听当前音色」。切换角色时，角色先显示，对应音色在后台读取，ZipVoice 在后台预热。合成服务地址和 ZipVoice 的运行路径在「全局默认」中维护。
 
 支持把音色和模型一起保存。例如，把 `Paul.voice.json` 和参考录音放在 `Paul.vrm` 同一个目录。VA 会按模型文件名读取 `.voice.json`。录音使用相对路径，可放在模型目录或其子目录。把三个文件一起移动后，重新导入模型即可。用户在设置里保存的专属音色优先。
 
@@ -554,12 +554,12 @@ va config set model-voice '{"voice":null}' --json
 
 上例的 `systemVoice: ""` 使用操作系统默认朗读音色。可通过 `va config run system-voices --json` 查询已安装的音色名称。`model` 可传模型库编号 `id` 或本机文件 `path`，省略时设置当前角色。`voice: null` 恢复跟随全局。MCP 使用 `va_config_get` 和 `va_config_set` 的 `model-voice` 配置组，通过 `va_config_run` 的 `voice-preview` 试听当前角色，传 `{"scope":"global"}` 可试听全局音色。
 
-### 本地音色复刻
+### ZipVoice
 
 VA 使用 **Sherpa-ONNX + ZipVoice-Distill INT8** 从参考录音复刻音色，支持中文和英文。VA 启动时会后台加载已启用的模型。用 Apple M4 的 4 个 CPU 线程和一段 3.3 秒参考音测试，预热后的三条 15–25 字中文台词约 0.61–0.99 秒生成完整音频。[ZipVoice 模型和示例](https://k2-fsa.github.io/sherpa/onnx/tts/zipvoice.html)
 
 1. macOS 可在项目目录运行 `make zipvoice-tts`，安装器会在 `~/Library/Application Support/VA Desktop/zipvoice-tts` 创建 Python 虚拟环境并下载模型。Windows 用户在「运行路径」中填写已安装 sherpa-onnx 的 Python 和模型目录。参考录音要使用 24 kHz 单声道 16 位 PCM WAV，也可安装 FFmpeg 并将其加入 PATH，由 VA 处理其他 WAV、M4A 和 MP3。详情见 [Windows 适配说明](WIN.md)。
-2. 打开「设置 → 语音 → 本地音色复刻」，选择约 3 秒的清晰人声录音，支持 WAV、M4A、MP3。填写这段录音的准确原文，点「保存并使用 ZipVoice」，再点「试听当前音色」。VA 会按原路径读取录音。
+2. 打开「设置 → 语音 → ZipVoice」，选择约 3 秒的清晰人声录音，支持 WAV、M4A、MP3。VA 会在本机识别录音内容。点「保存并使用 ZipVoice」，再点「试听当前音色」。VA 会按原路径读取录音。
 3. 对话沿用各接入的朗读开关。要朗读动作台词，打开「做动作时发出声音」。口型会跟随合成音频。日常合成失败时会回退到系统音色，试听会显示错误。
 
 录音和朗读文本在本机处理。CLI 和 MCP 也能配置同一音色。
@@ -570,22 +570,12 @@ va config set voice '{"provider":"zipvoice","zipvoice":{"referenceAudio":"/path/
 
 ### 接入 GPT-SoVITS 或 CosyVoice2
 
-先按项目文档安装并启动所选服务。然后在「设置 → 语音」选对应的页签，填写服务地址、参考录音和录音原文，点击「保存并使用」，再试听。
+先按项目文档安装并启动所选服务。然后在「设置 → 语音」选对应的页签，填写服务地址并选择参考录音，点击「保存并使用」，再试听。试听台词跟随 VA 的桌面界面语言。CosyVoice2 需要录音原文，VA 会在本机识别。
 
-- **GPT-SoVITS** 默认地址是 `http://127.0.0.1:9880/tts`。使用 API V2 和普通话参考录音，录音文件路径必须能被服务读取。 [GPT-SoVITS API](https://github.com/RVC-Boss/GPT-SoVITS/blob/main/api_v2.py)
+- **GPT-SoVITS** 默认地址是 `http://127.0.0.1:9880/tts`。使用 API V2 和参考录音，录音文件路径必须能被服务读取。 [GPT-SoVITS API](https://github.com/RVC-Boss/GPT-SoVITS/blob/main/api_v2.py)
 - **CosyVoice2** 默认地址是 `http://127.0.0.1:50000/inference_zero_shot`。使用加载 CosyVoice2-0.5B 的 FastAPI 服务，VA 会发送参考录音，并将返回的 24 kHz PCM 封装为 WAV 播放。 [CosyVoice FastAPI](https://github.com/QwenAudio/CosyVoice/blob/main/runtime/python/fastapi/server.py)
 
-CLI 和 MCP 可通过 `voice` 配置组设置 `gpt-sovits` 或 `cosyvoice2`，填写同名字段中的 `endpoint`、`referenceAudio` 和 `referenceText`。使用自定义地址时，朗读文本和参考原文会发送给该服务。GPT-SoVITS 请求包含参考录音的文件路径，CosyVoice2 请求包含录音文件。
-
-### 开启火山 TTS
-
-![火山 TTS 的 API Key、音色 ID 和模型资源设置](docs/screenshots/volc-tts.png)
-
-1. 在火山引擎开通语音合成，准备 API Key 和该资源支持的 Speaker ID。标准语音合成选择 `seed-tts-2.0`。已有火山复刻音色时，选择 `seed-icl-2.0` 并填写该音色的 Speaker ID。[火山语音合成接口](https://docs.volcengine.com/docs/doubao-voice/unidirectional-streaming-text-to-speech-http?lang=zh)
-2. 在「设置 → 语音」选择「火山 TTS」，填入 API Key 和 Speaker ID，选中资源，再点「保存并使用火山」。API Key 也可通过 VA 启动进程的 `VOLC_TTS_API_KEY` 提供。
-3. 点击「试听当前音色」确认可播放。要听 Telegram 的机器人回复，在 VA 的频道配置中打开「朗读机器人回复」。
-
-VA 通过 HTTPS 将朗读文本提交给火山引擎。语音设置保存在 `~/Library/Application Support/VA Desktop/voice.json`，也可通过 `VA_VOICE_CONFIG` 指定位置。火山服务请求失败时，日常对白回退到系统音色，试听会显示错误。
+CLI 和 MCP 可通过 `voice` 配置组设置 `gpt-sovits` 或 `cosyvoice2`，填写同名字段中的 `endpoint` 和 `referenceAudio`。也可用 `referenceText` 提供已知的录音原文。使用自定义地址时，朗读文本和参考原文会发送给该服务。GPT-SoVITS 请求包含参考录音的文件路径，CosyVoice2 请求包含录音文件。
 
 ## 半身视角
 

@@ -37,9 +37,6 @@ const referenceVoiceFields = document.getElementById('reference-voice-fields');
 const referenceVoiceForms = [...document.querySelectorAll('form[data-reference-voice]')];
 for (const form of referenceVoiceForms) form.append(referenceVoiceFields.content.cloneNode(true));
 registerStaticText();
-const volcForm = document.getElementById('volc-form');
-const volcApiKey = document.getElementById('volc-api-key');
-const volcResource = document.getElementById('volc-resource');
 const voiceStatus = document.getElementById('voice-status');
 const listen = document.getElementById('voice-preview');
 const recognitionForm = document.getElementById('speech-recognition-form');
@@ -244,17 +241,29 @@ interfaceLanguage.addEventListener('change', async () => {
   interfaceLanguage.value = currentLanguage();
 });
 document.getElementById('quit-va').addEventListener('click', () => window.va.quit());
-function showSection(section) {
+function rememberSection() {
+  window.va.rememberSettingsView(choiceValue(tabs), Math.max(0, Math.round(window.scrollY)));
+}
+
+function showSection(section, scroll = 0) {
   const selected = tabs.querySelectorAll('[data-choice]');
   if (![...selected].some(button => button.dataset.choice === section)) return;
   markChoice(tabs, section);
   for (const button of selected) document.getElementById(button.getAttribute('aria-controls')).hidden = button.dataset.choice !== section;
-  window.scrollTo(0, 0);
+  window.scrollTo(0, scroll);
   if (section !== 'voice') closeSystemVoices();
+  rememberSection();
 }
-onChoice(tabs, showSection);
-window.va.onSettingsSection(showSection);
-void window.va.initialSettingsSection().then(showSection);
+let sectionChanged = false;
+onChoice(tabs, section => {
+  sectionChanged = true;
+  showSection(section);
+});
+window.addEventListener('scroll', rememberSection, { passive: true });
+window.va.onSettingsSection(({ section, scroll }) => {
+  sectionChanged = true;
+  showSection(section, scroll);
+});
 choices(theme, themeOptions);
 choices(view, viewOptions);
 for (const option of view.children) option.disabled = true;
@@ -410,7 +419,6 @@ function renderVoicePanel() {
   if (systemVoicePicker.hidden) closeSystemVoices();
   zipVoiceForm.hidden = voiceSelection !== 'zipvoice';
   for (const form of referenceVoiceForms) form.hidden = voiceSelection !== form.dataset.referenceVoice;
-  volcForm.hidden = voiceSelection !== 'volc';
   const active = voiceConfig?.provider;
   activeVoiceProvider.hidden = !active || active === voiceSelection;
   setText(activeVoiceProvider, () => activeVoiceProvider.hidden ? '' :
@@ -432,7 +440,6 @@ function renderVoice(settings) {
   if (voiceEditorKey !== key) {
     voiceEditorKey = key;
     voiceSelection = undefined;
-    volcForm.elements.apiKey.value = '';
     setText(voiceStatus, '');
     closeSystemVoices();
   }
@@ -440,9 +447,8 @@ function renderVoice(settings) {
   modelVoiceOptions.hidden = !editingModel;
   setText(modelVoiceSummary, () => model.name + ' · ' + t(model.custom ? '使用专属音色' : '跟随全局默认音色'));
   setText(modelVoiceMode, model.custom ? '跟随全局默认' : '使用专属音色');
-  zipVoiceRuntime.hidden = volcApiKey.hidden = editingModel;
+  zipVoiceRuntime.hidden = editingModel;
   for (const key of ['python', 'modelDirectory']) zipVoiceForm.elements[key].disabled = editingModel;
-  volcForm.elements.apiKey.disabled = editingModel;
   if (config.recognition?.engine === 'sensevoice' && JSON.stringify(config.recognition) !== JSON.stringify(previousRecognition)) {
     void checkRecognitionSetup();
   } else if (config.recognition?.engine === 'system') {
@@ -471,22 +477,17 @@ function renderVoice(settings) {
     : preparation?.phase === 'error' ? preparation.message : '');
   for (const [key, value] of Object.entries(config.zipvoice)) {
     const field = zipVoiceForm.elements[key];
-    if (!previous || field.value === previous.zipvoice[key]) field.value = value;
+    if (field && (!previous || field.value === previous.zipvoice[key])) field.value = value;
   }
   for (const form of referenceVoiceForms) {
     const provider = form.dataset.referenceVoice;
     form.elements.endpoint.disabled = editingModel;
     for (const [key, value] of Object.entries(config[provider])) {
       const field = form.elements[key];
-      if (!previous || field.value === previous[provider][key]) field.value = value;
+      if (field && (!previous || field.value === previous[provider][key])) field.value = value;
     }
   }
   renderSystemVoices();
-  if (!previous || volcForm.elements.speaker.value === previous.volc.speaker) {
-    volcForm.elements.speaker.value = config.volc.speaker;
-  }
-  setAttribute(volcForm.elements.apiKey, 'placeholder', config.volc.hasKey ? '已配置，留空保留' : '输入控制台 API Key');
-  if (!previous || choiceValue(volcResource) === previous.volc.resourceId) markChoice(volcResource, config.volc.resourceId);
 }
 
 agentMicLanguage.addEventListener('change', async () => {
@@ -642,7 +643,7 @@ async function updateVoice(change) {
       renderVoice(config);
       if (voiceEditorKey === editor && change !== undefined) {
         setText(voiceStatus, model ? (change === null ? '已跟随全局默认音色。' : '已保存当前角色的专属音色。')
-          : { volc: '已启用火山 TTS。', zipvoice: '已保存本地音色复刻。',
+          : { zipvoice: '已保存 ZipVoice 配置。',
             'gpt-sovits': '已保存 GPT-SoVITS 配置，可点击试听检查连接。',
             cosyvoice2: '已保存 CosyVoice2 配置，可点击试听检查连接。' }[change?.provider] ?? '');
       }
@@ -684,19 +685,23 @@ async function chooseReference(form) {
     const path = await window.va.chooseVoiceReference();
     if (path && editor === voiceEditorKey) {
       form.elements.referenceAudio.value = path;
-      form.elements.referenceText.focus();
+      form.elements.referenceAudio.focus();
     }
   } catch (error) {
     if (editor === voiceEditorKey) setText(voiceStatus, error.message);
   }
 }
 document.getElementById('choose-voice-reference').addEventListener('click', () => chooseReference(zipVoiceForm));
+function referenceVoiceFieldsOf(form) {
+  return Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+}
+
 for (const form of referenceVoiceForms) {
   form.querySelector('[data-select-reference]').addEventListener('click', () => chooseReference(form));
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const provider = form.dataset.referenceVoice;
-    const settings = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+    const settings = referenceVoiceFieldsOf(form);
     const save = form.querySelector('button[type=submit]');
     save.disabled = true;
     try {
@@ -714,25 +719,15 @@ zipVoiceForm.addEventListener('submit', async event => {
     await updateVoice({ provider: 'zipvoice', zipvoice });
   } finally { save.disabled = false; }
 });
-onChoice(volcResource, value => markChoice(volcResource, value));
-volcForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  const { speaker, apiKey } = volcForm.elements;
-  const save = volcForm.querySelector('button[type=submit]');
-  save.disabled = true;
-  try {
-    const key = apiKey.value;
-    if (await updateVoice({ provider: 'volc', volc: { speaker: speaker.value.trim(),
-      resourceId: choiceValue(volcResource), ...(voiceScope === 'global' && { apiKey: key }) } }) && apiKey.value === key) apiKey.value = '';
-  } finally { save.disabled = false; }
-});
-
 listen.addEventListener('click', async () => {
   const editor = voiceEditorKey;
+  const form = voiceSelection === 'zipvoice' ? zipVoiceForm
+    : referenceVoiceForms.find(form => form.dataset.referenceVoice === voiceSelection);
+  const reference = form && { provider: voiceSelection, settings: referenceVoiceFieldsOf(form) };
   listen.disabled = true;
   setText(voiceStatus, '正在试听…');
   try {
-    const preview = await window.va.previewVoice(voiceScope);
+    const preview = await window.va.previewVoice(voiceScope, reference);
     if (editor === voiceEditorKey) setText(voiceStatus, preview.voiceWarning || '试听完成。');
   } catch (error) {
     if (editor === voiceEditorKey) setText(voiceStatus, error.message);
@@ -829,6 +824,8 @@ async function prepareSystemCaptions() {
 void prepareSystemCaptions().catch(console.error);
 await update();
 await updateVoice();
+const savedView = await window.va.initialSettingsSection();
+if (!sectionChanged) showSection(savedView.section, savedView.scroll);
 
 async function checkRecognitionSetup() {
   const revision = ++recognitionCheck;

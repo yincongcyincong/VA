@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('va', {
   onLanguage: callback => ipcRenderer.on('va:language-changed', (_event, language) => callback(language)),
   initialSettingsSection: () => ipcRenderer.invoke('va:settings-section'),
   onSettingsSection: callback => ipcRenderer.on('va:settings-section', (_event, section) => callback(section)),
+  rememberSettingsView: (section, scroll) => ipcRenderer.send('va:settings-view', section, scroll),
   chooseModel: checkOnly => ipcRenderer.invoke('va:choose-model', checkOnly),
   modelLibrary: (operation, value) => ipcRenderer.invoke('va:model-library', operation, value),
   onModelPreview: callback => ipcRenderer.on('va:model-preview', (_event, model) => callback(model)),
@@ -50,7 +51,7 @@ contextBridge.exposeInMainWorld('va', {
   systemVoices: () => ipcRenderer.invoke('va:system-voices'),
   onVoiceChanged: callback => ipcRenderer.on('va:voice-changed', (_event, voice) => callback(voice)),
   openVoiceConfig: () => ipcRenderer.invoke('va:open-voice-config'),
-  previewVoice: scope => ipcRenderer.invoke('va:voice-preview', scope),
+  previewVoice: (scope, reference) => ipcRenderer.invoke('va:voice-preview', scope, reference),
   onSettings: callback => ipcRenderer.on('va:settings-changed', (_event, settings) => callback(settings)),
   onSenses: callback => ipcRenderer.on('va:senses-state', (_event, state) => callback(state)),
   onCommand(callback) {

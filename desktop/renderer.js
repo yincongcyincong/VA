@@ -187,6 +187,18 @@ stage.addEventListener('pointerup', event => {
 });
 window.va.onCommand(async command => {
   switch (command.type) {
+    case 'decode-reference': {
+      const decoder = new OfflineAudioContext(1, 1, 16_000);
+      const audio = await decoder.decodeAudioData(command.audio);
+      if (audio.duration > 30) throw new Error('参考录音最长支持 30 秒。');
+      const channels = Array.from({ length: audio.numberOfChannels }, (_, index) => audio.getChannelData(index));
+      const pcm = new DataView(new ArrayBuffer(audio.length * 2));
+      for (let index = 0; index < audio.length; index++) {
+        const mono = channels.reduce((sum, channel) => sum + channel[index], 0) / channels.length;
+        pcm.setInt16(index * 2, Math.round(Math.max(-1, Math.min(1, mono)) * 32767), true);
+      }
+      return pcm.buffer;
+    }
     case 'windows-motion-profiles':
       avatar?.setWindowsMotionProfiles?.(command.profiles);
       staged?.avatar.setWindowsMotionProfiles?.(command.profiles);

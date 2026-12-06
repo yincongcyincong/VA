@@ -113,7 +113,7 @@ Use **Settings → Agent Integration → Connection diagnostics**, `va doctor --
 | `desktop` | Theme, speaking style, scale, view, position, click-through, screen observation, and music-follow |
 | `character` | Display name, character prompt, and default dialogue |
 | `actions` | Actions and expressions by ID. Use `null` to clear a specific override |
-| `voice` | System voices, ZipVoice, GPT-SoVITS, CosyVoice2, Volcengine TTS, and action narration |
+| `voice` | System voices, ZipVoice, GPT-SoVITS, CosyVoice2, and action narration |
 | `model-voice` | Inspect, set, or clear a model-specific voice |
 | `agent` | Integration mode, local agent command, bot routes, and Doubao caption settings |
 | `model` | Load a file or catalog ID. Set the path to `null` to restore the default |
@@ -458,7 +458,7 @@ On Windows, the same settings panel can transcribe playback from the default spe
 
 ## Voice and Lip Sync
 
-Under **Settings → Voice** (设置 → 语音), choose a system voice, ZipVoice, GPT-SoVITS, CosyVoice2, or Volcengine TTS. The system voice picker searches installed voices by name or language. VA shows cached results while it refreshes the list. Choose a voice and click **Preview Current Voice** (试听当前音色). On macOS, you can download additional system voices in Accessibility settings, then refresh the list in VA. [Apple system voice settings](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
+Under **Settings → Voice** (设置 → 语音), choose a system voice, ZipVoice, GPT-SoVITS, or CosyVoice2. The system voice picker searches installed voices by name or language. VA shows cached results while it refreshes the list. Choose a voice and click **Preview Current Voice** (试听当前音色). On macOS, you can download additional system voices in Accessibility settings, then refresh the list in VA. [Apple system voice settings](https://support.apple.com/zh-cn/guide/mac-help/mchlp2290/mac)
 
 ![Global and per-avatar voice settings with the installed voice search results](docs/screenshots/system-voice.png)
 
@@ -473,7 +473,7 @@ VA shows the dialogue bubble first and starts narration when audio is ready. Syn
 
 ### Set a Voice for Each Avatar
 
-Choose **Current Avatar** (当前角色) in Voice settings. Each avatar can inherit the global voice or use its own provider, reference recording, or voice. The avatar appears while VA reads its voice settings and warms up ZipVoice in the background. The global settings hold the synthesis service addresses, Volcengine API key, and ZipVoice runtime path.
+Choose **Current Avatar** (当前角色) in Voice settings. Each avatar can inherit the global voice or use its own provider, reference recording, or voice. The avatar appears while VA reads its voice settings and warms up ZipVoice in the background. The global settings hold the synthesis service addresses and ZipVoice runtime path.
 
 To bundle a voice with a model, put a file with the same basename and the `.voice.json` suffix next to it. For example, `Paul.voice.json` next to `Paul.vrm` can contain `{"provider":"zipvoice","zipvoice":{"referenceAudio":"Paul-Reference.wav","referenceText":"Exact recording transcript."}}`. Keep the audio path relative to the model folder. A voice saved for that avatar in VA settings takes precedence.
 
@@ -491,7 +491,7 @@ An empty `systemVoice` uses the OS default. Specify the model by catalog `id` or
 VA uses **Sherpa-ONNX + ZipVoice-Distill INT8** for local cloning in Chinese and English. VA loads enabled models in the background. In the project test on an Apple M4 using four CPU threads and a 3.3-second reference, three Chinese lines of 15–25 characters synthesized in approximately 0.61–0.99 seconds each after warm-up. [ZipVoice models and examples](https://k2-fsa.github.io/sherpa/onnx/tts/zipvoice.html)
 
 1. On macOS, run `make zipvoice-tts` from the repository. It installs the virtual environment and model under `~/Library/Application Support/VA Desktop/zipvoice-tts`. On Windows, enter the Python executable with sherpa-onnx installed and the downloaded model directory. [Windows setup (Chinese)](WIN.md)
-2. Under **Voice → Local Voice Cloning** (语音 → 本地音色复刻), choose roughly three seconds of clear speech and enter its exact transcript. Use 24 kHz mono 16-bit PCM WAV. With FFmpeg on PATH, VA can also convert other WAV, M4A, and MP3 files. VA reads the recording from its original path.
+2. Under **Voice → ZipVoice**, choose roughly three seconds of clear speech. VA transcribes the reference on-device. Use 24 kHz mono 16-bit PCM WAV. With FFmpeg on PATH, VA can also convert other WAV, M4A, and MP3 files. VA reads the recording from its original path.
 3. Save the voice and preview it. Reply narration follows each integration's setting. Enable **Speak During Actions** (做动作时发出声音) for action dialogue. If synthesis fails during conversation, VA falls back to the system voice. The preview reports synthesis errors.
 
 The reference recording and speech text are processed on-device.
@@ -502,22 +502,13 @@ va config set voice '{"provider":"zipvoice","zipvoice":{"referenceAudio":"/path/
 
 ### Connect GPT-SoVITS or CosyVoice2
 
-Install and start the service, then select its tab under **Settings → Voice**. Enter the service URL, reference recording, and exact transcript. Save and preview the voice.
+Install and start the service, then select its tab under **Settings → Voice**. Enter the service URL and select a reference recording. VA transcribes the reference on-device for CosyVoice2. The preview uses the VA desktop interface language.
 
 - **GPT-SoVITS** defaults to `http://127.0.0.1:9880/tts`. Use API V2 with a Mandarin reference recording at a path the service can read. [GPT-SoVITS API](https://github.com/RVC-Boss/GPT-SoVITS/blob/main/api_v2.py)
 - **CosyVoice2** defaults to `http://127.0.0.1:50000/inference_zero_shot`. Start the FastAPI server with CosyVoice2-0.5B. VA sends the reference recording and wraps the service's 24 kHz PCM output in a WAV for playback. [CosyVoice FastAPI](https://github.com/QwenAudio/CosyVoice/blob/main/runtime/python/fastapi/server.py)
 
-In the CLI or MCP, select `gpt-sovits` or `cosyvoice2` in the `voice` configuration group. Set `endpoint`, `referenceAudio`, and `referenceText` in the corresponding provider object. VA sends the narration text and reference transcript to the configured endpoint. GPT-SoVITS receives the reference audio path and CosyVoice2 receives the audio file.
+In the CLI or MCP, select `gpt-sovits` or `cosyvoice2` in the `voice` configuration group. Set `endpoint` and `referenceAudio` in the corresponding provider object. You can also supply a known transcript in `referenceText`. VA sends the narration text and reference transcript to the configured endpoint. GPT-SoVITS receives the reference audio path and CosyVoice2 receives the audio file.
 
-### Enable Volcengine TTS
-
-![Volcengine TTS API key, Speaker ID, and resource settings](docs/screenshots/volc-tts.png)
-
-1. Enable speech synthesis through Volcengine and obtain an API key and a supported Speaker ID. Use `seed-tts-2.0` for standard synthesis or `seed-icl-2.0` with a compatible cloned voice. [Volcengine TTS API](https://docs.volcengine.com/docs/doubao-voice/unidirectional-streaming-text-to-speech-http?lang=zh)
-2. Select **Volcengine TTS** (火山 TTS) in Voice settings, enter the key and Speaker ID, select the resource, and save. You can also supply the key to the VA process via `VOLC_TTS_API_KEY`.
-3. Preview the voice. For Telegram bot replies, turn on **Read Bot Replies Aloud** in the bound channel's VA settings.
-
-VA sends the narration text to Volcengine over HTTPS. On macOS, voice settings are stored in `~/Library/Application Support/VA Desktop/voice.json`. Set `VA_VOICE_CONFIG` to use another file. Service failures during conversation fall back to the system voice. The preview reports the error.
 
 ## License
 

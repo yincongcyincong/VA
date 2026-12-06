@@ -5,17 +5,17 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 
 globalThis.ProgressEvent ??= class extends Event {
   constructor(type, properties) { super(type); Object.assign(this, properties); }
 };
 
-async function loadRepairedBody() {
-  const bytes = await readFile(join(modelAssets, 'assets/optional-models/deepseek-hunyuan-v3/DeepSeek-Swimwear-Hunyuan-V3.vrm'));
+async function loadRepairedBody(outfit = 'Swimwear') {
+  const bytes = await readFile(join(modelAssets, `assets/optional-models/deepseek-hunyuan-v3/DeepSeek-${outfit}-Hunyuan-V3.vrm`));
   const length = bytes.readUInt32LE(12);
   const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + length));
-  assert.equal(gltf.extras.vaArmSurfaceRepair.version, 1);
+  if (outfit === 'Swimwear') assert.equal(gltf.extras.vaArmSurfaceRepair.version, 1);
   gltf.buffers[0].uri = 'data:application/octet-stream;base64,' + bytes.subarray(28 + length).toString('base64');
   gltf.materials = gltf.materials.map(material => ({ name: material.name }));
   gltf.images = []; gltf.textures = [];
@@ -120,4 +120,52 @@ test('Hunyuan torso and arms form a closed surface with consistently oriented fa
   const reversed = [...edges.values()].filter(edge => edge.direction !== 0).length;
   assert.equal(open, 0, `${open} open or nonmanifold edges remain`);
   assert.equal(reversed, 0, `${reversed} edges have inconsistent face directions`);
+});
+
+
+test('both DeepSeek VRMs retain a full wrist section when reaching or rolling the hand', { skip: skipRemoteModelTests }, async () => {
+  for (const outfit of ['Swimwear', 'Pearl-Lace']) {
+    const { vrm, meshes, update } = await loadRepairedBody(outfit);
+    for (const [side, sign] of [['left', 1], ['right', -1]]) {
+      const elbow = vrm.humanoid.getRawBoneNode(side + 'LowerArm');
+      const wrist = vrm.humanoid.getRawBoneNode(side + 'Hand');
+      const upperPose = vrm.humanoid.getNormalizedBoneNode(side + 'UpperArm');
+      const elbowPose = vrm.humanoid.getNormalizedBoneNode(side + 'LowerArm');
+      const wristPose = vrm.humanoid.getNormalizedBoneNode(side + 'Hand');
+      const center = wrist.getWorldPosition(new Vector3());
+      const forearm = center.clone().sub(elbow.getWorldPosition(new Vector3()));
+      const span = forearm.length();
+      const along = forearm.normalize();
+      const across = new Vector3(0, 0, 1).cross(along).normalize();
+      const depth = along.clone().cross(across);
+      const restOrientation = wrist.getWorldQuaternion(new Quaternion()).invert();
+      const samples = [];
+      for (const mesh of meshes) {
+        for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+          const delta = worldVertex(mesh, i).sub(center);
+          if (Math.abs(delta.dot(along)) < span * .055 && delta.length() < span * .4) samples.push([mesh, i]);
+        }
+      }
+      assert.ok(samples.length > 40, outfit + ' ' + side + ' wrist section is missing');
+
+      for (const [upper, lower, roll] of [[0, 0, 0], [1.40, .42, 0], [1.15, .88, .55]]) {
+        upperPose.rotation.z = sign * upper;
+        elbowPose.rotation.z = sign * lower;
+        wristPose.rotation.x = sign * roll;
+        update();
+        const pivot = wrist.getWorldPosition(new Vector3());
+        const rotation = wrist.getWorldQuaternion(new Quaternion()).multiply(restOrientation);
+        const points = samples.map(([mesh, index]) => worldVertex(mesh, index).sub(pivot));
+        for (const axis of [across, depth]) {
+          const posedAxis = axis.clone().applyQuaternion(rotation);
+          const values = points.map(point => posedAxis.dot(point)).sort((a, b) => a - b);
+          const diameter = values[Math.floor((values.length - 1) * .95)] - values[Math.floor((values.length - 1) * .05)];
+          assert.ok(diameter / span > (roll ? .27 : .29),
+            `${outfit} ${side} wrist is too narrow at reach ${upper} and roll ${roll}: ${diameter / span}`);
+        }
+      }
+      for (const joint of [upperPose, elbowPose, wristPose]) joint.rotation.set(0, 0, 0);
+      update();
+    }
+  }
 });
