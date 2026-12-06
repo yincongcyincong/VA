@@ -42,7 +42,7 @@ void app.whenReady().then(async () => {
     const path = decodeURIComponent(new URL(request.url).pathname.slice(1));
     if (!path) return new Response(html, { headers: { 'Content-Type': 'text/html' } });
     const id = /^models\/([\w\u4e00-\u9fff]+)\.vrm$/.exec(path)?.[1];
-    const file = id ? join(root, 'assets/models/ai-girls', id, 'model.vrm')
+    const file = id ? join(process.env.VA_MODEL_ASSETS, 'assets/models/ai-girls', id, 'model.vrm')
       : path === 'three/three.module.js' ? join(root, 'node_modules/three/build/three.module.js')
       : path.startsWith('three/addons/') ? join(root, 'node_modules/three/examples/jsm', path.slice(13))
       : path === 'vendor/three-vrm.js' ? join(root, 'node_modules/@pixiv/three-vrm/lib/three-vrm.module.js')

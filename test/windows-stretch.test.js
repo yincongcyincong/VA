@@ -1,3 +1,4 @@
+import { modelAssets } from './fixtures/model-assets.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -21,7 +22,9 @@ async function cover() {
 }
 
 test('stretch reaches above the head, returns through bent elbows and keeps both feet planted on actual VRM rigs', async () => {
-  for (const vrm of [await cover(), await loadVrmRig('02_Claude_V3'), await loadVrmRig('09_MiniMax_V2')]) {
+  const rigs = [await cover()];
+  if (modelAssets) rigs.push(await loadVrmRig('02_Claude_V3'), await loadVrmRig('09_MiniMax_V2'));
+  for (const vrm of rigs) {
     const root = new Group(); root.add(vrm.scene); root.updateMatrixWorld(true);
     const names = { head: 'head', hips: 'hips', torso: 'spine', chest: 'chest' };
     for (const side of ['right', 'left']) Object.assign(names, { [side + 'Arm']: side + 'UpperArm',

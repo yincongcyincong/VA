@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +10,7 @@ import { runInNewContext } from 'node:vm';
 import { readCharacter, readSettings, restoreAvatarPosition, settingsWriter } from '../desktop/config.js';
 import { bindModel, modelResource, restoreModelPath } from '../desktop/model-files.js';
 import { createModelLibrary, modelPage } from '../desktop/model-library.js';
+import { createRemoteModels } from '../desktop/remote-models.js';
 import { translate } from '../desktop/i18n.js';
 import { setText, t } from '../desktop/ui-language.js';
 
@@ -56,22 +58,37 @@ test('library imports previewable VRM and GLB models', async t => {
   assert.throws(() => modelPage('http://example.invalid/details/model/abc123'), { code: 'MODEL_LINK' });
 });
 
-test('the local asset pack supplies rigged models and takes priority over matching imports', async t => {
+test('the GitHub catalog downloads on selection, verifies the VRM, and reuses it offline', async t => {
   const folder = await temporary(t);
-  const bundledPack = join(folder, 'ai-girls');
-  const variants = ['01_DeepSeek_V7', '04_Gemini_V2'];
-  for (const id of variants) {
-    await mkdir(join(bundledPack, id), { recursive: true });
-    await writeFile(join(bundledPack, id, 'model.vrm'), 'bundled VRM');
-  }
-  await mkdir(join(folder, '04_Gemini_V2'));
-  await writeFile(join(folder, '04_Gemini_V2', 'model.glb'), 'imported static Gemini');
-  const library = createModelLibrary(join(folder, 'library.json'), { bundledPack });
-  assert.equal((await library.importPack(folder, async () => ({ checked: true }))).count, 1);
-  assert.deepEqual((await library.list()).map(model => [model.label, model.format, model.rigged]),
-    [['DeepSeek', 'VRM', true], ['Gemini', 'VRM', true]]);
-  assert.equal((await library.preview(variants[1])).path, join(bundledPack, variants[1], 'model.vrm'));
+  const contents = 'glTF fixture';
+  const model = { id: '04_Gemini_V2', label: 'Gemini', file: 'models/角色.vrm',
+    size: Buffer.byteLength(contents), sha256: createHash('sha256').update(contents).digest('hex') };
+  let requested = 0;
+  let corrupt = true;
+  const remoteModels = createRemoteModels(join(folder, 'downloads'), { models: [model], request: async url => {
+    assert.match(url, /^https:\/\/raw\.githubusercontent\.com\/yincongcyincong\/VA-models\/[a-f0-9]{40}\/models\/[^/]+\.vrm$/u);
+    requested++;
+    return new Response(corrupt ? 'glTF invalid' : contents);
+  } });
+  const library = createModelLibrary(join(folder, 'library.json'), { remoteModels });
+  assert.equal((await library.list())[0].downloaded, false);
+  assert.equal(requested, 0);
+  await assert.rejects(library.preview(model.id), { code: 'MODEL_DOWNLOAD' });
+  assert.equal((await library.list())[0].downloaded, false);
+  corrupt = false;
+  const [first, second] = await Promise.all([library.preview(model.id), library.preview(model.id)]);
+  assert.equal(first.path, second.path);
+  assert.equal(requested, 2);
+  assert.equal((await library.list())[0].downloaded, true);
+  assert.equal(await readFile((await library.preview(model.id)).path, 'utf8'), contents);
+  assert.equal((await library.identify(first.path)).id, model.id);
+  assert.equal(requested, 2);
   await assert.rejects(library.preview('gemini-default'), { code: 'MODEL_LIBRARY' });
+  await mkdir(join(folder, model.id));
+  const local = join(folder, model.id, 'model.glb');
+  await writeFile(local, 'imported static Gemini');
+  await library.importPack(folder, async () => ({ checked: true }));
+  assert.equal((await library.preview(model.id)).path, await realpath(local));
 });
 
 test('saved selections of the retired built-in Gemini use the default model', async t => {

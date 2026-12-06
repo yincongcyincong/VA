@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage,
+import { app, BrowserWindow, Menu, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net,
   protocol, screen, shell, systemPreferences } from 'electron';
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -54,6 +54,7 @@ import { showWindowsSettings } from './windows-window.js';
 import { dialoguePages } from './dialogue-text.js';
 import { bindModel, modelFormats, modelMime, modelResource, restoreModelPath } from './model-files.js';
 import { aiGirlName, coverName, createModelLibrary, modelPage, modelSources } from './model-library.js';
+import { createRemoteModels } from './remote-models.js';
 import { modelVoiceKey, modelVoiceOverride, modelVoiceProfile, readModelVoiceProfile, voiceForModel } from './model-voice.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -72,7 +73,6 @@ const pageURL = 'va-app://desktop/index.html';
 const bubbleURL = 'va-app://desktop/bubble.html';
 const settingsURL = 'va-app://desktop/settings.html';
 const controlsURL = 'va-app://desktop/controls.html';
-const bundledAiGirls = join(root, 'assets', 'models', 'ai-girls');
 const coverModelPath = join(root, 'assets', 'models', 'VA Cover.vrm');
 const builtInModels = new Set([coverModelPath]);
 const ahaPack = '星穹铁道-阿哈_by_崩坏：星穹铁道_df69373aacbea0a160459be2ce0eb56e';
@@ -132,6 +132,7 @@ let window;
 let settingsWindow;
 let settingsLoad;
 let modelLibrary;
+let remoteModels;
 let settingsSection = 'avatar';
 let screenRevision = 0;
 let controlsWindow;
@@ -2517,14 +2518,14 @@ function cancelScalePreview() {
 function publicModel({ url, format, name, builtIn, path }) {
   if (path === defaultModelPath) name = coverName;
   if (basename(path) === 'model.vrm' || basename(path) === 'model.glb') {
-    name = aiGirlName(basename(dirname(path))) ?? name;
+    name = remoteModels?.entryForPath(path)?.label ?? aiGirlName(basename(dirname(path))) ?? name;
   }
   return { url, format, name, builtIn, ...(mac || windows ? { platform: process.platform } : {}),
     ...(windows ? { motionProfiles: windowsMotionProfiles() } : {}) };
 }
 
 function isBuiltInModel(path) {
-  return builtInModels.has(path) || (basename(path) === 'model.vrm' && dirname(dirname(path)) === bundledAiGirls);
+  return builtInModels.has(path) || Boolean(remoteModels?.entryForPath(path));
 }
 
 async function identifyVoiceTarget(binding) {
@@ -3256,8 +3257,11 @@ if (!app.requestSingleInstanceLock()) {
     const cover = await bindModel(coverModelPath, true);
     defaultModelPath = cover.path;
     builtInModels.add(cover.path);
+    remoteModels = createRemoteModels(join(app.getPath('userData'), 'catalog-models'), {
+      request: (url, options) => net.fetch(url, options),
+    });
     modelLibrary = createModelLibrary(join(app.getPath('userData'), 'ai-girls.json'), {
-      bundledPack: bundledAiGirls, localAha, coverModel: cover.path,
+      remoteModels, localAha, coverModel: cover.path,
     });
     if (modelPath) {
       selectedModel = await bindModel(modelPath, isBuiltInModel(modelPath))

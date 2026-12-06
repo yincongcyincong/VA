@@ -1,3 +1,4 @@
+import { skipRemoteModelTests } from './fixtures/model-assets.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Matrix4, Vector3 } from 'three';
@@ -15,7 +16,7 @@ const shoes = [
   ['09_MiniMax_V2', [[.005, -.501, -.026], [.074, -.405, .129]], [[-.074, -.501, -.026], [-.005, -.405, .129]]],
 ];
 
-for (const [id, ...bounds] of shoes) test(`${id} preserves the complete shoes through every dance and leaves the rest mesh intact`, async t => {
+for (const [id, ...bounds] of shoes) test(`${id} preserves the complete shoes through every dance and leaves the rest mesh intact`, { skip: skipRemoteModelTests }, async t => {
   const vrm = await loadVrmRig(id), root = new Group(); root.add(vrm.scene); root.updateMatrixWorld(true);
   const meshes = [];
   vrm.scene.traverse(mesh => {

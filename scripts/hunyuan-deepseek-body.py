@@ -12,7 +12,8 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / 'assets/optional-models/deepseek-hunyuan-v3'
+MODEL_ROOT = Path(os.environ.get('VA_MODEL_ASSETS', ROOT.parent / 'VA-models'))
+ASSETS = MODEL_ROOT / 'assets/optional-models/deepseek-hunyuan-v3'
 
 
 def resume_pipeline(pipe, latents, completed):

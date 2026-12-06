@@ -8,6 +8,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 from io import BytesIO
 from pathlib import Path
@@ -18,7 +19,8 @@ from scipy.spatial import cKDTree
 import trimesh
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / 'assets/optional-models/deepseek-hunyuan-v3'
+MODEL_ROOT = Path(os.environ.get('VA_MODEL_ASSETS', ROOT.parent / 'VA-models'))
+ASSETS = MODEL_ROOT / 'assets/optional-models/deepseek-hunyuan-v3'
 spec = importlib.util.spec_from_file_location('va_reference', ROOT / 'scripts/hunyuan-vrm.py')
 reference = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reference)

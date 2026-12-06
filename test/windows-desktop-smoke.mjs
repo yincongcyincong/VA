@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 
 test('Windows DeepSeek Hunyuan V3 wrists stay aligned in a stretch and preserve explicit custom poses',
-  { skip: process.platform !== 'win32', timeout: 45_000 }, async t => {
+  { skip: process.platform !== 'win32' || !process.env.VA_MODEL_ASSETS, timeout: 45_000 }, async t => {
     const { default: electron } = await import('electron');
     const profile = await mkdtemp(join(tmpdir(), 'va-windows-hunyuan-wrists-'));
     t.after(async () => {
@@ -29,7 +29,7 @@ test('Windows DeepSeek Hunyuan V3 wrists stay aligned in a stretch and preserve 
   });
 
 test('Windows dancing restores hips, knees and ankles after completing or stopping',
-  { skip: process.platform !== 'win32' || !!process.env.VA_TEST_ASAR, timeout: 60_000 }, async t => {
+  { skip: process.platform !== 'win32' || !!process.env.VA_TEST_ASAR || !process.env.VA_MODEL_ASSETS, timeout: 60_000 }, async t => {
     const { default: electron } = await import('electron');
     const profile = await mkdtemp(join(tmpdir(), 'va-windows-dance-recovery-'));
     t.after(async () => {

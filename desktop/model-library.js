@@ -2,8 +2,10 @@ import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { ControlError } from '../lib/control.js';
 import { settingsWriter } from './config.js';
+import { modelRepository } from './remote-models.js';
 
 export const modelSources = {
+  github: modelRepository,
   aplaybox: 'https://www.aplaybox.com/',
   vroid: 'https://hub.vroid.com/en',
 };
@@ -37,7 +39,7 @@ export function modelPage(value) {
   throw new ControlError('MODEL_LINK', '请粘贴模之屋或 VRoid Hub 的 HTTPS 模型详情链接。');
 }
 
-export function createModelLibrary(manifest, { bundledPack, coverModel, localAha }) {
+export function createModelLibrary(manifest, { remoteModels, coverModel, localAha }) {
   const save = settingsWriter(manifest);
   let importing = false;
 
@@ -59,24 +61,9 @@ export function createModelLibrary(manifest, { bundledPack, coverModel, localAha
     return entries.filter(Boolean);
   }
 
-  async function bundledEntries() {
-    if (!bundledPack) return [];
-    const folders = await readdir(bundledPack, { withFileTypes: true }).catch(() => []);
-    const entries = await Promise.all(folders.sort((a, b) => a.name.localeCompare(b.name)).map(async folder => {
-      const id = folder.name;
-      const label = aiGirlName(id);
-      if (!label || !folder.isDirectory()) return;
-      const path = join(bundledPack, id, 'model.vrm');
-      const file = await lstat(path).catch(() => undefined);
-      if (!file?.isFile() || !file.size) return;
-      return { path, id, label, size: file.size, format: 'VRM', builtIn: true, rigged: true, mouthSync: true };
-    }));
-    return entries.filter(Boolean);
-  }
-
   async function availableEntries() {
     const [imported, pack, aha, cover] = await Promise.all([
-      currentEntries(), bundledEntries(),
+      currentEntries(), remoteModels?.list() ?? [],
       localAha && lstat(localAha.path).catch(() => undefined),
       coverModel && lstat(coverModel).catch(() => undefined),
     ]);
@@ -85,13 +72,13 @@ export function createModelLibrary(manifest, { bundledPack, coverModel, localAha
       size: cover.size, builtIn: true, isDefault: true, rigged: true, mouthSync: true });
     if (aha?.isFile()) entries.push({ path: localAha.path, id: 'aha-default', label: localAhaName, format: 'PMX',
       size: aha.size, builtIn: true, rigged: true, mouthSync: true });
-    const packIds = new Set(pack.map(model => model.id));
-    return entries.concat(pack, imported.filter(model => !packIds.has(model.id)));
+    const importedIds = new Set(imported.map(model => model.id));
+    return entries.concat(pack.filter(model => !importedIds.has(model.id)), imported);
   }
 
   return {
     async identify(path) {
-      return (await availableEntries()).find(model => model.path === path);
+      return remoteModels?.entryForPath(path) ?? (await availableEntries()).find(model => model.path === path);
     },
     async list() {
       return (await availableEntries()).map(({ path, ...model }) => model);
@@ -100,6 +87,7 @@ export function createModelLibrary(manifest, { bundledPack, coverModel, localAha
       const entries = await availableEntries();
       const entry = entries.find(model => model.id === id);
       if (!entry) throw new ControlError('MODEL_LIBRARY', '模型已移动或更新，请重新导入模型包。');
+      if (entry.remote) await remoteModels.ensure(entry.path);
       return entry;
     },
     async importPack(selection, checkModel) {

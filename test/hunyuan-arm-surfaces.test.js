@@ -1,3 +1,5 @@
+import { modelAssets, skipRemoteModelTests } from './fixtures/model-assets.mjs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -10,7 +12,7 @@ globalThis.ProgressEvent ??= class extends Event {
 };
 
 async function loadRepairedBody() {
-  const bytes = await readFile(new URL('../assets/optional-models/deepseek-hunyuan-v3/DeepSeek-Swimwear-Hunyuan-V3.vrm', import.meta.url));
+  const bytes = await readFile(join(modelAssets, 'assets/optional-models/deepseek-hunyuan-v3/DeepSeek-Swimwear-Hunyuan-V3.vrm'));
   const length = bytes.readUInt32LE(12);
   const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + length));
   assert.equal(gltf.extras.vaArmSurfaceRepair.version, 1);
@@ -33,7 +35,7 @@ async function loadRepairedBody() {
 
 const worldVertex = (mesh, index) => mesh.getVertexPosition(index, new Vector3()).applyMatrix4(mesh.matrixWorld);
 
-test('Hunyuan elbow surfaces retain useful thickness at 90 and 120 degrees', async () => {
+test('Hunyuan elbow surfaces retain useful thickness at 90 and 120 degrees', { skip: skipRemoteModelTests }, async () => {
   const { vrm, meshes, update } = await loadRepairedBody();
   for (const [side, sign] of [['left', 1], ['right', -1]]) {
     const shoulder = vrm.humanoid.getRawBoneNode(side + 'UpperArm');
@@ -65,7 +67,7 @@ test('Hunyuan elbow surfaces retain useful thickness at 90 and 120 degrees', asy
   }
 });
 
-test('Hunyuan shoulder joins stay closed when both arms are raised and bent', async () => {
+test('Hunyuan shoulder joins stay closed when both arms are raised and bent', { skip: skipRemoteModelTests }, async () => {
   const { vrm, meshes, update } = await loadRepairedBody();
   const points = new Map(), pairs = [];
   for (const mesh of meshes) {
@@ -89,7 +91,7 @@ test('Hunyuan shoulder joins stay closed when both arms are raised and bent', as
   }
 });
 
-test('Hunyuan torso and arms form a closed surface with consistently oriented faces', async () => {
+test('Hunyuan torso and arms form a closed surface with consistently oriented faces', { skip: skipRemoteModelTests }, async () => {
   const { meshes } = await loadRepairedBody();
   const points = new Map(), edges = new Map();
   for (const mesh of meshes) {

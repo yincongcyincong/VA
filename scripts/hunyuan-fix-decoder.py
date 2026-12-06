@@ -1,6 +1,7 @@
 """Apply a recorded local fix for integer grid coordinates in Hunyuan's hierarchy."""
 import hashlib
 import json
+import os
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -19,7 +20,8 @@ if after in section:
 else:
     manifest_path = runtime / 'source-commit.json'
     if not manifest_path.exists():
-        manifest_path = root / 'assets/optional-models/deepseek-hunyuan-v3/runtime-source.json'
+        models = Path(os.environ.get('VA_MODEL_ASSETS', root.parent / 'VA-models'))
+        manifest_path = models / 'assets/optional-models/deepseek-hunyuan-v3/runtime-source.json'
     manifest = json.loads(manifest_path.read_text())
     expected = next(file['sha'] for file in manifest['files'] if file['path'] == relative)
     actual = hashlib.sha1(f'blob {len(raw)}\0'.encode() + raw).hexdigest()
