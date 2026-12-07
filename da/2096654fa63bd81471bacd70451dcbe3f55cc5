@@ -1,0 +1,53 @@
+README.en.md
+  s_ae86cce84abcff::t_0999203ecde116 41,48
+README.md
+  s_ae86cce84abcff::t_dcdf6f09d132a5 44,51
+assets/models/ATTRIBUTION.md
+  s_ae86cce84abcff::t_b62d3a1e7648e6 9-11,17-18
+config/action-presets.json
+  s_ae86cce84abcff::t_39dd78549a8d8a 13,36,66,118,132,161,1179,1191,1203,1245,1389,1403,1417,1451
+desktop/garment-motion.js
+  s_ae86cce84abcff::t_3c830018a63161 1
+desktop/main.js
+  s_ae86cce84abcff::t_feb043ce7c7f3d 91-93,95,323
+desktop/model-loaders.js
+  s_ae86cce84abcff::t_9ac2e85c2dfebc 3,37
+scripts/build.js
+  s_ae86cce84abcff::t_ef90b04b4944ef 74
+test/desktop-smoke.mjs
+  s_ae86cce84abcff::t_58b5b7323296c8 19
+test/fixtures/vrm-rig.mjs
+  s_ae86cce84abcff::t_befb47d138b360 10-11
+test/garment-motion.test.js
+  s_ae86cce84abcff::t_88ae81a4af4e31 3,5
+test/heart-sleeves.test.js
+  s_ae86cce84abcff::t_3bbd2b1e79cae1 10,64-66,70
+test/vrm-footwear.test.js
+  s_ae86cce84abcff::t_f6ec8456116273 3-4,19,23,32
+test/vrm-leg-bindings.test.js
+  s_ae86cce84abcff::t_07cebdb07312bf 10-13,15,23-26,29-31
+test/windows-footwear.test.js
+  s_ae86cce84abcff::t_d0ec33e3472045 3-4,20-21,25,34
+test/windows-model-dance.test.js
+  s_ae86cce84abcff::t_9a8e58ecc1f1ca 8,14-15,117,155
+test/windows-stretch.test.js
+  s_ae86cce84abcff::t_22637006a6f143 12,24
+test/windows-vrm-materials.test.js
+  s_ae86cce84abcff::t_3fc5e4131de76d 5-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "da2096654fa63bd81471bacd70451dcbe3f55cc5",
+  "prompts": {},
+  "sessions": {
+    "s_ae86cce84abcff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2349b-54d1-79c3-b37e-5e03ed66e869",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

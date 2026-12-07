@@ -1,0 +1,29 @@
+desktop/character-performance.js
+  s_81f0acf3dd8e52::t_1f6be40fb62231 73,96
+desktop/windows-dance-motion.js
+  s_81f0acf3dd8e52::t_55a0f390f2b6ef 12
+desktop/windows-motion.js
+  s_81f0acf3dd8e52::t_2054160c6502f1 16,50-51,53
+test/garment-motion.test.js
+  s_81f0acf3dd8e52::t_0e93fbddca7546 5-6,49-50,53-54,59-60
+test/windows-dance-motion.test.js
+  s_81f0acf3dd8e52::t_02babe152016b3 5,7-8,10-15,37,55
+test/windows-footwear.test.js
+  s_81f0acf3dd8e52::t_30044d28f87644 6,8,56-60,64,66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "e17515c1b9af91f1788bd49971bd0e6d69f885ea",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

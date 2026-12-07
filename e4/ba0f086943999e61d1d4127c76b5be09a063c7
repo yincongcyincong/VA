@@ -1,0 +1,23 @@
+README.en.md
+  s_ae86cce84abcff::t_c7f2b930c8725f 48,60,62,66-67,106-107,210-211,320,452-453
+README.md
+  s_ae86cce84abcff::t_5ff419f36373af 51,63,65,71-72,200-201,257-258,381,516-517
+WIN.md
+  s_ae86cce84abcff::t_5fc3200979e9ac 3,5-8,10,12-14,168,171-173,176-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "e4ba0f086943999e61d1d4127c76b5be09a063c7",
+  "prompts": {},
+  "sessions": {
+    "s_ae86cce84abcff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2349b-54d1-79c3-b37e-5e03ed66e869",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

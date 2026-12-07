@@ -1,0 +1,27 @@
+README.md
+  s_81f0acf3dd8e52::t_7a84242d315ee2 234-235,534-546
+assets/models/ATTRIBUTION.md
+  s_81f0acf3dd8e52::t_cee57314bf928d 1,19-22
+desktop/main.js
+  s_81f0acf3dd8e52::t_d099f6ae66b5dd 57,356,407,409-429,476-477,486,488,493,502,1116,1119-1120,1124,1721,2231-2235,2485-2486,2493,2566,3232
+desktop/speech.js
+  s_81f0acf3dd8e52::t_bee70ac6d60605 101-114,117-122,124
+test/speech.test.js
+  s_81f0acf3dd8e52::t_637c212dcc57b5 103-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "38f70843b86246e8412dcb441c268acf4b534ddc",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

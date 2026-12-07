@@ -1,0 +1,21 @@
+test/fixtures/windows-desktop-smoke.mjs
+  s_bf6b584b7dc7c1::t_03fce23323e32c 2,7-10,19-20,63-64,66-70,330-371,376
+test/windows-desktop-smoke.mjs
+  s_bf6b584b7dc7c1::t_2390ac181cb87a 77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "08eba98867db077afe4c209d1c809cc92f3536df",
+  "prompts": {},
+  "sessions": {
+    "s_bf6b584b7dc7c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24925-8625-7d73-9269-c3e7a9f38f4a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

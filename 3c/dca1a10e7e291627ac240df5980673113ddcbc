@@ -1,0 +1,25 @@
+desktop/agent-settings.js
+  s_bf6b584b7dc7c1::t_ee8b3b9b356c52 1,57-65
+desktop/main.js
+  s_bf6b584b7dc7c1::t_93d501e117a85c 21,176-178,271,276-283,662,1772-1784,1787,1789-1793,1806-1808,1811-1828,1835,1842-1879,1932-1935,1938-1940,1944,1948,1954-1960,1963-1969,2278-2279,2392,2400
+docs/architecture.md
+  s_bf6b584b7dc7c1::t_00e5b46edaa4a8 53-54
+test/fixtures/desktop-smoke.mjs
+  s_bf6b584b7dc7c1::t_52d39e1565227f 4,416-454,478-483
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "3cdca1a10e7e291627ac240df5980673113ddcbc",
+  "prompts": {},
+  "sessions": {
+    "s_bf6b584b7dc7c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24925-8625-7d73-9269-c3e7a9f38f4a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

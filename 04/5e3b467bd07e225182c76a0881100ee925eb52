@@ -1,0 +1,27 @@
+README.en.md
+  s_81f0acf3dd8e52::t_fde21948cacdb8 200-201,417-424
+README.md
+  s_81f0acf3dd8e52::t_cd60abb693fa6e 243-244,477-484
+desktop/hand-gestures.js
+  s_81f0acf3dd8e52::t_2d2ec85f5d90ba 3-9,97,104,107-116
+skills/va-desktop/SKILL.md
+  s_81f0acf3dd8e52::t_b78370bf1b80b5 14-16
+test/hand-gestures.test.js
+  s_81f0acf3dd8e52::t_e9997dd3d0885b 16,67-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612011236.39",
+  "base_commit_sha": "045e3b467bd07e225182c76a0881100ee925eb52",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+config/model-actions/claude.json
+  s_ae86cce84abcff::t_dc1288a5d7ab34 6-22
+config/model-actions/glm.json
+  s_ae86cce84abcff::t_07c3e202233f7d 6-22
+config/model-actions/gpt.json
+  s_ae86cce84abcff::t_0a47aab1e98bb2 6-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "bb626bcbf1c1c2e0539959eaa18136def802963a",
+  "prompts": {},
+  "sessions": {
+    "s_ae86cce84abcff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2349b-54d1-79c3-b37e-5e03ed66e869",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

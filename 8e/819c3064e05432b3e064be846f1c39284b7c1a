@@ -1,0 +1,21 @@
+desktop/settings.css
+  s_ae86cce84abcff::t_6244956c4af3c5 57-58,62-64,66,129-133,138-142
+test/fixtures/desktop-smoke.mjs
+  s_ae86cce84abcff::t_eb48a08d78f60e 277-309
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "8e819c3064e05432b3e064be846f1c39284b7c1a",
+  "prompts": {},
+  "sessions": {
+    "s_ae86cce84abcff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2349b-54d1-79c3-b37e-5e03ed66e869",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

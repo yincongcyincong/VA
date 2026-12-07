@@ -1,0 +1,37 @@
+desktop/config.js
+  s_bf6b584b7dc7c1::t_719f2e41249a63 2,4-5,11-13,15-44,66-70,72,83
+desktop/main.js
+  s_bf6b584b7dc7c1::t_ff448f019e6f10 22-23,25-26,191-194,206,229,274,276,369,373,526,604,710-713,717,747,1056-1060,1211,1239,1354,1578,1600,1671,1769-1806,1833,2023,2116,2122,2130,2238,2254,2380-2384,2425,2449,2454,2457,2459,2464,2466,2468-2471,2476-2480,2486-2491,2539-2542,2544,2558,2560,2562,2583,2609-2612,2617-2624,2626-2628,2630-2633,2635-2669,2671-2692,2729-2733,2788,2802,2863,2927,2998-2999,3002,3090,3094-3095,3165,3226-3228,3251,3253-3254,3256,3261-3262,3264-3265,3276,3315
+desktop/preferences.js
+  s_bf6b584b7dc7c1::t_22f5597345ad47 13-14
+desktop/settings.html
+  s_bf6b584b7dc7c1::t_8af38989f91b2a 60,63,66
+desktop/settings.js
+  s_bf6b584b7dc7c1::t_a93cb5017f8abc 1,69-70,258-260,281-288,363,386-393
+lib/configuration.js
+  s_bf6b584b7dc7c1::t_13e0ac8813005e 4,6,38
+test/configuration.test.js
+  s_bf6b584b7dc7c1::t_5ccb156349bafa 57-58,61-67
+test/desktop-smoke.mjs
+  s_bf6b584b7dc7c1::t_1e2fe539ef4877 29-32
+test/fixtures/desktop-smoke.mjs
+  s_bf6b584b7dc7c1::t_628c758a141e46 4,9-12,40,50-69,71-72,74-78,306-381
+test/fixtures/windows-desktop-smoke.mjs
+  s_bf6b584b7dc7c1::t_14a37b90fd4026 316-328
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "369e636efb0dc1e0509f38050685f92656691b1f",
+  "prompts": {},
+  "sessions": {
+    "s_bf6b584b7dc7c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24925-8625-7d73-9269-c3e7a9f38f4a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

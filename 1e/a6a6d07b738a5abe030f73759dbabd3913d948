@@ -1,0 +1,35 @@
+config/model-actions/deepseek-pearl-lace-v3.json
+  s_bf6b584b7dc7c1::t_a0595f25e473e1 6,20-168
+config/model-actions/deepseek-swimwear-v3.json
+  s_bf6b584b7dc7c1::t_523da19972444b 6,22-29,32-37,39-41,43-46,48-49,51,55-60,62-64,66-69,71-72,74,77-78,83-86,90-95,101-108,114-116,120-122,124,135-142,148-150,154-156,158,164-165
+desktop/hand-gestures.js
+  s_bf6b584b7dc7c1::t_0e2229886434ca 5-7
+desktop/model-action-presets.js
+  s_bf6b584b7dc7c1::t_fc8da407b009bd 11,23-28
+desktop/motion-config.js
+  s_bf6b584b7dc7c1::t_b0ee50cf66cb5b 43-44,48
+docs/motion-presets.md
+  s_bf6b584b7dc7c1::t_0b979b7211e31c 11,108
+test/fixtures/windows-hunyuan-wrists.mjs
+  s_bf6b584b7dc7c1::t_60ceade2736d04 25-46,65,92,110-111
+test/performance.test.js
+  s_bf6b584b7dc7c1::t_cc3f924c5db638 10,33-49
+test/windows-desktop-smoke.mjs
+  s_bf6b584b7dc7c1::t_df467a05b04a3d 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "1ea6a6d07b738a5abe030f73759dbabd3913d948",
+  "prompts": {},
+  "sessions": {
+    "s_bf6b584b7dc7c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24925-8625-7d73-9269-c3e7a9f38f4a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}

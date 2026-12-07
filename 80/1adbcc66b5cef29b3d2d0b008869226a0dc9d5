@@ -1,0 +1,89 @@
+.github/workflows/release.yml
+  s_bf6b584b7dc7c1::t_d315b9fce7fb1e 46-56,58-59
+README.md
+  s_bf6b584b7dc7c1::t_4645cc2adad350 63,65,193
+README.zh-CN.md
+  s_bf6b584b7dc7c1::t_b3c594764a2937 63,65,95,230,234
+WIN.md
+  s_bf6b584b7dc7c1::t_1b243c98848f44 6,113
+assets/models/ATTRIBUTION.md
+  s_bf6b584b7dc7c1::t_517a1ecdd30c2c 13,15
+config/model-catalog.json
+  s_bf6b584b7dc7c1::t_58f1801ead8a85 2-107,110
+desktop/main.js
+  s_bf6b584b7dc7c1::t_3bb168b00c3902 1,57,135,2521,2528,3260-3262,3264
+desktop/messages-en.js
+  s_bf6b584b7dc7c1::t_d8cb24da15ff75 54-61
+desktop/model-gallery.js
+  s_bf6b584b7dc7c1::t_3e113270056879 11,60,73-76,78,96,170,175,184
+desktop/model-library.js
+  s_bf6b584b7dc7c1::t_616b5c57cd5a39 5,8,42,66,75-76,81,90
+desktop/remote-models.js
+  s_bf6b584b7dc7c1::t_5706b9cb7946b3 1-83
+desktop/settings.html
+  s_bf6b584b7dc7c1::t_f999e51641fdbc 105
+docs/architecture.md
+  s_bf6b584b7dc7c1::t_3074d1097c34e9 41
+lib/configuration.js
+  s_bf6b584b7dc7c1::t_d39c01c1c4d891 89
+scripts/build.js
+  s_bf6b584b7dc7c1::t_d680c0f0171ae1 4,29,63,66
+scripts/hunyuan-deepseek-assemble.py
+  s_bf6b584b7dc7c1::t_1e071aba734851 11,22-23
+scripts/hunyuan-deepseek-body.py
+  s_bf6b584b7dc7c1::t_306c6c3ccca1e8 15-16
+scripts/hunyuan-fix-decoder.py
+  s_bf6b584b7dc7c1::t_c8241722edc3f8 4,23-24
+test/claude-leg-skinning.test.js
+  s_bf6b584b7dc7c1::t_1b398ea97784ba 1,18
+test/fixtures/model-assets.mjs
+  s_bf6b584b7dc7c1::t_965bb2f33436d1 1-2
+test/fixtures/vrm-rig.mjs
+  s_bf6b584b7dc7c1::t_a8a2c2bf7111de 1-2,13
+test/fixtures/windows-dance-recovery.mjs
+  s_bf6b584b7dc7c1::t_c14f31fa39cde0 45
+test/fixtures/windows-hunyuan-wrists.mjs
+  s_bf6b584b7dc7c1::t_857c81c422766f 75-76
+test/gpt-arm-contour.test.js
+  s_bf6b584b7dc7c1::t_db9533ca483fa5 1,7
+test/heart-sleeves.test.js
+  s_bf6b584b7dc7c1::t_ddad17751e706f 1,70
+test/hunyuan-arm-surfaces.test.js
+  s_bf6b584b7dc7c1::t_616ce1d73a181c 1-2,15,38,70,94
+test/model-leg-bindings.test.js
+  s_bf6b584b7dc7c1::t_d4ac92f22301f7 1,17
+test/models.test.js
+  s_bf6b584b7dc7c1::t_480b9a5b2f3742 2-3,13,61,63-85,87-91
+test/vrm-footwear.test.js
+  s_bf6b584b7dc7c1::t_85da754fa9a5b3 1,19
+test/vrm-leg-bindings.test.js
+  s_bf6b584b7dc7c1::t_525bd2381611f7 1-2,9-11,14
+test/windows-desktop-smoke.mjs
+  s_bf6b584b7dc7c1::t_7b784a0736e44c 11,32
+test/windows-footwear.test.js
+  s_bf6b584b7dc7c1::t_c7d4abc7e074c0 1,20
+test/windows-hunyuan-body.test.js
+  s_bf6b584b7dc7c1::t_74ff79004a0944 5,20-22,25
+test/windows-model-dance.test.js
+  s_bf6b584b7dc7c1::t_b42d78ae8ce8b3 1,37,67,123
+test/windows-stretch.test.js
+  s_bf6b584b7dc7c1::t_39bd2ec743095e 1,25-27
+test/windows-vrm-materials.test.js
+  s_bf6b584b7dc7c1::t_3ca032f90caf29 1-2,7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "801adbcc66b5cef29b3d2d0b008869226a0dc9d5",
+  "prompts": {},
+  "sessions": {
+    "s_bf6b584b7dc7c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24925-8625-7d73-9269-c3e7a9f38f4a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
