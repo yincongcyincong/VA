@@ -1,0 +1,23 @@
+README.md
+  s_81f0acf3dd8e52::t_41bc1260805531 9,55-56
+README.zh-CN.md
+  s_81f0acf3dd8e52::t_64a2a613bed241 9,55-56
+config/model-catalog.json
+  s_81f0acf3dd8e52::t_e81c3503dc2af2 3,108-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "ad45827e7c2c033f3ea4afb8356e49754cc69396",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
