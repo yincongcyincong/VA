@@ -1,0 +1,23 @@
+package-lock.json
+  s_ae86cce84abcff::t_4f77f7fa1bbc3a 3,9
+docs/releases/v1.0.4.md
+  s_ae86cce84abcff::t_fcd799bf40f25b 1-19
+package.json
+  s_ae86cce84abcff::t_15a9d869b29d76 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "f345124a60493e8121c23158412aca5d504c2903",
+  "prompts": {},
+  "sessions": {
+    "s_ae86cce84abcff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2349b-54d1-79c3-b37e-5e03ed66e869",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
