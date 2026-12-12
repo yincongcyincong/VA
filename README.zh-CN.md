@@ -6,7 +6,7 @@ VA 是一款支持 macOS 和 Windows 的开源桌面应用，让 Codex、Claude 
 
 你可以导入自己的 3D 模型、复刻音色、自定义动作和表情，也可以让 Agent 通过 CLI 或 MCP 操作角色和拍照。接入 AstrBot 或 OpenClaw 后，VA 可以在桌面上呈现绑定频道的回复，并把角色自拍发回聊天。
 
-[快速使用](#快速使用) · [默认形象](#默认形象) · [角色展示](#3d-角色展示) · [启动](#启动) · [命令行](#命令行) · [桌面互动](#配置与互动) · [智能体接入](#智能体接入) · [OpenClaw 和 AstrBot](#openclaw-和-astrbot) · [屏幕与音乐](#视觉-agent-与系统音乐) · [语音和口型](#语音和口型) · [Agent 使用指南](AGENTS.md) · [代码结构](docs/architecture.md) · [许可证](#许可证)
+[快速使用](#快速使用) · [默认形象](#默认形象) · [角色展示](#3d-角色展示) · [模型下载](https://github.com/yincongcyincong/VA-models) · [启动](#启动) · [命令行](#命令行) · [桌面互动](#配置与互动) · [智能体接入](#智能体接入) · [OpenClaw 和 AstrBot](#openclaw-和-astrbot) · [屏幕与音乐](#视觉-agent-与系统音乐) · [语音和口型](#语音和口型) · [Agent 使用指南](AGENTS.md) · [代码结构](docs/architecture.md) · [许可证](#许可证)
 
 ## 快速使用
 
@@ -51,6 +51,8 @@ VA 快速使用
 默认模型支持骨骼动作、表情和口型。新版用本机 Hunyuan3D-2mv 重建了完整头部，脸部、下颌、发色和手部的校色内嵌在 VRM 中，macOS 和 Windows 共用同一个文件。源码路径为 `assets/models/VA Cover.vrm`，打包后位于 `app.asar` 内的同一相对路径。运行 `va model --json` 查看当前模型，用 `va model default` 切回默认形象。[下载默认形象](assets/models/VA%20Cover.vrm) · [混元建模心得](docs/hunyuan3d-cover-notes.md) · [模型署名](assets/models/ATTRIBUTION.md)
 
 ## 3D 角色展示
+
+在 [VA Models 模型库](https://github.com/yincongcyincong/VA-models#downloads) 查看角色预览并下载 VRM，包括《凡人修仙传》的[银月](https://github.com/yincongcyincong/VA-models/tree/main/assets/models/yin-yue)和[宋玉](https://github.com/yincongcyincong/VA-models/tree/main/assets/models/song-yu)。下载后，在「设置 → 模型库 → 预览本机文件」中打开。
 
 | DeepSeek | Claude | GPT | Gemini | GLM |
 | :---: | :---: | :---: | :---: | :---: |

@@ -1,6 +1,6 @@
 {
   "repository": "yincongcyincong/VA-models",
-  "revision": "934019afdaf04635cde603aeea67523829b8ed77",
+  "revision": "6079967e04026508eaa80c018562d09cebf7aefa",
   "models": [
     {
       "id": "01_DeepSeek_V7",
@@ -104,6 +104,22 @@
       "file": "assets/optional-models/deepseek-hunyuan-v3/DeepSeek-Pearl-Lace-Hunyuan-V3.vrm",
       "size": 61607584,
       "sha256": "b009d32ae660df36c9ba70c6ce8d2d307dafa1ecf9e7d8b8b2651a7832b379a5",
+      "mouthSync": true
+    },
+    {
+      "id": "yin-yue",
+      "label": "银月",
+      "file": "assets/models/yin-yue/Yin-Yue.vrm",
+      "size": 18333992,
+      "sha256": "6b90d1dcecd96cdcc2189eadc4164bd65bf21446fed30152d3953f8c090cc9e5",
+      "mouthSync": true
+    },
+    {
+      "id": "song-yu",
+      "label": "宋玉",
+      "file": "assets/models/song-yu/Song-Yu.vrm",
+      "size": 16423368,
+      "sha256": "b3c9fff708cd9f2ea4df75b531461052d2371ac76d33b733933eff014683a456",
       "mouthSync": true
     }
   ]
