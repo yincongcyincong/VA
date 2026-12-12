@@ -6,7 +6,7 @@ VA is an open-source desktop app for macOS and Windows that gives your AI agent 
 
 Bring your own 3D model, clone a voice locally, and customize actions and expressions. Agents can control the avatar and take pictures through the CLI or MCP. AstrBot and OpenClaw can display replies from a bound channel on your desktop and send avatar selfies back to the chat.
 
-[Quick Start](#quick-start) · [Default Avatar](#default-avatar) · [Gallery](#3d-avatar-gallery) · [Installation](#installation) · [CLI and MCP](#cli-and-mcp) · [Desktop Controls](#desktop-controls-and-models) · [Agent Modes](#agent-modes) · [OpenClaw and AstrBot](#openclaw-and-astrbot) · [Screen and Music](#screen-observation-and-system-music) · [Voice and Lip Sync](#voice-and-lip-sync) · [Agent Guide (Chinese)](AGENTS.md) · [Architecture (Chinese)](docs/architecture.md) · [License](#license)
+[Quick Start](#quick-start) · [Default Avatar](#default-avatar) · [Gallery](#3d-avatar-gallery) · [VA Models](https://github.com/yincongcyincong/VA-models) · [Installation](#installation) · [CLI and MCP](#cli-and-mcp) · [Desktop Controls](#desktop-controls-and-models) · [Agent Modes](#agent-modes) · [OpenClaw and AstrBot](#openclaw-and-astrbot) · [Screen and Music](#screen-observation-and-system-music) · [Voice and Lip Sync](#voice-and-lip-sync) · [Agent Guide (Chinese)](AGENTS.md) · [Architecture (Chinese)](docs/architecture.md) · [License](#license)
 
 ## Quick Start
 
@@ -51,6 +51,8 @@ The first time you launch VA, it shows the **VA Cover Avatar**, with silver-blue
 The bundled model supports skeletal animation, lip sync, and facial expressions. The full head was rebuilt locally with Hunyuan3D-2mv. The face, jawline, hair, and hand color corrections are embedded in the VRM used by both macOS and Windows. The source path is `assets/models/VA Cover.vrm`, with the same relative path inside the packaged `app.asar`. Run `va model --json` to inspect the current model or `va model default` to return to the cover avatar. [Download the default avatar](assets/models/VA%20Cover.vrm) · [Hunyuan modeling notes (Chinese)](docs/hunyuan3d-cover-notes.md) · [Model credits](assets/models/ATTRIBUTION.md)
 
 ## 3D Avatar Gallery
+
+Browse [VA Models](https://github.com/yincongcyincong/VA-models#downloads) for previews and VRM downloads, including [Yin Yue (银月)](https://github.com/yincongcyincong/VA-models/tree/main/assets/models/yin-yue) and [Song Yu (宋玉)](https://github.com/yincongcyincong/VA-models/tree/main/assets/models/song-yu). To open a downloaded VRM, choose **Settings → Model Library → Preview local file**.
 
 | DeepSeek | Claude | GPT | Gemini | GLM |
 | :---: | :---: | :---: | :---: | :---: |
