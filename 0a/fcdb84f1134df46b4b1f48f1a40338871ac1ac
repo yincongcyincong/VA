@@ -1,0 +1,19 @@
+docs/hunyuan3d-cover-notes.md
+  s_81f0acf3dd8e52::t_3935ed7f3f5317 43-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "0afcdb84f1134df46b4b1f48f1a40338871ac1ac",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
