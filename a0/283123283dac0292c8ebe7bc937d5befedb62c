@@ -1,0 +1,39 @@
+test/hunyuan-arm-surfaces.test.js
+  s_81f0acf3dd8e52::t_f1ca7a05bf465d 33,128,130,139,153-160,172-181
+desktop/character-performance.js
+  s_bf6b584b7dc7c1::t_7ed8d5ed7e2ef2 27,33,89,95
+desktop/local-agent.js
+  s_bf6b584b7dc7c1::t_c5abb7cccd868d 14,33,521,657,768-774,995,1015-1016,1018,1023
+desktop/main.js
+  s_bf6b584b7dc7c1::t_b570f07bf6bd4c 648-650,1483-1485
+desktop/messages-en.js
+  s_bf6b584b7dc7c1::t_0d9a68f635e277 534-535,560-561
+test/integrations.test.js
+  s_bf6b584b7dc7c1::t_5192f33bf66c91 60-84
+test/performance.test.js
+  s_bf6b584b7dc7c1::t_328b7b975c1754 182-186,190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612112101.123",
+  "base_commit_sha": "a0283123283dac0292c8ebe7bc937d5befedb62c",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    },
+    "s_bf6b584b7dc7c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24925-8625-7d73-9269-c3e7a9f38f4a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincong <yincong@didigloval.com>"
+    }
+  }
+}
