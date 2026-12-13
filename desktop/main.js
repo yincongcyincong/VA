@@ -645,8 +645,9 @@ ipcMain.on('va:settings-view', (event, section, scroll) => {
 const interactions = createInteractionStatus(value => settingsWindow?.webContents.send('va:interaction-status', value));
 
 ipcMain.on('va:reply-playing', (event, id) => {
-  if (authorized(event) && activeSpeech?.id === id && activeSpeech.trace && !activeSpeech.canceled) {
-    interactions.record(activeSpeech.trace, 'speaking');
+  if (authorized(event) && activeSpeech?.id === id && !activeSpeech.canceled) {
+    activeSpeech.played = true;
+    if (activeSpeech.trace) interactions.record(activeSpeech.trace, 'speaking');
   }
 });
 ipcMain.handle('va:local-chat', async (event, operation, value) => {
@@ -1479,6 +1480,9 @@ async function perform(command, {
     else scheduleIdleMotion();
   });
   job.finished = result;
+  if (line && source === 'manual' && currentMode === 'local') {
+    localAgent?.trackManualSpeech(line, result.then(() => job.played === true, () => false));
+  }
   if (wait) return result;
   result.catch(error => { if (error.code !== 'CANCELED') console.error(error.message); });
   return { id: job.id, action, speech: line, completed: false };

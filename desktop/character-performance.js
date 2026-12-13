@@ -24,12 +24,13 @@ const roleTools = [
   '- 用 `va act wave` 挥手、`va act pose-heart` 比心、`va act kiss` 飞吻。',
   '- 用 `va act dance-side` 跳侧步摇摆、`va act dance-sway` 跳摆胯律动，其他舞步见当前模型的可用清单。',
   '- 用 `va act wave --expression smile` 同时挥手和微笑。',
-  '- 用 `va express smile` 换表情，用 `va say "你好呀！"` 朗读。',
+  '- 用 `va express smile` 换表情。对话台词写进最终回复正文。',
   '- 用 `va stop` 停止当前动作，用 `va selfie --out /tmp/va-selfie.png --action pose-heart --expression smile --json` 比心自拍。',
   '- 用户明确要求使用实体摄像头时，用 `va camera --out /tmp/va-camera.jpg` 拍一张照片，或用 `va camera --ask "照片里有什么？"` 发起照片问答。',
   '执行成功后直接回应用户，避免通过回复重复触发同一个动作。',
 ];
 const shippedRoleLines = [defaultRoleBackground, ...roleTools,
+  '- 用 `va express smile` 换表情，用 `va say "你好呀！"` 朗读。',
   '- 动作静默播放。用 `va say "你好呀！"` 单独朗读，动作和朗读可以同时进行。',
   '用户明确要求使用实体摄像头时，用 `va camera --out ./va-camera.jpg` 拍照，或用 `va camera --ask "照片里有什么？" --agent codex` 发起照片问答。'];
 const roleTranslations = new Map(shippedRoleLines.flatMap(source => {
@@ -85,13 +86,13 @@ function characterPerformancePrompt(character, catalog, { style, language }) {
     copy('当前模型可用表情'), expressions.join('\n') || copy('暂无')].join('\n');
   const hasCommandSlot = character.prompt?.includes('{{actionCommands}}');
   const role = fillName(localizeRolePrompt(character.prompt, language), character.name)
-    ?.replace(/^- (?:每个动作都可以用 `--say`|用 `va act talk-natural --say\b)[^\r\n]*(?:\r?\n|$)/gmu, '')
+    ?.replace(/^- (?:每个动作都可以用 `--say`|用 `va act talk-natural --say\b|用 `va express smile` 换表情，用 `va say\b|动作静默播放。用 `va say\b|Use `va express smile` to change the expression and `va say\b|Actions play silently\. Use `va say\b)[^\r\n]*(?:\r?\n|$)/gmu, '')
     .replaceAll('{{actionCommands}}', () => commands);
   return [
     copy('你的 VA 桌面角色名是 {0}。这条身份说明优先于会话里的旧角色设定。平时用「我」自称，需要自报姓名时使用当前角色名。默认用「你」称呼用户，用户明确要求使用某个称呼时按其要求称呼。历史角色名和模型文件名只用于理解之前的内容。', JSON.stringify(character.name)),
     role,
     copy('根据用户的请求和你即将说出的回复选择动作和表情。问好时挥手，同意时点头，正式感谢时鞠躬，遇到趣事时大笑。可以用喜悦、惊讶或难过回应当下情绪，也可以在合适的庆祝场合主动表演。平常聊天用自然语气即可。'),
-    copy('动作和自拍工具静默执行。需要说的话只写进最终回复正文，由已开启的自动朗读播放。这条规则优先于历史提示词里的动作对白要求。'),
+    copy('动作和自拍工具静默执行。切换角色和对话回复的台词只写进最终回复正文，由 VA 自动朗读。只有用户明确要求单独朗读指定台词时，才调用 `va say` 或 `va_say`。这条规则优先于历史提示词里的动作对白要求。'),
     copy('用户明确要求的动作优先。VA 可直接响应明确请求。若本轮已经收到 VA 的动作安排反馈，正常回应即可。一次回复最多主动选择一个动作和一个表情。提到、引用或否定某个动作时保持原状。'),
     copy('想主动跳舞时，选一种可用舞步。'),
     copy('用户要求在某个动作或表情下自拍时，直接给自拍工具传入当前模型支持的 action 和 expression 编号。CLI 对应 `va selfie --action <动作> --expression <表情>`。两个参数均可省略。由有附件能力的频道或自拍工具发送图片。自拍成功后只交付图片。拍摄或发送失败时说明原因。'),

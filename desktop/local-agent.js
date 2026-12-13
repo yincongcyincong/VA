@@ -11,6 +11,7 @@ import { readConfig, settingsWriter } from './config.js';
 import { translate } from './i18n.js';
 import { defaultLanguage } from './preferences.js';
 import { promptWithMessage } from './prompt-language.js';
+import { displayDialogue } from './speech.js';
 import { createSessionReplies, findSessionFile, replySessionKey, supportsSessionReplies } from './session-replies.js';
 import { createSessionTitles, sessionPreview } from './session-titles.js';
 import { navigateDeepSeek } from './deepseek-navigation.js';
@@ -29,6 +30,7 @@ const sessionPattern = /^[a-z0-9][a-z0-9_.:-]{0,159}$/i;
 const uuidPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const nativeResume = new Set(['codex', 'claude', 'antigravity']);
 const exec = promisify(execFile);
+const speechKey = text => displayDialogue(text).normalize('NFC').replace(/\s+/gu, ' ');
 const deepSeekApps = ['/Applications/DeepSeek Harness.app', join(homedir(), 'Applications/DeepSeek Harness.app')];
 const deepSeekCliDirectory = 'Contents/Resources/runtime/cli/bin';
 const windows = process.platform === 'win32';
@@ -516,6 +518,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
   const history = new Map();
   let active;
   let pendingReply;
+  let pendingManualSpeech;
   let replyMonitorEnabled = false;
   let replyMonitorRevision = 0;
   let replyTargets = new Set();
@@ -651,6 +654,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
       } finally {
         active = undefined;
         pendingReply = undefined;
+        pendingManualSpeech = undefined;
         onChange();
       }
     });
@@ -760,6 +764,13 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
     monitorReplies(enabled) {
       replyMonitorEnabled = enabled;
       return refreshReplyMonitor();
+    },
+    trackManualSpeech(text, played) {
+      if (!pendingManualSpeech) return;
+      const key = speechKey(text);
+      if (!key) return;
+      const previous = pendingManualSpeech.get(key);
+      pendingManualSpeech.set(key, previous ? previous.then(heard => heard || played) : played);
     },
     async prepareObservation(options) {
       const agent = await pictureAgent(options);
@@ -981,6 +992,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         if (prompt.length > 45000) throw new ControlError('AGENT_INPUT', '角色与 Agent 的 Prompt 合计太长。');
         const input = { message, prompt, sessionId, language };
         pendingReply = sessionId ? replySessionKey(agent.provider, sessionId) : undefined;
+        pendingManualSpeech = new Map();
         options.onDispatch?.();
         const result = await dispatch(agent, input, signal, runDeepSeekDesktop);
         signal.throwIfAborted();
@@ -1000,13 +1012,15 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         signal.throwIfAborted();
         history.set(agent.key, [...(history.get(agent.key) ?? []), { message, reply }].slice(-20));
         const readAloud = options.speak ?? agent.speakReplies;
+        const alreadySpoken = readAloud && reply && await pendingManualSpeech.get(speechKey(reply));
+        signal.throwIfAborted();
         const scope = replySessionKey(agent.provider, result.sessionId);
-        const bubbleQueued = presentReply(reply, readAloud, effect, scope, ...(options.trace ? [options.trace] : []));
+        const bubbleQueued = presentReply(reply, readAloud && !alreadySpoken, effect, scope, ...(options.trace ? [options.trace] : []));
         if (bubbleQueued && raw && replyMonitorEnabled) {
           forwardedReplies = [...forwardedReplies.slice(-9), { scope, text: fullReply, until: Date.now() + 15_000 }];
         }
         return { provider: agent.provider, reply, sessionId: result.sessionId, bubbleQueued,
-          spoken: readAloud && bubbleQueued };
+          spoken: Boolean(alreadySpoken || (readAloud && bubbleQueued)) };
       });
     },
   };

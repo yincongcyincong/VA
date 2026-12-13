@@ -57,6 +57,31 @@ test('only the selected integration accepts bot traffic or routes screenshot rec
     { ...routes.openclaw, accountId: 'other' }), null);
 });
 
+test('a local Agent reply is only shown as text when the same turn already played it', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'va-agent-speech-test-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const script = join(directory, 'agent.cjs');
+  const line = '新角色已就位。';
+  await writeFile(script, `console.log(JSON.stringify({ sessionId: 'session-1', reply: ${JSON.stringify(line)} }));`);
+  const presented = [];
+  const agent = createLocalAgent({
+    getConfig: async () => ({ provider: 'custom', speakReplies: true, custom: { command: process.execPath, args: [script] } }),
+    getPrompt: async () => '角色',
+    parseReply: speech => ({ speech }),
+    presentReply: (speech, readAloud) => { presented.push({ speech, readAloud }); return true; },
+    sessionPath: join(directory, 'sessions.json'),
+    launchDirectory: directory,
+  });
+  const send = (manual, played) => agent.send('切换角色', {
+    onDispatch: () => { if (manual) agent.trackManualSpeech(manual, Promise.resolve(played)); },
+  });
+  assert.equal((await send(line, true)).spoken, true);
+  await send();
+  await send(line, false);
+  await send('不同的台词。', true);
+  assert.deepEqual(presented, [false, true, true, true].map(readAloud => ({ speech: line, readAloud })));
+});
+
 test('local agent uses the selected executable, injects the prompt and resumes its session', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'va-agent-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));

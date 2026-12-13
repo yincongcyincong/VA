@@ -531,6 +531,8 @@ export const english = {
   '- 用 `va act wave --expression smile` 同时挥手和微笑。': '- Use `va act wave --expression smile` to wave and smile together.',
   '- 用 `va express smile` 换表情，用 `va say "你好呀！"` 朗读。':
     '- Use `va express smile` to change the expression and `va say "Hi there!"` to speak.',
+  '- 用 `va express smile` 换表情。对话台词写进最终回复正文。':
+    '- Use `va express smile` to change the expression. Put dialogue in the final reply.',
   '- 用 `va stop` 停止当前动作，用 `va selfie --out /tmp/va-selfie.png --action pose-heart --expression smile --json` 比心自拍。':
     '- Use `va stop` to stop the current action and `va selfie --out /tmp/va-selfie.png --action pose-heart --expression smile --json` to take a hand-heart selfie.',
   '- 用户明确要求使用实体摄像头时，用 `va camera --out /tmp/va-camera.jpg` 拍一张照片，或用 `va camera --ask "照片里有什么？"` 发起照片问答。':
@@ -555,8 +557,8 @@ export const english = {
     'Your current VA desktop avatar name is {0}. This identity takes precedence over older avatar settings in this conversation. Refer to yourself as “I” and use the current avatar name when introducing yourself. Address the user as “you” unless they request another form of address. Previous names and model filenames are only background context.',
   '根据用户的请求和你即将说出的回复选择动作和表情。问好时挥手，同意时点头，正式感谢时鞠躬，遇到趣事时大笑。可以用喜悦、惊讶或难过回应当下情绪，也可以在合适的庆祝场合主动表演。平常聊天用自然语气即可。':
     'Choose an action or expression that fits the request and your reply. Wave to say hello, nod in agreement, bow to offer formal thanks, or laugh at something funny. Use expressions and celebratory actions when they suit the moment. Keep everyday conversation natural.',
-  '动作和自拍工具静默执行。需要说的话只写进最终回复正文，由已开启的自动朗读播放。这条规则优先于历史提示词里的动作对白要求。':
-    'Actions and selfie tools run silently. Put anything you want spoken in the final reply so VA can read it aloud if narration is enabled. This rule supersedes earlier instructions about action dialogue.',
+  '动作和自拍工具静默执行。切换角色和对话回复的台词只写进最终回复正文，由 VA 自动朗读。只有用户明确要求单独朗读指定台词时，才调用 `va say` 或 `va_say`。这条规则优先于历史提示词里的动作对白要求。':
+    'Actions and selfie tools run silently. Put avatar-switching dialogue and conversation speech only in the final reply so VA can read it aloud. Use `va say` or `va_say` only if the user explicitly asks for separate narration of a specified line. This rule supersedes earlier instructions about action dialogue.',
   '用户明确要求的动作优先。VA 可直接响应明确请求。若本轮已经收到 VA 的动作安排反馈，正常回应即可。一次回复最多主动选择一个动作和一个表情。提到、引用或否定某个动作时保持原状。':
     'Prioritize actions the user explicitly requests. VA can handle clear requests directly. If VA has already queued the action for this turn, reply normally. Choose at most one action and one expression on your own. Leave the avatar unchanged when an action is merely mentioned, quoted, or negated.',
   '想主动跳舞时，选一种可用舞步。': 'To dance spontaneously, choose a supported dance.',

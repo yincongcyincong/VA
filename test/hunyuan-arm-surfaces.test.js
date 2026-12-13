@@ -30,7 +30,7 @@ async function loadRepairedBody(outfit = 'Swimwear') {
     for (const mesh of meshes) mesh.skeleton.update();
   };
   update();
-  return { vrm, meshes, update };
+  return { vrm, meshes, update, contourVersion: gltf.extras?.vaArmContour?.version };
 }
 
 const worldVertex = (mesh, index) => mesh.getVertexPosition(index, new Vector3()).applyMatrix4(mesh.matrixWorld);
@@ -125,8 +125,9 @@ test('Hunyuan torso and arms form a closed surface with consistently oriented fa
 
 test('both DeepSeek VRMs retain a full wrist section when reaching or rolling the hand', { skip: skipRemoteModelTests }, async () => {
   for (const outfit of ['Swimwear', 'Pearl-Lace']) {
-    const { vrm, meshes, update } = await loadRepairedBody(outfit);
+    const { vrm, meshes, update, contourVersion } = await loadRepairedBody(outfit);
     for (const [side, sign] of [['left', 1], ['right', -1]]) {
+      const shoulder = vrm.humanoid.getRawBoneNode(side + 'UpperArm');
       const elbow = vrm.humanoid.getRawBoneNode(side + 'LowerArm');
       const wrist = vrm.humanoid.getRawBoneNode(side + 'Hand');
       const upperPose = vrm.humanoid.getNormalizedBoneNode(side + 'UpperArm');
@@ -135,6 +136,7 @@ test('both DeepSeek VRMs retain a full wrist section when reaching or rolling th
       const center = wrist.getWorldPosition(new Vector3());
       const forearm = center.clone().sub(elbow.getWorldPosition(new Vector3()));
       const span = forearm.length();
+      const armLength = span + elbow.getWorldPosition(new Vector3()).distanceTo(shoulder.getWorldPosition(new Vector3()));
       const along = forearm.normalize();
       const across = new Vector3(0, 0, 1).cross(along).normalize();
       const depth = along.clone().cross(across);
@@ -148,7 +150,14 @@ test('both DeepSeek VRMs retain a full wrist section when reaching or rolling th
       }
       assert.ok(samples.length > 40, outfit + ' ' + side + ' wrist section is missing');
 
-      for (const [upper, lower, roll] of [[0, 0, 0], [1.40, .42, 0], [1.15, .88, .55]]) {
+      const poses = [[0, 0, 0], [1.40, .42, 0], [1.15, .88, .55]];
+      const restDiameters = new Map();
+      if (contourVersion === 2) {
+        // The wave reaches around 114 degrees of local hand roll.
+        poses.push([1.50, 1.40, 2]);
+        assert.ok(span / armLength > .46 && span / armLength < .5, `${outfit} ${side} forearm proportion`);
+      }
+      for (const [upper, lower, roll] of poses) {
         upperPose.rotation.z = sign * upper;
         elbowPose.rotation.z = sign * lower;
         wristPose.rotation.x = sign * roll;
@@ -160,6 +169,16 @@ test('both DeepSeek VRMs retain a full wrist section when reaching or rolling th
           const posedAxis = axis.clone().applyQuaternion(rotation);
           const values = points.map(point => posedAxis.dot(point)).sort((a, b) => a - b);
           const diameter = values[Math.floor((values.length - 1) * .95)] - values[Math.floor((values.length - 1) * .05)];
+          if (contourVersion === 2) {
+            // The new bind pose has a longer forearm and an elliptical wrist.
+            // Check both axes against the full arm and against their own rest sizes.
+            if (!restDiameters.has(axis)) restDiameters.set(axis, diameter);
+            const ratio = diameter / armLength;
+            const retained = diameter / restDiameters.get(axis);
+            assert.ok(ratio > .088 && ratio < .125, `${outfit} ${side} wrist/arm ratio ${ratio}`);
+            assert.ok(Math.abs(retained - 1) < .08, `${outfit} ${side} wrist retained ${retained} at roll ${roll}`);
+            continue;
+          }
           assert.ok(diameter / span > (roll ? .27 : .29),
             `${outfit} ${side} wrist is too narrow at reach ${upper} and roll ${roll}: ${diameter / span}`);
         }
