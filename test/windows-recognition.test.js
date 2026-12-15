@@ -5,6 +5,20 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { windowsRecognitionStatus, requireWindowsRecognition } from '../desktop/windows-recognition.js';
 
+test('selecting SenseVoice with empty paths reports setup requirements without throwing or capturing', async () => {
+  const options = { run: () => assert.fail('an incomplete configuration must not launch a process') };
+  for (const paths of [{}, { python: '   ', modelDirectory: '   ' }]) {
+    const config = { engine: 'sensevoice', ...paths };
+    const status = await windowsRecognitionStatus(config, options);
+    assert.equal(status.ready, false);
+    assert.deepEqual(status.missing.map(item => item.component),
+      ['python', 'helper', 'worker', 'model.int8.onnx', 'tokens.txt', 'silero_vad.onnx']);
+    assert.ok(status.missing.every(item => item.path === ''));
+    assert.match(status.setup.command, /setup-windows-sensevoice/);
+    await assert.rejects(requireWindowsRecognition(config, options), { code: 'ASR_SETUP' });
+  }
+});
+
 test('missing recognition downloads are reported before any runtime or capture is launched', async t => {
   const root = await mkdtemp(join(tmpdir(), 'va-asr-check-'));
   t.after(() => rm(root, { recursive: true, force: true }));

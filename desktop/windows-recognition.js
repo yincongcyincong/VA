@@ -23,7 +23,7 @@ export async function windowsRecognitionStatus(config, { script, binary, run = e
   ];
   const missing = [];
   for (const [component, path] of files) {
-    const info = path && await stat(path).catch(() => undefined);
+    const info = path ? await stat(path).catch(() => undefined) : undefined;
     if (!info?.isFile() || !info.size) missing.push({ component, path: path || '' });
   }
   if (missing.length) return { engine: 'sensevoice', ready: false, missing, setup,

@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import childProcess, { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
-import { registerHooks } from 'node:module';
+import { registerHooks, syncBuiltinESMExports } from 'node:module';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { app, BrowserWindow, protocol, systemPreferences } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, systemPreferences } from 'electron';
 
 const [, , root, profile] = process.argv;
 if (root.endsWith('.asar')) {
@@ -59,6 +61,35 @@ async function verify() {
   const speech = pathToFileURL(join(root, 'desktop/speech.js')).href;
   const music = pathToFileURL(join(root, 'desktop/windows-music.js')).href;
   const captions = pathToFileURL(join(root, 'desktop/windows-system-captions.js')).href;
+  const remoteModels = pathToFileURL(join(root, 'desktop/remote-models.js')).href;
+  const catalog = JSON.parse(await readFile(join(root, 'config/model-catalog.json'), 'utf8'));
+  const galleryModel = catalog.models.find(model => model.id === '03_GPT_V2');
+  // Keep desktop checks offline while exercising the real download, checksum,
+  // cache and renderer path. Use the external avatar when it is available.
+  const galleryBytes = await readFile(process.env.VA_MODEL_ASSETS
+    ? join(process.env.VA_MODEL_ASSETS, galleryModel.file) : join(root, 'assets/models/VA Cover.vrm'));
+  const galleryDigest = createHash('sha256').update(galleryBytes).digest('hex');
+  const galleryPath = join(data, 'catalog-models', galleryDigest, 'model.vrm');
+  const remoteStub = 'data:text/javascript,' + encodeURIComponent(`
+    import { createRemoteModels as create } from ${JSON.stringify(remoteModels + '?original')};
+    export { modelRepository } from ${JSON.stringify(remoteModels + '?original')};
+    import { readFile } from 'node:fs/promises';
+    export let downloads = 0;
+    export function createRemoteModels(directory) {
+      return create(directory, {
+        models: ${JSON.stringify(catalog.models.map(model => model.id === galleryModel.id
+          ? { ...model, size: galleryBytes.length, sha256: galleryDigest } : model))},
+        request: async url => {
+          if (url !== ${JSON.stringify(`https://raw.githubusercontent.com/${catalog.repository}/${catalog.revision}/${galleryModel.file}`)}) {
+            throw Error('Unexpected model download: ' + url);
+          }
+          downloads++;
+          return new Response(await readFile(${JSON.stringify(process.env.VA_MODEL_ASSETS
+            ? join(process.env.VA_MODEL_ASSETS, galleryModel.file) : join(root, 'assets/models/VA Cover.vrm'))}));
+        },
+      });
+    }
+  `);
   const controlStub = 'data:text/javascript,' + encodeURIComponent(`
     import { startControl as start } from ${JSON.stringify(control + '?original')};
     export { ControlError, request } from ${JSON.stringify(control + '?original')};
@@ -72,8 +103,10 @@ async function verify() {
   // Exercise renderer playback without invoking SAPI, a microphone or a model service.
   const speechStub = 'data:text/javascript,' + encodeURIComponent(`
     export * from ${JSON.stringify(speech + '?original')};
-    export async function systemSpeech() {
-      const samples = 16000 * 10;
+    export const requests = [];
+    export async function systemSpeech(text) {
+      requests.push(text);
+      const samples = 16000 * (text.startsWith('测试朗读和跳舞') ? 10 : .1);
       const wave = Buffer.alloc(44 + samples * 2);
       wave.write('RIFF'); wave.writeUInt32LE(wave.length - 8, 4); wave.write('WAVEfmt ', 8);
       wave.writeUInt32LE(16, 16); wave.writeUInt16LE(1, 20); wave.writeUInt16LE(1, 22);
@@ -117,7 +150,7 @@ async function verify() {
   const hook = registerHooks({ resolve(specifier, context, next) {
     const result = next(specifier, context);
     const stub = result.url === control ? controlStub : result.url === speech ? speechStub : result.url === music ? musicStub
-      : result.url === captions ? captionsStub : null;
+      : result.url === captions ? captionsStub : result.url === remoteModels ? remoteStub : null;
     return stub ? { url: stub, shortCircuit: true } : result;
   } });
   const channel = await import(controlStub);
@@ -146,14 +179,20 @@ async function verify() {
     "document.querySelectorAll('#gallery-stage canvas').length"), 0);
   await firstSettings.webContents.executeJavaScript(
     "document.querySelector('#gallery-list [data-use=\"03_GPT_V2\"]').click()");
-  await until(async () => (await command({ type: 'status' })).model.path.includes('03_GPT_V2'), 'direct model switch');
+  await until(async () => (await command({ type: 'status' })).model.path === galleryPath, 'direct model switch');
   await until(() => firstSettings.webContents.executeJavaScript(
     "!document.querySelector('#gallery-list [data-use=\"03_GPT_V2\"]').disabled"), 'direct model switch completed');
   assert.equal(await firstSettings.webContents.executeJavaScript(
     "document.querySelectorAll('#gallery-stage canvas').length"), 0, 'direct selection does not load a preview');
   assert.match(await firstSettings.webContents.executeJavaScript(
     "window.va.modelLibrary('use-pack', 'not-a-library-model').then(() => '', error => error.message)"), /模型/);
-  assert.ok((await command({ type: 'status' })).model.path.includes('03_GPT_V2'));
+  assert.equal((await command({ type: 'status' })).model.name, galleryModel.label);
+  assert.equal((await command({ type: 'status' })).model.path, galleryPath);
+  assert.equal((await import(remoteStub)).downloads, 1);
+  await command({ type: 'model', path: originalGalleryModel });
+  await firstSettings.webContents.executeJavaScript("window.va.modelLibrary('use-pack', '03_GPT_V2')");
+  assert.equal((await command({ type: 'status' })).model.path, galleryPath);
+  assert.equal((await import(remoteStub)).downloads, 1, 'cached selection does not download again');
   await command({ type: 'model', path: originalGalleryModel });
   firstSettings.close();
   await until(() => firstSettings.isDestroyed(), 'settings closed');
@@ -314,6 +353,10 @@ async function verify() {
   await until(() => evaluate("!document.getElementById('deepseek-role').hidden"), 'DeepSeek role controls on Windows');
   await command({ type: 'configuration', operation: 'set', target: 'agent', value: { mode: 'doubao-client' } });
   await command({ type: 'configuration', operation: 'set', target: 'voice', value: { recognition: { engine: 'sensevoice' } } });
+  const missingRecognition = await configRun('voice-recognition-status');
+  assert.equal(missingRecognition.ready, false);
+  assert.ok(missingRecognition.missing.some(item => item.component === 'python'));
+  assert.match(missingRecognition.setup.command, /setup-windows-sensevoice/);
   await until(() => evaluate("!!document.getElementById('doubao-audio-source')"), 'audio source selector');
   assert.equal(await evaluate("document.getElementById('doubao-system-output').checked"), false);
   await until(() => evaluate("!document.getElementById('doubao-listen-actions').disabled"), 'SenseVoice microphone action controls');
@@ -369,11 +412,101 @@ async function verify() {
   } finally {
     await client.close();
   }
+
+  // A real custom Agent calls the real named pipe before returning its final
+  // reply. Verify renderer playback acknowledgement suppresses the second TTS.
+  const speechModule = await import(speechStub);
+  const replyAgent = join(profile, 'reply-agent.cjs');
+  const reply = '测试完成。';
+  await writeFile(replyAgent, `
+    (async () => {
+      const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+      if (input.message === '检查重复朗读') {
+        const { request } = await import(${JSON.stringify(new URL('../../lib/control.js', import.meta.url).href)});
+        await request({ type: 'perform', speech: ${JSON.stringify(reply)} });
+      }
+      console.log(JSON.stringify({ reply: ${JSON.stringify(reply)}, sessionId: 'windows-speech-test' }));
+    })().catch(error => { console.error(error); process.exitCode = 1; });
+  `);
+  await command({ type: 'configuration', operation: 'set', target: 'agent', value: {
+    mode: 'local', localAgent: { provider: 'custom', speakReplies: true,
+      custom: { command: node, args: [replyAgent] } },
+  } });
+  const beforeSpeech = speechModule.requests.length;
+  const playedReplies = [];
+  ipcMain.on('va:reply-playing', (_event, id) => playedReplies.push(id));
+  const manualReply = await command({ type: 'chat', message: '检查重复朗读' });
+  assert.equal(manualReply.reply, reply);
+  assert.equal(manualReply.spoken, true);
+  await until(async () => !(await command({ type: 'status' })).speechPerformance, 'duplicate reply subtitles');
+  assert.equal(speechModule.requests.length, beforeSpeech + 1, 'manual speech is not synthesized twice');
+  assert.equal(playedReplies.length, 1, 'manual speech is not played twice');
+  await command({ type: 'chat', message: '检查正常回复' });
+  await until(() => playedReplies.length === 2, 'normal reply narration');
+  await command({ type: 'stop' });
+
+  // Windows must decode imported recordings to mono 16 kHz WAV before passing
+  // them to its native recognizer. No microphone or external TTS is involved.
+  const referencePath = join(profile, '参考录音.wav');
+  const { pcmToWav } = await import(speech + '?original');
+  await writeFile(referencePath, pcmToWav([Buffer.alloc(4800)], 4800, 24_000));
+  const originalExec = childProcess.execFile;
+  const originalFetch = globalThis.fetch;
+  let transcriptions = 0;
+  childProcess.execFile = (binary, args, options, callback) => {
+    if (!binary.endsWith('va-doubao-captions.exe') || args[0] !== '--reference-file') {
+      return originalExec(binary, args, options, callback);
+    }
+    assert.equal(options.windowsHide, true);
+    transcriptions++;
+    void readFile(args[1]).then(wave => {
+      assert.equal(wave.readUInt32LE(24), 16_000);
+      assert.equal(wave.readUInt16LE(22), 1);
+      callback(null, JSON.stringify({ type: 'reference-text', text: '你好，这是参考录音。' }), '');
+    }).catch(callback);
+    return new EventEmitter();
+  };
+  syncBuiltinESMExports();
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'http://127.0.0.1:50000/inference_zero_shot');
+    assert.equal(options.body.get('prompt_text'), '你好，这是参考录音。');
+    return new Response(Buffer.alloc(4800));
+  };
+  try {
+    await command({ type: 'configuration', operation: 'set', target: 'voice', value: {
+      provider: 'cosyvoice2', cosyvoice2: { referenceAudio: referencePath, referenceText: '' },
+    } });
+    const preview = await configRun('voice-preview', { scope: 'global' });
+    assert.equal(preview.voiceWarning, undefined);
+    assert.equal(preview.completed, true);
+    assert.equal(transcriptions, 1, 'the saved transcript is reused during synthesis');
+  } finally {
+    childProcess.execFile = originalExec;
+    syncBuiltinESMExports();
+    globalThis.fetch = originalFetch;
+    await command({ type: 'configuration', operation: 'set', target: 'voice', value: { provider: 'system' } });
+  }
+
+  const scroll = await evaluate("document.getElementById('tab-performance').click(); window.scrollTo(0, 150); Math.round(window.scrollY)");
+  assert.ok(scroll > 0);
+  await until(async () => {
+    const { settingsView } = JSON.parse(await readFile(join(data, 'settings.json'), 'utf8'));
+    return settingsView?.section === 'performance' && settingsView.scroll === scroll;
+  }, 'saved Windows settings view');
+  settings.close();
+  await until(() => settings.isDestroyed(), 'settings closed before restoring');
+  await command({ type: 'settings' });
+  const reopened = await until(() => BrowserWindow.getAllWindows().find(window =>
+    window.webContents.getURL() === 'va-app://desktop/settings.html'), 'reopened settings');
+  await until(() => reopened.webContents.executeJavaScript(
+    `document.getElementById('tab-performance').getAttribute('aria-selected') === 'true' && Math.round(window.scrollY) === ${scroll}`),
+  'restored Windows settings view');
   hook.deregister();
   await writeFile(join(profile, 'result.json'), JSON.stringify({ camera: true, photoQuestion: true,
     isolatedAgent: true, selfie: true, independentPlayback: true, stopSpeaking: true,
     musicDance: true, pauseWhenHidden: true, windowsSettings: true, deepseekRole: true, captionSources: true,
-    systemCaptions: true, recognitionLanguage: true, desktopConfigClients: true }));
+    systemCaptions: true, recognitionLanguage: true, desktopConfigClients: true,
+    speechDeduplication: true, referenceTranscription: true, settingsViewRestored: true }));
 }
 
 let failed = false;
