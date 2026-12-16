@@ -1,7 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('va', {
-  speech: (id, text) => ipcRenderer.invoke('va:speech', id, text),
+  speech: async (id, text, onPcm) => {
+    if (!onPcm) return ipcRenderer.invoke('va:speech', id, text);
+    const receive = (_event, job, pcm, rate) => { if (job === id) onPcm(pcm, rate); };
+    ipcRenderer.on('va:speech-pcm', receive);
+    try { return await ipcRenderer.invoke('va:speech', id, text, true); }
+    finally { ipcRenderer.removeListener('va:speech-pcm', receive); }
+  },
   replyPlaying: id => ipcRenderer.send('va:reply-playing', id),
   initialView: () => ipcRenderer.invoke('va:initial-view'),
   initialModel: () => ipcRenderer.invoke('va:initial-model'),

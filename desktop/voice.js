@@ -4,30 +4,78 @@ export function createVoice() {
   let source;
   const samples = new Float32Array(512);
 
-  async function prepare(id, text, signal) {
+  async function prepare(id, text, signal, onStart) {
     signal.throwIfAborted();
     let cancel;
     const canceled = new Promise((_, reject) => {
       cancel = () => reject(signal.reason);
       signal.addEventListener('abort', cancel, { once: true });
     });
-    let response;
-    try {
-      response = await Promise.race([window.va.speech(id, text), canceled]);
-    } finally {
-      signal.removeEventListener('abort', cancel);
+    const scheduled = new Set();
+    let end = 0, started = false;
+    let drained;
+    function stop() {
+      for (const node of scheduled) node.stop();
     }
-    return { audio: await decode(response.audio, signal), warning: response.warning };
+    function receive(bytes, rate) {
+      if (signal.aborted) return;
+      ensureContext();
+      const samples = new Int16Array(bytes);
+      const buffer = context.createBuffer(1, samples.length, rate);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) channel[i] = samples[i] / 32768;
+      const node = context.createBufferSource();
+      node.buffer = buffer;
+      node.connect(analyser);
+      scheduled.add(node);
+      node.onended = () => {
+        node.disconnect();
+        scheduled.delete(node);
+        if (source === node) source = undefined;
+        if (!scheduled.size) drained?.();
+      };
+      source = node;
+      const start = Math.max(end, context.currentTime);
+      node.start(start);
+      end = start + buffer.duration;
+      if (!started) {
+        started = true;
+        void context.resume();
+        onStart();
+      }
+    }
+    signal.addEventListener('abort', stop, { once: true });
+    try {
+      const response = await Promise.race([window.va.speech(id, text, onStart && receive), canceled]);
+      if (!response.streamed) return { audio: await decode(response.audio, signal), warning: response.warning };
+      const playback = scheduled.size ? new Promise(resolve => { drained = resolve; }) : Promise.resolve();
+      return { playback: Promise.race([playback, canceled]).finally(cleanup),
+        remaining: Math.max(0, end - context.currentTime), warning: response.warning };
+    } catch (error) {
+      stop();
+      cleanup();
+      throw error;
+    } finally {
+      if (!started) cleanup();
+    }
+    function cleanup() {
+      signal.removeEventListener('abort', cancel);
+      signal.removeEventListener('abort', stop);
+    }
   }
 
-  async function decode(audio, signal) {
-    signal.throwIfAborted();
+  function ensureContext() {
     if (!context) {
       context = new AudioContext();
       analyser = context.createAnalyser();
       analyser.fftSize = samples.length;
       analyser.connect(context.destination);
     }
+  }
+
+  async function decode(audio, signal) {
+    signal.throwIfAborted();
+    ensureContext();
     const buffer = await context.decodeAudioData(audio);
     await context.resume();
     signal.throwIfAborted();

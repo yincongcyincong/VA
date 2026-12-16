@@ -115,10 +115,10 @@ export const english = {
   '模型目录': 'Model folder',
   'Python 路径': 'Python path',
   '保存并使用 ZipVoice': 'Save and use ZipVoice',
-  '先启动 GPT-SoVITS 的 API V2 服务。参考录音路径必须能被服务读取。':
-    'Start the GPT-SoVITS V2 API first. The service must be able to read the audio file.',
-  '先启动 CosyVoice2 的零样本合成服务。VA 在本机识别录音内容，合成时会把录音及识别结果发给配置的服务。':
-    'Start the CosyVoice2 zero-shot service first. VA transcribes the recording on-device and sends the audio and transcript to the configured service.',
+  '使用默认地址并安装本地运行环境后，VA 可自动启动 GPT-SoVITS v2。使用独立 API V2 服务时，请确保服务能读取录音路径。':
+    'VA starts GPT-SoVITS v2 automatically at the default address when the local runtime is installed. A separate API V2 server must be able to read the recording path.',
+  '在 Apple 芯片 Mac 上，使用默认地址并安装本地运行环境后，VA 可自动启动 CosyVoice2。使用独立服务时，VA 会将参考录音和识别原文发给配置的服务。':
+    'On Apple silicon Macs with a local runtime, VA can start CosyVoice2 at the default setting. For a separate service, VA sends the recording and transcript to the configured service.',
   '合成服务地址': 'Synthesis service URL',
   '保存并使用': 'Save and use',
   '试听当前音色': 'Preview current voice',

@@ -108,10 +108,12 @@ def synthesize(engine, request, samples, sample_rate):
     generation.num_steps = 4
     generation.speed = 1 + request["rate"] / 100
     audio = engine.generate(request["text"], generation)
-    if not len(audio.samples) or audio.sample_rate <= 0:
+    waveform = audio.samples
+    if not len(waveform) or audio.sample_rate <= 0:
         raise ValueError("Empty audio")
     gain = 32768 * (1 + request["volume"] / 100)
-    pcm = array("h", (max(-32768, min(32767, int(sample * gain))) for sample in audio.samples))
+    pcm = array("h", (-32768 if value < -32768 else 32767 if value > 32767 else value
+                      for value in (int(sample * gain) for sample in waveform)))
     if sys.byteorder != "little":
         pcm.byteswap()
     output = BytesIO()

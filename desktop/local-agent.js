@@ -236,6 +236,7 @@ function runCodex(agent, input, signal) {
       let threadId;
       let turnId;
       let lastReply;
+      let finalId, partial = '';
       const request = (id, method, params) => send({ id, method, params });
       request(1, 'initialize', {
         clientInfo: { name: 'va-desktop', title: 'VA Desktop', version: '1.0.0' },
@@ -283,9 +284,24 @@ function runCodex(agent, input, signal) {
           if (!turnId) throw failure();
         } else if (params?.threadId === threadId && threadId) {
           if (method === 'turn/started') turnId ??= params.turn?.id;
+          if (input.prepareReply && turnId && params.turnId === turnId) {
+            if (method === 'item/started' && params.item?.type === 'agentMessage' && params.item.phase === 'final_answer') {
+              finalId = params.item.id;
+              partial = '';
+            }
+            if (method === 'item/agentMessage/delta' && finalId && params.itemId === finalId && typeof params.delta === 'string') {
+              partial += params.delta;
+              const sentence = /^([^.。！？!?\n]{7,120}[。！？!?]|[^.。！？!?\n]{7,120}\.(?=\s))/u.exec(partial);
+              if (sentence) {
+                input.prepareReply(sentence[1]);
+                finalId = undefined;
+              } else if (partial.length > 125) finalId = undefined;
+            }
+          }
           if (method === 'item/completed' && params.turnId === turnId &&
               params.item?.type === 'agentMessage' && params.item.phase !== 'commentary') {
             lastReply = params.item.text;
+            if (params.item.phase === 'final_answer') input.prepareReply?.(lastReply);
           }
           if (method === 'turn/completed' && params.turn?.id === turnId) {
             if (params.turn.status !== 'completed') throw failure(params.turn.error?.message, agent.provider);
@@ -401,7 +417,7 @@ function dispatch(agent, input, signal, runDeepSeekDesktop = requestDeepSeekDesk
       if (!deepSeekPresetUnsupported(error)) throw error;
       signal.throwIfAborted();
       try {
-        return await runDeepSeekDesktop({ sessionId: input.sessionId, message: input.message }, signal);
+        return await runDeepSeekDesktop({ sessionId: input.sessionId, message: input.message }, signal, undefined, input.prepareReply);
       } catch (problem) {
         signal.throwIfAborted();
         throw new ControlError(problem.code || 'AGENT_FAILED', problem.message);
@@ -508,7 +524,7 @@ async function openDeepSeekDesktop(command) {
 }
 
 export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLanguage = () => defaultLanguage, parseReply, sessionPath, launchDirectory = process.cwd(),
-  presentReply, onReplySessionsRemoved = () => {}, onChange = () => {}, onReplyError = () => {},
+  presentReply, prepareReply, onReplySessionsRemoved = () => {}, onChange = () => {}, onReplyError = () => {},
   openTerminal = launchTerminal, openCodex = openCodexDesktop,
   openDeepSeek = openDeepSeekDesktop, openDeepSeekSession = navigateDeepSeek,
   runDeepSeekDesktop = requestDeepSeekDesktopTurn }) {
@@ -526,6 +542,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
   const replies = createSessionReplies({
     paused: session => pendingReply === session.scope,
     onError: onReplyError,
+    prepare: prepareReply && (text => prepareReply(parseReply(text.slice(0, maxReply)).speech)),
     present(text, session) {
       forwardedReplies = forwardedReplies.filter(reply => reply.until > Date.now());
       const duplicate = forwardedReplies.findIndex(reply => reply.scope === session.scope && reply.text === text);
@@ -991,6 +1008,15 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
           : role;
         if (prompt.length > 45000) throw new ControlError('AGENT_INPUT', '角色与 Agent 的 Prompt 合计太长。');
         const input = { message, prompt, sessionId, language };
+        const readAloud = options.speak ?? agent.speakReplies;
+        if (readAloud && prepareReply && ['codex', 'deepseekharness'].includes(agent.provider)) {
+          let prepared = false;
+          input.prepareReply = text => {
+            if (prepared || signal.aborted || typeof text !== 'string' || !text.trim()) return;
+            prepared = true;
+            prepareReply(parseReply(text.slice(0, maxReply)).speech, signal);
+          };
+        }
         pendingReply = sessionId ? replySessionKey(agent.provider, sessionId) : undefined;
         pendingManualSpeech = new Map();
         options.onDispatch?.();
@@ -1011,7 +1037,6 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         }
         signal.throwIfAborted();
         history.set(agent.key, [...(history.get(agent.key) ?? []), { message, reply }].slice(-20));
-        const readAloud = options.speak ?? agent.speakReplies;
         const alreadySpoken = readAloud && reply && await pendingManualSpeech.get(speechKey(reply));
         signal.throwIfAborted();
         const scope = replySessionKey(agent.provider, result.sessionId);

@@ -572,12 +572,24 @@ va config set voice '{"provider":"zipvoice","zipvoice":{"referenceAudio":"/path/
 
 ### 接入 GPT-SoVITS 或 CosyVoice2
 
-先按项目文档安装并启动所选服务。然后在「设置 → 语音」选对应的页签，填写服务地址并选择参考录音，点击「保存并使用」，再试听。试听台词跟随 VA 的桌面界面语言。CosyVoice2 需要录音原文，VA 会在本机识别。
+**本机 GPT-SoVITS v2** 使用默认地址且 9880 端口空闲时，VA 会在选中音色后预加载本机模型和参考录音。首次试听也能拉起进程。请使用 3 到 10 秒的清晰录音。VA 按 API V2 的标点分段逐段合成并播放首段，保留原语速、停顿和 32 kHz 单声道输出。生成速度跟不上播放时会延后开口，减少句中断音。同一路径的录音内容发生变化后会重新提取特征。进程通过管道通信，切换音色、退出或空闲五分钟后释放。已有服务、自定义地址和未安装本机环境时沿用 HTTP。
+
+运行目录是 macOS 的 `~/Library/Application Support/VA Desktop/gpt-sovits-runtime` 或 Windows 的 `%APPDATA%\VA Desktop\gpt-sovits-runtime`。将兼容的 Python 环境置于 `.venv`，[GPT-SoVITS 源码](https://github.com/RVC-Boss/GPT-SoVITS/tree/6d51ffceafbf240145619af4c92408a6e54b7924)置于 `source`，保留 v2 默认配置。在 `source/GPT_SoVITS/pretrained_models` 下准备 `gsv-v2final-pretrained`、`chinese-hubert-base`、`chinese-roberta-wwm-ext-large` 和 `fast_langdetect/lid.176.bin`，在 `source/GPT_SoVITS/text/G2PWModel` 准备多音字模型，英文发音数据置于 `nltk_data`。安装包不包含这些模型。开发环境可运行 `node scripts/benchmark-local-voices.mjs` 静音测试三种本地语音。
+
+Apple 芯片 Mac 可使用已安装的本机 MLX 环境。保留 CosyVoice2 默认地址，VA 检查到本机 50000 端口空闲时，会在选中音色或试听时启动独立 Python 进程，通过标准输入输出通信，不开放新端口。启动时预加载模型，按录音内容和原文在内存中缓存最近两份参考特征。短句整段生成，长句分块推理，生成速度较慢时增加播放缓冲。切换到其他语音、退出 VA 或空闲五分钟后释放本机进程。
+
+本机运行目录为 `~/Library/Application Support/VA Desktop/cosyvoice2-runtime`。需已有 `.venv/bin/python`（兼容 MLX 的 Python 3.12 环境）、`model`、`hf` 及与模型匹配的 `inference-overlay`、`vendor`、`pure-deps`。VA 不会自动下载模型。已有服务占用默认端口、设置自定义地址或缺少本机运行环境时，沿用 HTTP 接入。
+
+使用独立服务时，先按项目文档安装并启动所选服务。在「设置 → 语音」选对应的页签，填写服务地址并选择参考录音，点击「保存并使用」，再试听。试听台词跟随 VA 的桌面界面语言。CosyVoice2 需要录音原文，VA 会在本机识别。
 
 - **GPT-SoVITS** 默认地址是 `http://127.0.0.1:9880/tts`。使用 API V2 和参考录音，录音文件路径必须能被服务读取。 [GPT-SoVITS API](https://github.com/RVC-Boss/GPT-SoVITS/blob/main/api_v2.py)
 - **CosyVoice2** 默认地址是 `http://127.0.0.1:50000/inference_zero_shot`。使用加载 CosyVoice2-0.5B 的 FastAPI 服务，VA 会发送参考录音，并将返回的 24 kHz PCM 封装为 WAV 播放。 [CosyVoice FastAPI](https://github.com/QwenAudio/CosyVoice/blob/main/runtime/python/fastapi/server.py)
 
-CLI 和 MCP 可通过 `voice` 配置组设置 `gpt-sovits` 或 `cosyvoice2`，填写同名字段中的 `endpoint` 和 `referenceAudio`。也可用 `referenceText` 提供已知的录音原文。使用自定义地址时，朗读文本和参考原文会发送给该服务。GPT-SoVITS 请求包含参考录音的文件路径，CosyVoice2 请求包含录音文件。
+服务分块返回音频时，VA 会边接收边播放首段，后续段落在播放期间提前合成。GPT-SoVITS 使用 API V2 的分段 WAV 输出。CosyVoice2 使用 24 kHz 单声道 16 位 PCM。如果服务等整段生成后才发送数据，首次出声仍要等服务完成合成。
+
+开启 Agent 回复朗读后，VA 可在收到 Codex 最终回答中的完整句子或 DeepSeek 的正文消息时提前合成首段。预合成仅用于 ZipVoice 和地址为 `127.0.0.1` 或 `[::1]` 的本机语音服务。VA 收到最终回复并核对朗读文本、参考音色和语音参数后才播放。远程语音服务仅在最终回复确认后收到文本。日志中的 `speech.first_playback` 记录从 VA 开始处理朗读任务到播放器启动的毫秒数，不包含 Agent 生成回复的时间。
+
+CLI 和 MCP 可通过 `voice` 配置组设置 `gpt-sovits` 或 `cosyvoice2`，填写同名字段中的 `endpoint` 和 `referenceAudio`。也可用 `referenceText` 提供已知的录音原文。使用自定义地址时，朗读文本和参考原文会发送给该服务。GPT-SoVITS 请求包含参考录音的文件路径，CosyVoice2 的 HTTP 请求包含录音文件。
 
 ## 半身视角
 

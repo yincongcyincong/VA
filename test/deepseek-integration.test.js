@@ -109,9 +109,11 @@ test('the DeepSeek desktop continuation correlates the reply with its own submit
   const sessionId = 'session-' + randomUUID();
   const input = { sessionId, requestId: randomUUID(), message: '你好' };
   const api = desktopController(t);
-  assert.deepEqual(await continueDesktopTurn(api, input, new AbortController().signal), {
+  const prepared = [];
+  assert.deepEqual(await continueDesktopTurn(api, input, new AbortController().signal, text => prepared.push(text)), {
     sessionId, reply: '在原会话里回复',
   });
+  assert.deepEqual(prepared, ['在原会话里回复']);
   assert.deepEqual(api.prompt.mock.calls[0].arguments[0], {
     sessionId, requestId: input.requestId, mode: 'queue', content: [{ type: 'text', text: '你好' }],
   });
@@ -136,7 +138,10 @@ test('the DeepSeek bridge uses a private Unix socket and reports stale endpoints
       throw error;
     }
     try {
-      assert.deepEqual(await requestDeepSeekDesktopTurn(input, signal, directory), { sessionId, reply: '在原会话里回复' });
+      const prepared = [];
+      assert.deepEqual(await requestDeepSeekDesktopTurn(input, signal, directory, text => prepared.push(text)),
+        { sessionId, reply: '在原会话里回复' });
+      assert.deepEqual(prepared, ['在原会话里回复']);
       await chmod(directory, 0o755);
       await assert.rejects(requestDeepSeekDesktopTurn(input, signal, directory), { code: 'DEEPSEEK_RESTART' });
       assert.equal(controller.prompt.mock.callCount(), 1);

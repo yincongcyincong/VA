@@ -305,3 +305,63 @@ test('an OMP turn forwarded through VA is spoken once even when OMP persists it'
   while (!delivered.includes('直接在 OMP 聊天的回复') && Date.now() < deadline) await setTimeout(50);
   assert.deepEqual(delivered, ['VA 转发的回复', '直接在 OMP 聊天的回复']);
 });
+
+test('a bound Codex session prepares only a final answer and waits for turn completion to present it', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'va-early-speech-'));
+  const file = join(root, 'sessions', sessionId + '.jsonl');
+  await mkdir(dirname(file));
+  await writeFile(file, '');
+  const prepared = [], presented = [];
+  const monitor = createSessionReplies({
+    interval: 40, env: { CODEX_HOME: root },
+    prepare: text => prepared.push(text),
+    present: text => presented.push(text),
+  });
+  t.after(async () => { await monitor.select(); await rm(root, { recursive: true, force: true }); });
+  const agentMessage = (phase, message) => line({ type: 'event_msg', payload: { type: 'agent_message', phase, message } });
+  for (const speakReplies of [true, false]) {
+    await monitor.select([{ provider: 'codex', id: sessionId, speakReplies }]);
+    await appendFile(file, agentMessage('commentary', '中间进度') + agentMessage('final_answer', '准备中的正文。'));
+    const deadline = Date.now() + 1500;
+    while (speakReplies && !prepared.length && Date.now() < deadline) await setTimeout(10);
+    assert.deepEqual(prepared, ['准备中的正文。']);
+    assert.equal(presented.length, speakReplies ? 0 : 1);
+    await appendFile(file, line(codex(String(speakReplies), '最终校正的正文。')));
+    while (presented.length < (speakReplies ? 1 : 2) && Date.now() < deadline) await setTimeout(10);
+  }
+  assert.deepEqual(prepared, ['准备中的正文。']);
+  assert.deepEqual(presented, ['最终校正的正文。', '最终校正的正文。']);
+});
+
+test('Codex prepares one complete sentence from the current final item and presents only the confirmed text',
+  { skip: process.platform === 'win32' }, async t => {
+    const root = await mkdtemp(join(tmpdir(), 'va-codex-speech-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const command = join(root, 'codex');
+    const params = { threadId: sessionId, turnId: 'turn' };
+    const messages = [
+      { id: 1, result: {} }, { id: 2, result: { thread: { id: sessionId } } }, { id: 3, result: { turn: { id: 'turn' } } },
+      ...['commentary', 'final_answer'].flatMap(phase => [
+        { method: 'item/started', params: { ...params, item: { id: phase, type: 'agentMessage', phase } } },
+        { method: 'item/agentMessage/delta', params: { ...params, itemId: 'other', delta: '忽略这一条其他消息。' } },
+        { method: 'item/agentMessage/delta', params: { ...params, itemId: phase, delta: phase === 'commentary' ? '只属于过程中的消息。' : '今天我们' } },
+        { method: 'item/agentMessage/delta', params: { ...params, itemId: phase, delta: '去公园走走。还有下一句。' } },
+      ]),
+      { method: 'turn/completed', params: { ...params, turn: { id: 'turn', status: 'completed',
+        items: [{ type: 'agentMessage', phase: 'final_answer', text: '这是最终的内容。' }] } } },
+    ];
+    await writeFile(command, '#!/bin/sh\ncat <<\'EVENTS\'\n' + messages.map(line).join('') + 'EVENTS\ncat >/dev/null\n', { mode: 0o700 });
+    const calls = [];
+    const agent = createLocalAgent({
+      getConfig: async () => ({ provider: 'codex', cwd: root, codex: { command }, speakReplies: true }),
+      getPrompt: async () => '角色', parseReply: speech => ({ speech }),
+      prepareReply: text => calls.push(['prepare', text]),
+      presentReply: text => calls.push(['present', text]),
+      sessionPath: join(root, 'bindings.json'), launchDirectory: root,
+    });
+    await agent.send('你好', { newSession: true });
+    assert.deepEqual(calls, [['prepare', '今天我们去公园走走。'], ['present', '这是最终的内容。']]);
+    calls.length = 0;
+    await agent.send('你好', { newSession: true, speak: false });
+    assert.deepEqual(calls, [['present', '这是最终的内容。']]);
+  });

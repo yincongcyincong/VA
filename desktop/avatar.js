@@ -662,6 +662,11 @@ export async function loadAvatar(stage, model) {
       speech = { start: performance.now() / 1000, text, style, duration: durationMs / 1000, level: audioLevel, face };
       if (plan === idle && face) trackFace(face);
     },
+    finishSpeechIn(seconds) {
+      if (!speech) return;
+      speech.duration = performance.now() / 1000 - speech.start + seconds;
+      speech.sample = undefined;
+    },
     stopSpeaking() {
       if (speech && (pmx || proceduralIdle) && !plan.clip && !plan.bones &&
           (plan.motion === 'idle' || plan.animation?.speechStyle)) blendFromCurrentPose();

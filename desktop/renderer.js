@@ -133,10 +133,10 @@ async function speak({ id, face, speech, segments, speakingStyle }) {
   const { signal } = controller;
   speechPlayback = controller;
   let dialogue;
-  async function prepare(segment) {
+  async function prepare(segment, onStart) {
     if (!segment?.spokenText) return {};
     try {
-      return await voice.prepare(id, segment.spokenText, signal);
+      return await voice.prepare(id, segment.spokenText, signal, onStart);
     } catch (error) {
       if (signal.aborted) return {};
       return { warning: error.message.replace(/^Error invoking remote method 'va:speech': Error: /, '') };
@@ -144,13 +144,27 @@ async function speak({ id, face, speech, segments, speakingStyle }) {
   }
   try {
     let voiceWarning;
-    let prepared = prepare(segments[0]);
+    // Only the first segment can play immediately. Later segments are buffered
+    // while the previous one is audible, so prefetch must never start playback.
+    let prepared = prepare(segments[0], () => {
+      const first = segments[0];
+      dialogue.paginate(textSpeechDuration(first.text, speakingStyle));
+      avatar.speak(first.text, speakingStyle, 300_000, voice.level, face);
+      window.va.replyPlaying(id);
+    });
     for (const [index, segment] of segments.entries()) {
       dialogue?.stopPagination();
       dialogue = startBubble(speech, segment.text, segments.length === 1 ? 1800 : 0);
-      const { audio, warning } = await prepared;
+      const { audio, warning, playback: streamed, remaining } = await prepared;
       signal.throwIfAborted();
       voiceWarning ??= warning;
+      if (streamed) {
+        avatar.finishSpeechIn(remaining);
+        prepared = prepare(segments[index + 1]);
+        await streamed;
+        avatar.stopSpeaking();
+        continue;
+      }
       const duration = audio ? audio.duration * 1000 : textSpeechDuration(segment.text, speakingStyle);
       const subtitleDuration = dialogue.paginate(duration);
       avatar.speak(segment.text, speakingStyle, duration, audio ? voice.level : undefined, face);

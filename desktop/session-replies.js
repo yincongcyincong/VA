@@ -1,3 +1,4 @@
+import { watch } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -155,11 +156,36 @@ function startsUserQuery(provider, event) {
     ['text', 'image', 'document', 'audio'].includes(part?.type));
 }
 
-export function createSessionReplies({ present, paused = () => false, onError = () => {}, env = process.env, interval = 750 }) {
+export function createSessionReplies({ present, prepare, paused = () => false, onError = () => {}, env = process.env, interval = 750 }) {
   const sessions = new Map();
   const mutedTurns = new Map();
   const bindingFences = new Map();
   const tracking = state => sessions.get(state.scope) === state;
+
+  // Wake up on a new reply without polling idle sessions more often. Keep the
+  // timer as a fallback for file replacement and filesystems without events.
+  function watchSession(state) {
+    if (state.watcher || state.watchFailed) return;
+    try {
+      state.watcher = watch(state.path, { persistent: false }, event => {
+        if (event === 'rename') {
+          state.watcher?.close();
+          state.watcher = undefined;
+        }
+        if (!tracking(state) || state.changed) return;
+        state.changed = true;
+        if (state.timer) {
+          clearTimeout(state.timer);
+          next(state, 20);
+        }
+      });
+      state.watcher.on('error', () => {
+        state.watcher?.close();
+        state.watcher = undefined;
+        state.watchFailed = true;
+      });
+    } catch { state.watchFailed = true; }
+  }
 
   function next(state, delay = interval) {
     if (!tracking(state)) return;
@@ -180,6 +206,8 @@ export function createSessionReplies({ present, paused = () => false, onError = 
   }
 
   async function poll(state, baseline = false) {
+    state.timer = undefined;
+    state.changed = false;
     let file;
     try {
       if (!tracking(state) || (!baseline && paused(state))) return;
@@ -195,6 +223,7 @@ export function createSessionReplies({ present, paused = () => false, onError = 
       file = await open(state.path, 'r');
       const { size, dev, ino } = await file.stat();
       if (!tracking(state) || (!baseline && paused(state))) return;
+      watchSession(state);
       const identity = `${dev}:${ino}`;
       if (bindingFences.has(state.scope)) removeFences(state.scope, fence => fence.identity !== identity || fence.offset > size);
       if (baseline || (state.fileId && (state.fileId !== identity || size < state.offset))) {
@@ -237,6 +266,13 @@ export function createSessionReplies({ present, paused = () => false, onError = 
             removeFences(state.scope, fence => fence.offset <= start);
           }
           const reply = finishedReply(state, event);
+          if (prepare && !fenced && state.speakReplies && !paused(state) && !mutedTurns.has(state.scope)) {
+            const data = event.payload;
+            if (state.provider === 'codex' && event.type === 'event_msg' && data?.type === 'agent_message' &&
+                data.phase === 'final_answer' && typeof data.message === 'string') prepare(data.message);
+            if (state.provider === 'deepseekharness' && event.type === 'assistant/message' &&
+                state.turnReply?.text && state.turnReply.id === event.data?.turn) prepare(state.turnReply.text);
+          }
           if (typeof reply?.text !== 'string' || !reply.text.trim() || state.seen.has(reply.id)) continue;
           if (fenced && !replies.has(reply.id)) {
             removeFences(state.scope, fence => fence.offset <= start);
@@ -267,7 +303,7 @@ export function createSessionReplies({ present, paused = () => false, onError = 
       state.problem = error.code;
     } finally {
       await file?.close().catch(onError);
-      next(state, state.path ? interval : Math.max(interval, 2500));
+      next(state, state.changed ? 20 : state.path ? interval : Math.max(interval, 2500));
     }
   }
 
@@ -299,6 +335,7 @@ export function createSessionReplies({ present, paused = () => false, onError = 
       for (const [scope, state] of sessions) {
         if (!selected.has(scope)) {
           clearTimeout(state.timer);
+          state.watcher?.close();
           sessions.delete(scope);
           mutedTurns.delete(scope);
           bindingFences.delete(scope);

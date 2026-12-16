@@ -259,10 +259,10 @@
           <div class="wide"><button type="submit" class="primary">保存并使用 ZipVoice</button></div>
         </form>
         <form class="form-grid" data-reference-voice="gpt-sovits" hidden>
-          <p class="wide">先启动 GPT-SoVITS 的 API V2 服务。参考录音路径必须能被服务读取。</p>
+          <p class="wide">使用默认地址并安装本地运行环境后，VA 可自动启动 GPT-SoVITS v2。使用独立 API V2 服务时，请确保服务能读取录音路径。</p>
         </form>
         <form class="form-grid" data-reference-voice="cosyvoice2" hidden>
-          <p class="wide">先启动 CosyVoice2 的零样本合成服务。VA 在本机识别录音内容，合成时会把录音及识别结果发给配置的服务。</p>
+          <p class="wide">在 Apple 芯片 Mac 上，使用默认地址并安装本地运行环境后，VA 可自动启动 CosyVoice2。使用独立服务时，VA 会将参考录音和识别原文发给配置的服务。</p>
         </form>
         <template id="reference-voice-fields">
           <label class="wide">合成服务地址 <input name="endpoint" type="url" required maxlength="2048" spellcheck="false"></label>

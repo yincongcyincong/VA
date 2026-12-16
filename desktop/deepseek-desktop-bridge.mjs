@@ -19,7 +19,7 @@ async function verifyDirectory(directory) {
   if (uid === undefined || !info?.isDirectory() || info.uid !== uid || (info.mode & 0o077)) throw restart();
 }
 
-export async function continueDesktopTurn(controller, input, signal) {
+export async function continueDesktopTurn(controller, input, signal, prepare) {
   const { requestId, sessionId, message } = input;
   const state = await controller.state({ sessionId }, signal);
   if (state.running || state.pendingInput?.length || state.queue?.length) {
@@ -49,6 +49,7 @@ export async function continueDesktopTurn(controller, input, signal) {
         reply = content.some(part => part.type === 'tool-call') ? '' :
           content.filter(part => part.type === 'text' && typeof part.text === 'string')
             .map(part => part.text).join('\n').trim();
+        if (reply) prepare?.(reply);
       }
       if (type === 'turn/end') {
         if (data.reason?.kind !== 'completed' || !reply) throw error('AGENT_FAILED', 'DeepSeek 本轮未返回完整回复。');
@@ -93,7 +94,10 @@ export async function startDeepSeekDesktopBridge(controller, directory = default
         if (busy.has(request.sessionId)) throw error('AGENT_BUSY', '这条 DeepSeek 会话正在处理消息，请稍后再试。');
         sessionId = request.sessionId;
         busy.add(sessionId);
-        const result = await continueDesktopTurn(controller, request, signal);
+        const prepare = request.prepare === true ? text => {
+          if (!socket.destroyed) socket.write(JSON.stringify({ sessionId, prepare: text.slice(0, 300) }) + '\n');
+        } : undefined;
+        const result = await continueDesktopTurn(controller, request, signal, prepare);
         socket.end(JSON.stringify({ ok: true, ...result }) + '\n');
       } catch (failure) {
         socket.end(JSON.stringify({ ok: false, code: failure.code || 'AGENT_FAILED', message: failure.message }) + '\n');
@@ -122,7 +126,7 @@ export async function startDeepSeekDesktopBridge(controller, directory = default
   return close;
 }
 
-export async function requestDeepSeekDesktopTurn(input, signal, directory = defaultDirectory) {
+export async function requestDeepSeekDesktopTurn(input, signal, directory = defaultDirectory, prepare) {
   signal.throwIfAborted();
   await verifyDirectory(directory);
   const handle = await open(join(directory, 'deepseek.endpoint'), constants.O_RDONLY | constants.O_NOFOLLOW)
@@ -145,23 +149,30 @@ export async function requestDeepSeekDesktopTurn(input, signal, directory = defa
     let output = '';
     const fail = problem => { reject(problem); socket.destroy(); };
     socket.setEncoding('utf8');
-    socket.once('connect', () => socket.write(JSON.stringify({ ...input, requestId: randomUUID() }) + '\n'));
+    socket.once('connect', () => socket.write(JSON.stringify({ ...input, prepare: Boolean(prepare), requestId: randomUUID() }) + '\n'));
     socket.once('error', problem => fail(signal.aborted ? signal.reason :
       ['ENOENT', 'ECONNREFUSED'].includes(problem.code) ? restart() : error('AGENT_FAILED', '无法连接 DeepSeek 桌面会话。')));
     socket.once('close', () => reject(error('AGENT_FAILED', 'DeepSeek 桌面会话在回复前断开。')));
     socket.on('data', chunk => {
       output += chunk;
       if (Buffer.byteLength(output) > 1024 * 1024) return fail(error('AGENT_OUTPUT', 'DeepSeek 回复过长。'));
-      const end = output.indexOf('\n');
-      if (end === -1) return;
       try {
-        const result = JSON.parse(output.slice(0, end));
-        if (!result.ok) return fail(error(result.code || 'AGENT_FAILED', result.message || 'DeepSeek 会话发送失败。'));
-        if (result.sessionId !== input.sessionId || typeof result.reply !== 'string' || !result.reply.trim()) {
-          return fail(error('AGENT_OUTPUT', 'DeepSeek 返回了无效或不一致的会话回复。'));
+        while (output.includes('\n')) {
+          const end = output.indexOf('\n');
+          const result = JSON.parse(output.slice(0, end));
+          output = output.slice(end + 1);
+          if (result.sessionId === input.sessionId && typeof result.prepare === 'string') {
+            prepare?.(result.prepare);
+            continue;
+          }
+          if (!result.ok) return fail(error(result.code || 'AGENT_FAILED', result.message || 'DeepSeek 会话发送失败。'));
+          if (result.sessionId !== input.sessionId || typeof result.reply !== 'string' || !result.reply.trim()) {
+            return fail(error('AGENT_OUTPUT', 'DeepSeek 返回了无效或不一致的会话回复。'));
+          }
+          resolve({ reply: result.reply, sessionId: result.sessionId });
+          socket.destroy();
+          return;
         }
-        resolve({ reply: result.reply, sessionId: result.sessionId });
-        socket.destroy();
       } catch {
         fail(error('AGENT_OUTPUT', 'DeepSeek 桌面会话响应无效。'));
       }

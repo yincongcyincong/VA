@@ -39,6 +39,7 @@ import { deepSeekNavigation } from './deepseek-navigation.js';
 import { createSystemVoiceCatalog, defaultSystemVoice, displayDialogue, pcmToWav, speechSegments, splitReplySpeech, systemSpeech } from './speech.js';
 import { createSpeechCache } from './speech-cache.js';
 import { createZipVoice, zipVoiceReference } from './zipvoice-tts.js';
+import { createLocalReferenceVoice } from './local-reference-tts.js';
 import { prepareReferenceVoice, referenceSpeech } from './reference-tts.js';
 import { referenceVoiceServices, validVoiceEndpoint } from '../lib/reference-voice.js';
 import { callDoubaoClient, createDoubaoClient } from './doubao-client.js';
@@ -111,6 +112,10 @@ const characterPath = resolve(process.env.VA_CHARACTER_CONFIG || join(app.getPat
 const performancePath = resolve(process.env.VA_PERFORMANCE_CONFIG || join(app.getPath('userData'), 'performance.json'));
 const agentPath = resolve(process.env.VA_AGENT_CONFIG || join(app.getPath('userData'), 'agent.json'));
 const voicePath = resolve(process.env.VA_VOICE_CONFIG || join(app.getPath('userData'), 'voice.json'));
+const localVoices = new Map(['gpt-sovits', ...(mac && process.arch === 'arm64' ? ['cosyvoice2'] : [])]
+  .map(provider => [provider, createLocalReferenceVoice(provider,
+    join(app.getPath('userData'), `${provider}-runtime`),
+    join(app.isPackaged ? process.resourcesPath : join(root, 'native'), `${provider}-tts.py`))]));
 const zipVoiceDirectory = join(app.getPath('userData'), 'zipvoice-tts');
 const zipVoiceDefaults = {
   python: join(zipVoiceDirectory, '.venv', ...(mac ? ['bin', 'python'] : ['Scripts', 'python.exe'])),
@@ -162,6 +167,7 @@ let zipVoicePreparation;
 let voiceRuntimeRevision = 0;
 let windowsVoiceWarning;
 const speechCache = createSpeechCache();
+let speechPrefetch;
 let localAgent;
 let doubaoClient;
 let doubaoCaptions;
@@ -485,6 +491,19 @@ function syncVoiceRuntime(config) {
       return;
     }
     const effective = voiceForModel(config, activeVoiceKey(), target?.voiceProfile);
+    for (const [provider, runtime] of localVoices) {
+      if (effective.provider !== provider) {
+        runtime.stop();
+        continue;
+      }
+      const settings = effective[provider];
+      void runtime.available(settings.endpoint).then(async local => {
+        if (revision !== voiceRuntimeRevision) return;
+        if (!local) return runtime.stop();
+        const voice = await prepareReferenceVoice(provider, await withReferenceTranscript(provider, settings));
+        if (revision === voiceRuntimeRevision) await runtime.warm(voice.reference);
+      }).catch(error => logger.write('warn', 'voice.warm_failed', { provider, code: errorCode(error) }));
+    }
     if (effective.provider !== 'zipvoice') {
       zipVoicePreparation = undefined;
       zipVoice.stop();
@@ -527,8 +546,37 @@ function publishWindowsVoiceWarning(warning, config) {
   }).catch(reportAutomaticError);
 }
 
-async function synthesize(text, job) {
-  const controller = new AbortController();
+async function prepareReplySpeech(reply, signal) {
+  if (!reply || speechPrefetch) return;
+  if (currentMode !== 'local' || activeSpeech || changingModel || signal?.aborted) return;
+  const key = activeVoiceKey();
+  const config = await pinVoice(key)();
+  if (speechPrefetch || key !== activeVoiceKey() || activeSpeech || currentMode !== 'local' || signal?.aborted) return;
+  // Never send an unconfirmed answer to a remote synthesis service.
+  if (config.provider !== 'zipvoice') {
+    if (!Object.hasOwn(referenceVoiceServices, config.provider)) return;
+    const host = new URL(config[config.provider].endpoint).hostname;
+    if (!['127.0.0.1', '[::1]'].includes(host)) return;
+  }
+  const line = splitReplySpeech(displayDialogue(reply))[0];
+  if (!line) return;
+  const first = speechSegments(line, line, config.provider)[0]?.spokenText;
+  if (!first) return;
+  const prefetch = new AbortController();
+  speechPrefetch = prefetch;
+  const stop = () => prefetch.abort();
+  signal?.addEventListener('abort', stop, { once: true });
+  try {
+    await synthesize(first, { getVoice: () => config, prefetch });
+  } finally {
+    speechPrefetch = undefined;
+    signal?.removeEventListener('abort', stop);
+  }
+}
+
+async function synthesize(text, job, sendPcm) {
+  let streamed = false;
+  const controller = job.prefetch ?? new AbortController();
   const { signal } = controller;
   job.synthesis = controller;
   const preview = job.source === 'voice-preview';
@@ -545,7 +593,8 @@ async function synthesize(text, job) {
         const { python, modelDirectory } = settings;
         const reference = await zipVoiceReference(await withReferenceTranscript('zipvoice', settings));
         const { audio, cached } = await speechCache.get(text, ['zipvoice', python, modelDirectory, reference, rate, volume],
-          signal, () => zipVoice.speak(text, settings, reference, signal, prosody));
+          signal, () => zipVoice.speak(text, settings, reference, signal, prosody), job.prefetch);
+        if (job.prefetch) return;
         logger.write('info', 'speech.ready', { provider: 'zipvoice', cached });
         if (windows) publishWindowsVoiceWarning(undefined, config);
         return transferAudio(audio);
@@ -553,15 +602,27 @@ async function synthesize(text, job) {
       if (Object.hasOwn(referenceVoiceServices, config.provider)) {
         const { provider } = config;
         const settings = await prepareReferenceVoice(provider, await withReferenceTranscript(provider, config[provider]));
-        const { audio, cached } = await speechCache.get(text, [provider, settings, rate, volume], signal,
-          () => referenceSpeech(provider, text, settings, signal, prosody));
+        const runtime = localVoices.get(provider);
+        const local = await runtime?.available(settings.endpoint);
+        const onPcm = sendPcm && ((pcm, sampleRate) => {
+          signal.throwIfAborted();
+          sendPcm(pcm, sampleRate);
+          streamed = true;
+        });
+        const { audio, cached } = await speechCache.get(text, [provider, settings, rate, volume, local], signal,
+          receive => local
+            ? runtime.speak(text, settings.reference, signal, { ...prosody, onPcm: receive })
+            : referenceSpeech(provider, text, settings, signal, { ...prosody, onPcm: receive }), job.prefetch, onPcm);
+        if (job.prefetch) return;
         logger.write('info', 'speech.ready', { provider, cached });
         if (windows) publishWindowsVoiceWarning(undefined, config);
-        return transferAudio(audio);
+        return streamed ? { streamed } : transferAudio(audio);
       }
     } catch (error) {
       signal.throwIfAborted();
-      if (preview) throw error;
+      // Never replay an already audible prefix with the fallback voice.
+      if (streamed) return { streamed, warning: error.message };
+      if (preview || job.prefetch) throw error;
       warning = error.message + ' 本次改用系统声音。';
       if (windows) publishWindowsVoiceWarning(warning, config);
     }
@@ -646,6 +707,9 @@ const interactions = createInteractionStatus(value => settingsWindow?.webContent
 
 ipcMain.on('va:reply-playing', (event, id) => {
   if (authorized(event) && activeSpeech?.id === id && !activeSpeech.canceled) {
+    if (!activeSpeech.played) logger.write('info', 'speech.first_playback', {
+      id, durationMs: Date.now() - activeSpeech.startedAt,
+    });
     activeSpeech.played = true;
     if (activeSpeech.trace) interactions.record(activeSpeech.trace, 'speaking');
   }
@@ -1223,12 +1287,13 @@ async function previewVoice(scope = 'model', reference) {
   return await perform({ speech, expression: 'smile' }, { source: 'voice-preview', getVoice: () => config });
 }
 
-ipcMain.handle('va:speech', (event, id, text) => {
+ipcMain.handle('va:speech', (event, id, text, stream) => {
   if (!authorized(event) || typeof text !== 'string' || !text.trim() || text.length > 300) {
     throw new Error('无效的语音请求。');
   }
   if (!activeSpeech || activeSpeech.id !== id || activeSpeech.canceled) throw new Error('台词已停止。');
-  return synthesize(text, activeSpeech);
+  const sendPcm = stream && ((pcm, rate) => event.sender.send('va:speech-pcm', id, transferAudio(pcm).audio, rate));
+  return synthesize(text, activeSpeech, sendPcm);
 });
 ipcMain.on('va:response', (event, id, result) => {
   if (!authorized(event)) return;
@@ -1410,13 +1475,13 @@ async function perform(command, {
   }
   const style = plan.animation?.speechStyle ?? desktopSettings.speakingStyle;
   const trace = replyStatus?.item.trace;
-  const job = { id: ++nextId, action, speech: line, source, style, scope, trace,
+  const job = { id: ++nextId, action, speech: line, source, style, scope, trace, startedAt: Date.now(),
     getVoice: line ? getVoice ?? pinVoice(activeVoiceKey()) : undefined };
   if (line) activeSpeech = job;
   else activeMotion = job;
   scheduleIdleMotion();
   let voicePlayback = false;
-  const startedAt = Date.now();
+  const { startedAt } = job;
   const context = { id: job.id, action, source };
   logger.write('info', 'performance.started', context);
   updateTray();
@@ -1431,7 +1496,10 @@ async function perform(command, {
       }
     }
     const dialogue = readAloud && line ? (speechPrepared ? line : displayDialogue(line)) : '';
-    const segments = line ? speechSegments(line, dialogue) : [];
+    // Leave preview text intact and let synthesize handle configuration failures and fallback.
+    const provider = dialogue.length >= 20 && source !== 'voice-preview'
+      ? await Promise.resolve(job.getVoice()).then(config => config.provider, () => undefined) : undefined;
+    const segments = line ? speechSegments(line, dialogue, provider) : [];
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
     if (segments.some(segment => segment.spokenText)) {
       if (trace) interactions.record(trace, 'synthesizing');
@@ -1490,6 +1558,7 @@ async function perform(command, {
 
 async function stopPerformance({ motion = true, speech = true } = {}) {
   if (!motion && !speech) return;
+  if (speech) speechPrefetch?.abort();
   const jobs = [motion && activeMotion, speech && activeSpeech].filter(Boolean);
   for (const job of jobs) {
     job.canceled = true;
@@ -3201,6 +3270,8 @@ if (!app.requestSingleInstanceLock()) {
       }
       return;
     }
+    speechPrefetch?.abort();
+    for (const runtime of localVoices.values()) runtime.stop();
     logger.write('info', 'app.stop');
     zipVoicePreparation = undefined;
     zipVoice.stop();
@@ -3385,6 +3456,7 @@ if (!app.requestSingleInstanceLock()) {
       getPrompt, getLanguage: () => desktopSettings.language, parseReply,
       sessionPath: join(app.getPath('userData'), 'local-agent-sessions.json'),
       launchDirectory,
+      prepareReply: (reply, signal) => { void prepareReplySpeech(reply, signal).catch(() => {}); },
       presentReply: (reply, readAloud, effect, scope, trace) =>
         currentMode === 'local' && showReply(reply, 'local-agent', readAloud, { ...effect, scope }, trace),
       onReplySessionsRemoved: removed => { if (currentMode === 'local') discardLocalAgentReplies(removed); },

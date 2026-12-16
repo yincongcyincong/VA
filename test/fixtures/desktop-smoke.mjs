@@ -824,7 +824,7 @@ async function prepare() {
     await checkPreview('model', 'Tingting');
     await config('set', 'model', { id: 'va-cover' });
 
-    const referencePcm = Buffer.alloc(4800);
+    const referencePcm = Buffer.alloc(14400);
     const { pcmToWav } = await import(pathToFileURL(join(root, 'desktop', 'speech.js')).href);
     const referenceWav = pcmToWav([referencePcm], referencePcm.length, 24_000);
     const referencePath = join(profile, 'voice-reference.wav');
@@ -846,7 +846,16 @@ async function prepare() {
         assert.equal(init.body.get('prompt_text'), '你好，这是参考录音。');
         assert.match(init.body.get('tts_text'), /^嗨/u);
       }
-      return new Response(url.endsWith('/tts') ? referenceWav : referencePcm);
+      const audio = url.endsWith('/tts') ? referenceWav : referencePcm;
+      const starts = await evaluateAvatar('window.audioStarts');
+      return new Response(new ReadableStream({
+        async start(controller) {
+          controller.enqueue(audio.subarray(0, 12001));
+          await waitFor(() => evaluateAvatar(`window.audioStarts > ${starts}`), 'voice starts before EOF');
+          controller.enqueue(audio.subarray(12001));
+          controller.close();
+        },
+      }));
     };
     try {
       await evaluate(`document.querySelector('#voice-scope [data-choice="global"]').click();`);

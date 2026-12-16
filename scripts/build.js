@@ -34,13 +34,14 @@ const releasePaths = [
   'node_modules(?:/.*)?',
 ];
 const excludedReleasePath = new RegExp(`^/(?!(?:${releasePaths.join('|')})$)`, 'u');
-const extraResource = [join(root, 'native', 'zipvoice-tts.py'), join(root, 'native', mac ? 'va' : 'va.cmd')];
+const extraResource = [join(root, 'native', 'gpt-sovits-tts.py'), join(root, 'native', 'zipvoice-tts.py'), join(root, 'native', mac ? 'va' : 'va.cmd')];
 if (platform === 'win32') extraResource.push(buildWindowsDoubaoHelper(join(root, 'build', 'va-doubao-client.exe')),
   buildWindowsDoubaoCaptions(join(root, 'build', 'va-doubao-captions.exe')), join(root, 'native', 'windows-sensevoice.py'),
   join(root, 'native', 'windows-music.py'));
 if (mac) {
   execFileSync('make', ['audio-helper', 'doubao-helper', `MACOS_ARCH=${arch === 'x64' ? 'x86_64' : arch}`],
     { cwd: root, stdio: 'inherit' });
+  extraResource.push(join(root, 'native', 'cosyvoice2-tts.py'));
   extraResource.push(...['va-audio-monitor', 'va-doubao-client', 'va-doubao-captions'].map(name => join(root, 'build', name)));
 }
 const bundles = await packager({

@@ -191,3 +191,58 @@ test('speaking styles change both visible movement and prosody', () => {
   assert.ok(dramatic.oppositeHand > thoughtful.oppositeHand);
   assert.ok(thoughtful.tilt > .12);
 });
+
+test('ZipVoice starts at a short Chinese clause without adding server requests or splitting numbers', () => {
+  const first = '今天的天气很不错，';
+  const rest = '我们可以一起去公园走走顺便看看湖边的风景。';
+  const text = first + rest;
+  assert.deepEqual(speechSegments(text, text, 'zipvoice'), [
+    { text: first, spokenText: first }, { text: rest, spokenText: rest },
+  ]);
+  for (const provider of ['cosyvoice2', 'gpt-sovits', 'system']) {
+    assert.deepEqual(speechSegments(text, text, provider), [{ text, spokenText: text }]);
+  }
+  for (const line of ['今天的天气很不错，去走走吧。', '请确认这笔费用是1,234,567元并核对金额。',
+    first + '我们可以一起去公园走走顺便看看湖边的风景再去附近的商店买些水果。']) {
+    assert.deepEqual(speechSegments(line, line, 'zipvoice'), [{ text: line, spokenText: line }]);
+  }
+});
+
+test('only matching final speech can consume pending audio and its buffered prefix', async () => {
+  const cache = createSpeechCache();
+  const prefetch = new AbortController();
+  const signal = new AbortController().signal;
+  const release = Promise.withResolvers();
+  const pending = cache.get('第一句。', ['voice'], prefetch.signal, async receive => {
+    receive(Buffer.from('A'), 24000);
+    await release.promise;
+    receive(Buffer.from('B'), 24000);
+    return Buffer.from('AB');
+  }, prefetch);
+  for (const [text, name] of [['变了。', 'voice'], ['第一句。', 'other']]) {
+    const result = await cache.get(text, [name], signal, async () => Buffer.from('new'));
+    assert.equal(result.audio.toString(), 'new');
+  }
+  const heard = [];
+  const playback = cache.get('第一句。', ['voice'], signal, assert.fail, undefined, pcm => heard.push(pcm.toString()));
+  assert.deepEqual(heard, ['A']);
+  release.resolve();
+  await pending;
+  assert.equal((await playback).audio.toString(), 'AB');
+  assert.deepEqual(heard, ['A', 'B']);
+});
+
+test('failed prefetch is retried only before any sound has played', async () => {
+  for (const audible of [false, true]) {
+    const cache = createSpeechCache();
+    const prefetch = new AbortController();
+    const pending = cache.get('测试', [], prefetch.signal, async receive => {
+      if (audible) receive(Buffer.from('prefix'), 24000);
+      throw new Error('interrupted');
+    }, prefetch);
+    const playback = cache.get('测试', [], new AbortController().signal, async () => Buffer.from('retry'), undefined, () => {});
+    await assert.rejects(pending, /interrupted/);
+    if (audible) await assert.rejects(playback, /interrupted/);
+    else assert.equal((await playback).audio.toString(), 'retry');
+  }
+});
