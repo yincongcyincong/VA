@@ -85,8 +85,8 @@ const mime = {
   '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm',
 };
 const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'avatar.js', 'actions.js', 'garment-motion.js',
-  'model-action-presets.js', 'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'grounded-dance-motion.js',
-  'hand-gestures.js', 'footwork.js', 'limb-ik.js',
+  'model-action-presets.js', 'speech-motion.js', 'dialogue-text.js', 'dance-motion.js', 'dance-steps.js', 'grounded-dance-motion.js',
+  'hand-gestures.js', 'hand-rig.js', 'footwork.js', 'limb-ik.js',
   'motion-curves.js', 'motion-rig.js', 'animation-timeline.js',
   'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js', 'i18n.js', 'ui-language.js', 'messages-en.js',
   'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',

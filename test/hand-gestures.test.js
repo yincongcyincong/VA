@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Quaternion, Vector3 } from 'three';
 import { armBindDrop, createHandGestures } from '../desktop/hand-gestures.js';
+import { createWindowsHandGestures } from '../desktop/windows-hand-gestures.js';
 import { compilePerformance, resolvePerformanceAction } from '../desktop/performance-config.js';
 
 const { actions } = compilePerformance({});
@@ -31,9 +32,10 @@ function armsFixture(withTwist = false, options) {
     fingers[side] = { index: joint(wrist, sign * .08, .025), middle: joint(wrist, sign * .08, 0), little: joint(wrist, sign * .07, -.025) };
     fingers[side].indexTip = joint(fingers[side].index, sign * .03, 0);
   }
-  const gestures = createHandGestures(rig, root, (side, finger, segment) =>
+  const createGestures = options?.windows ? createWindowsHandGestures : createHandGestures;
+  const gestures = createGestures(rig, root, (side, finger, segment) =>
     segment === 'Intermediate' ? fingers[side][finger + 'Tip'] : fingers[side][finger]);
-  return { root, rig, fingers, ...gestures, apply(id, elapsed, strength) {
+  return { root, rig, fingers, gestures, ...gestures, apply(id, elapsed, strength) {
     const { animation, seconds } = resolvePerformanceAction(actions[id], {
       modelKey: options?.cover ? 'builtin:VA 封面角色' : undefined,
     });
@@ -162,5 +164,21 @@ test('dance hands follow the forearm through sweeping poses on both sides', () =
     const hand = fingers[side].middle.getWorldPosition(new Vector3()).sub(wrist).normalize();
     assert.ok(hand.angleTo(forearm) < .20, side);
     assert.ok(rig[side + 'Wrist'].quaternion.angleTo(new Quaternion()) < .22, side);
+  }
+});
+
+test('equivalent dance settings produce the same wrist pose on both platforms', () => {
+  const mac = armsFixture(true), win = armsFixture(true, { windows: true });
+  const common = { frequency: 3, phase: .4, flex: .25 };
+  mac.gestures.apply({ ...common, mode: 'follow', roll: .6, restFlex: -.1 }, .7, .8);
+  win.gestures.apply({ ...common, kind: 'dance', forearmRoll: .6, bias: -.1 }, .7, .8);
+  mac.stabilizeWrists(.5);
+  win.stabilizeWrists(.4);
+  for (const side of ['right', 'left']) {
+    for (const joint of ['Elbow', 'Wrist']) {
+      const rotation = mac.rig[side + joint].quaternion;
+      assert.ok(rotation.angleTo(new Quaternion()) > .01);
+      assert.ok(rotation.angleTo(win.rig[side + joint].quaternion) < 1e-7);
+    }
   }
 });

@@ -102,6 +102,8 @@
 
 `dance.ground` 提供接地版轨迹。普通接地舞步配置 `beats`、`lift` 和 `track: {right, left}`。 `bounce` 是额外下蹲幅度。圆形转身可用 `spin: true`，再设置整数 `beats`、转数 `turns`、抬脚高度 `lift` 和脚掌前倾弧度 `pitch`。接地求解器保持支撑脚的位置，身体位移来自支撑脚和重心。需要按绝对路径移动时可使用时间轴的 `root`。
 
+内置舞蹈的节拍、抬脚高度、接地轨迹、下蹲幅度和转身参数统一在 `action-presets.json` 的 `animation.dance.ground` 中编排。Windows 加载时将这些值与 `windows-motion.json` 的 `danceFeet` 默认值合并，再应用单个动作的 `feet` 覆盖。Windows 的转身动作保留静止轨迹，供切换为普通步伐时使用。单个模型和用户的 Windows 覆盖仍使用原有字段。
+
 ### 手部数据
 
 - `mode: "aim"` 用于定位手腕。可指定 `right`、`left`，或用 `mirror` 为双边提供同一份配置，镜像时 X 分量乘以左右符号。目标 `from`（可选 `to`）由 `anchor` 和手臂总长单位的 `offset: [x,y,z]` 定义。锚点可选 `shoulder`、`head`、`center`。 `center` 为双肩中点，可用 `gap` 追加相对于两掌长度的间距。`bend` 指手肘弯曲方向，`fingers`、`palm` 分别控制指尖和掌心朝向。

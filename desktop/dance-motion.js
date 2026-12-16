@@ -1,3 +1,4 @@
+import { sampleTrack } from './dance-steps.js';
 import { actions } from './actions.js';
 import { compileChannels, compileCurve, sampleChannels } from './motion-curves.js';
 
@@ -29,13 +30,7 @@ export function compileDance(dance) {
 
 function danceFeet(steps, beat, lift, strength) {
   function sample(track) {
-    const phase = Math.max(0, beat) % (track.length - 1);
-    const index = Math.floor(phase);
-    const start = track[index], end = track[index + 1], t = phase - index;
-    const ease = t ** 3 * (10 + t * (-15 + 6 * t));
-    const moving = start.some((value, axis) => value !== end[axis] || (steps.accentHeld && value !== 0));
-    const arc = moving ? Math.sin(t * Math.PI) ** 2 : 0;
-    const [x, y, z] = start.map((value, axis) => (value + (end[axis] - value) * ease) * strength);
+    const { position: [x, y, z], arc } = sampleTrack(track, beat, strength, steps.accentHeld);
     return [x, y + arc * lift * strength, z, y * .85 + arc * .17 * strength];
   }
   const right = sample(steps.right);

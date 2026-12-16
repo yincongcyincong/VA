@@ -1,8 +1,8 @@
+import { applyFootBalance, sampleSteps, sampleTurn } from './dance-steps.js';
 import { evaluateMotionExpression } from './motion-expression.js';
 import { prepareWindowsMotion, mergeMotionParameters } from './windows-motion-schema.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
-const ease = value => { const t = clamp(value); return t ** 3 * (10 + t * (-15 + 6 * t)); };
 const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
 const cache = new WeakMap();
 const modelCache = new WeakMap();
@@ -55,41 +55,14 @@ export function sampleWindowsMotion(parameters, elapsed, duration, context = {})
 
 export function sampleWindowsFeet(parameters, progress, strength, strideScale = 1, stance = parameters.stance) {
   if (!parameters.enabled || !strength) return;
-  const { beats, lift, stepPitch, turn } = parameters;
-  const beat = Math.max(0, progress) * beats;
-  const feet = { constraints: parameters };
-  if (parameters.mode === 'turn') {
-    const index = Math.min(beats - 1, Math.floor(beat)), t = Math.min(1, beat - index);
-    const angle = count => turn * ease(count / (beats - 1));
-    feet.heading = {};
-    for (const [side, sign, parity] of [['right', -1, 0], ['left', 1, 1]]) {
-      const moving = index % 2 === parity;
-      const from = angle(Math.max(0, index - (moving ? 1 : 0))), to = moving ? angle(index + 1) : from;
-      const heading = from + (to - from) * ease(t);
-      const arc = moving ? Math.sin(Math.PI * t) ** 2 : 0;
-      feet[side] = [sign * stance * (Math.cos(heading) - 1) * strength,
-        arc * lift * strength, -sign * stance * Math.sin(heading) * strength, arc * stepPitch * strength];
-      feet.heading[side] = heading;
-    }
-  } else {
-    for (const side of ['right', 'left']) {
-      const track = parameters.track[side], phase = beat % (track.length - 1);
-      const index = Math.floor(phase), t = phase - index, start = track[index], end = track[index + 1];
-      const arc = start.some((value, axis) => value !== end[axis]) ? Math.sin(Math.PI * t) ** 2 : 0;
-      const scale = strength * strideScale * parameters.stride;
-      const position = start.map((value, axis) => (value + (end[axis] - value) * ease(t)) * scale);
-      position[1] += arc * lift * scale;
-      feet[side] = [...position, arc * stepPitch * strength];
-    }
-  }
-  const balance = Math.tanh((feet.right[1] - feet.left[1]) / parameters.balanceHeight);
-  const leftLoad = .5 + parameters.balanceWeight * balance, rightLoad = 1 - leftLoad;
-  feet.shift = feet.right[0] * rightLoad + feet.left[0] * leftLoad + parameters.weightShift * balance * strength;
-  feet.advance = parameters.advance * (feet.right[2] * rightLoad + feet.left[2] * leftLoad);
+  const beat = Math.max(0, progress) * parameters.beats;
+  const feet = parameters.mode === 'turn'
+    ? sampleTurn(parameters, beat, stance, strength)
+    : sampleSteps(parameters, beat, strength * strideScale * parameters.stride, strength);
+  feet.constraints = parameters;
+  applyFootBalance(feet, beat, strength, parameters);
   // Turn contacts rotate around the real model pivot in the Windows solver.
   // Do not translate the body using an assumed symmetric stance.
   if (parameters.mode === 'turn') feet.shift = feet.advance = 0;
-  feet.sink = (parameters.sink + parameters.sinkPulse * Math.sin(beat * Math.PI) ** 2 +
-    parameters.bounce * Math.sin(beat * Math.PI / 2) ** 2) * strength;
   return feet;
 }

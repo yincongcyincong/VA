@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Group, Quaternion, Vector3 } from 'three';
 import { actions, danceActions } from '../desktop/actions.js';
+import { groundedDanceMotion } from '../desktop/grounded-dance-motion.js';
 import { createWindowsFootwork } from '../desktop/windows-dance-motion.js';
 import { windowsMotionParameters } from '../desktop/windows-motion-config.js';
 import { sampleWindowsMotion, sampleWindowsFeet } from '../desktop/windows-motion.js';
@@ -106,4 +107,27 @@ test('Windows turns rotate the actual asymmetric foot anchors around the model p
     const actual = rig[side + 'Foot'].getWorldPosition(new Vector3());
     assert.ok(actual.distanceTo(expected) < .001, side + ' lost its actual rest anchor');
   }
+});
+
+test('side steps share contacts while stride scales foot pitch only on the grounded VRM path', () => {
+  const id = 'dance-side', progress = 1 / 32;
+  const mac = groundedDanceMotion(id, actions[id].seconds * progress, 1, .5).feet;
+  const win = sampleWindowsFeet(parameters[id].feet, progress, 1, .5);
+  assert.deepEqual(mac.right, [-.02625, .035625, 0, .06]);
+  assert.deepEqual(win.right, [-.02625, .035625, 0, .09]);
+  assert.deepEqual(mac.left, [0, 0, 0, 0]);
+  assert.deepEqual(win.left, mac.left);
+  assert.equal(win.shift, mac.shift);
+  assert.equal(win.sink, mac.sink);
+});
+
+test('Windows track overrides keep the other foot and leave later playback unchanged', () => {
+  const original = parameters['dance-side'].feet;
+  const custom = windowsMotionParameters('dance-side', {
+    feet: { track: { right: [[0, 0, 0], [-.2, 0, 0], [0, 0, 0]] } },
+  }).feet;
+  const step = feet => sampleWindowsFeet(feet, 1 / 16, 1);
+  assert.equal(step(custom).right[0], -.2);
+  assert.deepEqual(custom.track.left, original.track.left);
+  assert.equal(step(windowsMotionParameters('dance-side').feet).right[0], -.105);
 });
