@@ -1,0 +1,43 @@
+config/windows-motion.json
+  s_bf7744578ed6f4::t_afa847b3368235 191-213,609
+desktop/dance-motion.js
+  s_bf7744578ed6f4::t_5b8f8daa199b17 1,33
+desktop/dance-steps.js
+  s_bf7744578ed6f4::t_16d76b6549c44e 1-50
+desktop/grounded-dance-motion.js
+  s_bf7744578ed6f4::t_4f7f0c75477191 3,5,12-21
+desktop/hand-gestures.js
+  s_bf7744578ed6f4::t_17256b88b0b43e 3-4,36-37,39,68,123,127
+desktop/hand-rig.js
+  s_bf7744578ed6f4::t_3f058716c6dbb6 1-88
+desktop/main.js
+  s_bf7744578ed6f4::t_fe95134982f728 88-89
+desktop/windows-hand-gestures.js
+  s_bf7744578ed6f4::t_ad2e62a8ccb23d 3-4,21,26-30,59
+desktop/windows-motion-config.js
+  s_bf7744578ed6f4::t_7f1de7dffaf095 2,8-19
+desktop/windows-motion.js
+  s_bf7744578ed6f4::t_56d2e8bf41de23 1,58-63
+docs/motion-presets.md
+  s_bf7744578ed6f4::t_01ddff32028d16 105-106
+test/hand-gestures.test.js
+  s_bf7744578ed6f4::t_8c97edab6cb9dc 5,35-36,38,169-184
+test/windows-dance-motion.test.js
+  s_bf7744578ed6f4::t_6a6794a940d970 5,111-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612142132.135",
+  "base_commit_sha": "59d2892883c43ab44f1789fbce3c209eee4c09b8",
+  "prompts": {},
+  "sessions": {
+    "s_bf7744578ed6f4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a277a5-daf6-7881-993b-30962b3c5903",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
