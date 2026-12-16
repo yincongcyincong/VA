@@ -1,0 +1,75 @@
+README.md
+  s_bf7744578ed6f4::t_a2c83725980055 507-513
+README.zh-CN.md
+  s_bf7744578ed6f4::t_ff54716fd6c8bf 575-583,588-592
+desktop/avatar.js
+  s_bf7744578ed6f4::t_4a1b1ceb48cc6f 665-669
+desktop/deepseek-desktop-bridge.mjs
+  s_bf7744578ed6f4::t_41ed55149cc0d4 22,52,97-100,129,152,160-174
+desktop/local-agent.js
+  s_bf7744578ed6f4::t_d9271c9963ea00 239,287-300,304,420,527,545,1011-1019
+desktop/local-reference-tts.js
+  s_bf7744578ed6f4::t_1a9e984d71c9a3 1-141
+desktop/main.js
+  s_bf7744578ed6f4::t_3cf5bccbe90f52 42,115-118,170,494-506,549-579,596-597,605-616,619,623-625,710-712,1290,1295-1296,1478,1484,1499-1502,1561,3273-3274,3459
+desktop/messages-en.js
+  s_bf7744578ed6f4::t_c803a221a9a48a 118-121
+desktop/preload.cjs
+  s_bf7744578ed6f4::t_d4dde4376dc3ae 4-10
+desktop/reference-tts.js
+  s_bf7744578ed6f4::t_2db9134c86b1c1 21,27,40,44-57,63-70,75-96,98-113,116,121,123,125-130,135
+desktop/renderer.js
+  s_bf7744578ed6f4::t_f2f973b5fa3a57 136,139,147-154,158,161-167
+desktop/session-replies.js
+  s_bf7744578ed6f4::t_98843a9ea19227 1,159,165-189,209-210,226,269-275,306,338
+desktop/settings.html
+  s_bf7744578ed6f4::t_bf6d1e67e5c92b 262,265
+desktop/speech-cache.js
+  s_bf7744578ed6f4::t_aa7b90902141aa 6,8,19-53
+desktop/speech.js
+  s_bf7744578ed6f4::t_74522851cbff5b 98,101-102,108-120
+desktop/voice.js
+  s_bf7744578ed6f4::t_d361128e1bdbdc 7,14-47,49-57,59-61,63,67,74-78
+native/cosyvoice2-tts.py
+  s_bf7744578ed6f4::t_ca71b99834b8d4 1-185
+native/gpt-sovits-tts.py
+  s_bf7744578ed6f4::t_f87460a8b2b657 1-113
+native/zipvoice-tts.py
+  s_bf7744578ed6f4::t_5dbf6738b6a388 111-112,115-116
+scripts/benchmark-local-voices.mjs
+  s_bf7744578ed6f4::t_0a3f134bcdfdb3 1-75
+scripts/build.js
+  s_bf7744578ed6f4::t_002d8372777400 37,44
+test/cosyvoice2-stream.py
+  s_bf7744578ed6f4::t_ffe9412c1b894f 1-46
+test/deepseek-integration.test.js
+  s_bf7744578ed6f4::t_bb42461a4492a5 112-113,116,141-144
+test/fixtures/desktop-smoke.mjs
+  s_bf7744578ed6f4::t_6d01ae506cf6f7 827,849-858
+test/gpt-sovits-tts.py
+  s_bf7744578ed6f4::t_73a4991c36de60 1-50
+test/local-reference-tts.test.js
+  s_bf7744578ed6f4::t_65093633f28f92 1-135
+test/session-replies.test.js
+  s_bf7744578ed6f4::t_841faf1322275f 308-367
+test/speech.test.js
+  s_bf7744578ed6f4::t_28466f4cbf47b7 194-248
+test/voice-providers.test.js
+  s_bf7744578ed6f4::t_4e4a7822ab775c 173-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612142132.135",
+  "base_commit_sha": "b19fb9f8bc13fb67d643785e0c196d3544b71ab2",
+  "prompts": {},
+  "sessions": {
+    "s_bf7744578ed6f4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a277a5-daf6-7881-993b-30962b3c5903",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
