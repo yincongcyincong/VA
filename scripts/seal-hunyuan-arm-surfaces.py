@@ -36,7 +36,6 @@ def boundary_cycles(faces):
             current = following
             if current == start:
                 break
-        # Separate loops touching at a vertex; do not fan across a figure eight.
         while len(walk) > 1:
             seen = {}
             for index, vertex in enumerate(walk):
@@ -53,7 +52,6 @@ def boundary_cycles(faces):
 
 
 def connect_rings(points, first, second):
-    """Join the actual boundary cycles, retaining their topological order."""
     def ordered(loop):
         loop = np.asarray(loop)
         uv = points[loop, 1:]
@@ -83,7 +81,6 @@ def connect_rings(points, first, second):
 
 
 def triangulate_loop(points, loop):
-    """Ear-clip a small boundary in its best-fit plane, preserving every edge."""
     xyz = points[loop]
     _, _, basis = np.linalg.svd(xyz - xyz.mean(0), full_matrices=False)
     uv = (xyz - xyz.mean(0)) @ basis[:2].T
@@ -133,22 +130,18 @@ def seal(asset):
     positions = np.vstack([part['POSITION'] for part in attrs])
     original_faces = np.vstack([part + offset for part, offset in zip(faces, offsets)])
     owners = np.concatenate([np.full(len(part), i) for i, part in enumerate(faces)])
-    # A micrometre weld joins UV/color duplicates without smoothing the model.
     _, first, welded = np.unique(np.round(positions.astype(float), 6), axis=0, return_index=True, return_inverse=True)
     points = positions[first]
     welded_faces = welded[original_faces]
     keep = ((welded_faces[:, 0] != welded_faces[:, 1]) & (welded_faces[:, 1] != welded_faces[:, 2])
             & (welded_faces[:, 2] != welded_faces[:, 0]))
     selected = np.flatnonzero(keep)
-    # The previous bridge sorted all cut vertices by angle, mixing separate
-    # boundary loops. Remove that strip before joining the true contour cycles.
     seam_x = np.abs(positions[original_faces, 0])
     old_bridge = ((seam_x.min(1) < .09) & (seam_x.max(1) > .09)
                   & (positions[original_faces, 1].min(1) > .65))
     selected = selected[~old_bridge[selected]]
     _, unique = np.unique(np.sort(welded_faces[selected], axis=1), axis=0, return_index=True)
     selected = selected[np.sort(unique)]
-    # Discard the surplus, smallest bridge faces at over-subscribed edges.
     for _ in range(20):
         current = welded_faces[selected]
         _, _, inverse, counts = edge_data(current)
@@ -200,8 +193,6 @@ def seal(asset):
     reversed_faces = np.any(closed.faces[:len(selected)] != current, axis=1)
     corrected[reversed_faces] = corrected[reversed_faces, ::-1]
     result = [corrected[owners[selected] == i] - offsets[i] for i in range(3)]
-    # New cap corners reuse boundary positions and skin weights exactly.
-    # Color-only arm materials let a cap cross the torso UV seam safely.
     maps = []
     for i, part in enumerate(attrs):
         mapping = {}
@@ -234,7 +225,6 @@ def seal(asset):
     for i, (primitive, part) in enumerate(zip(primitives, attrs)):
         if new_faces[i]:
             result[i] = np.vstack([result[i], np.asarray(new_faces[i])])
-        # Canonicalise every duplicated point, including appended cap corners.
         count = offsets[i + 1] - offsets[i]
         point_ids = np.empty(len(part['POSITION']), dtype=int)
         point_ids[:count] = welded[offsets[i]:offsets[i + 1]]

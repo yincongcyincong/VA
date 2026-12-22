@@ -1,4 +1,3 @@
-// Keep capture in Chromium so its echo canceller can use VA's playback as a reference.
 export function createAgentMicrophone({ write, lost }) {
   let current;
 
@@ -47,7 +46,6 @@ export function createAgentMicrophone({ write, lost }) {
         input.worklet.port.onmessage = event => {
           if (current === input) write(id, event.data);
         };
-        // The worklet outputs silence. Only the echo-cancelled PCM goes to recognition.
         source.connect(input.worklet).connect(input.context.destination);
         await input.context.resume();
         if (current !== input) return false;

@@ -2,7 +2,7 @@
 
 ## 当前模型与动作
 
-- **封面角色和 AI 娘模型**随 Windows 便携包提供。腿部绑定姿态、鞋底与衣物蒙皮、封面贴图、DeepSeek 脸部和口腔材质的修正写在两端共用的 VRM 中。[模型与署名](assets/models/ATTRIBUTION.md)
+- **Windows 便携包只内置 VA 封面角色**。在模型库中选择 AI 娘等可选角色时，VA 会从 [VA-models](https://github.com/yincongcyincong/VA-models) 下载模型，校验后缓存在本机。腿部绑定姿态、鞋底与衣物蒙皮、封面贴图、DeepSeek 脸部和口腔材质的修正写在两端共用的 VRM 中。[模型与署名](assets/models/ATTRIBUTION.md)
 - **DeepSeek 其他形象**可在模型库中下载泳装和珍珠白蕾丝混元 V3。保留原头、头发、表情、口腔、鲸尾和可活动的手部。[V3 预览与制作参数](https://github.com/yincongcyincong/VA-models/tree/main/assets/optional-models/deepseek-hunyuan-v3)
 - **站姿和舞蹈**使用可配置的动作参数。默认待机双臂向两侧自然下垂。伸懒腰会抬起双臂，双脚保持落地。全部 10 种内置舞蹈（含 `dance`）使用双腿交替落脚，转身逐步换脚，停止或播完后过渡回待机。适用范围取决于模型的腿部骨骼。
 - **按模型调参**时只改 `config/model-actions/` 中对应角色的文件。Windows 的手部目标、脚步轨迹和屈膝约束写在 `windows`，额外步幅倍率写在 `windowsStride`。本机调整仍可通过设置、CLI 或 MCP 写入 `performance.json`，Windows 专属参数使用 `actions.<编号>.parameters`。[角色配置索引](config/model-actions/index.json) · [完整动作参数](docs/agent-custom-actions.md#windows-完整动作参数)
@@ -16,7 +16,11 @@
 ```powershell
 node bin/va.js config set voice '{"recognition":{"language":"en-US"}}' --json
 node bin/va.js config run system-captions-status --json
-# 只有用户明确要求转写系统声音时才启动：
+```
+
+只有在用户明确同意转写默认扬声器播放的全部声音后，才运行下面的启动命令。转写结束时执行停止命令。
+
+```powershell
 node bin/va.js config run system-captions-start '{"language":"zh-CN","translateTo":""}' --json
 node bin/va.js config run system-captions-stop --json
 ```
@@ -109,8 +113,6 @@ Windows 修复包位于 `build/deepseek-release/VA-win32-x64/VA.exe`，已正常
 ## 全部 AI 娘的本机可用性（2026-11-26）
 
 远程同步后的 10 款 VRM（DeepSeek、Claude、GPT、Gemini、GLM、Grok、Qwen、Kimi、MiniMax、豆包）均已在当前 VA 渲染器逐个加载检测通过，没有纹理警告，均报告骨骼、口型及 22 种动作信息。此为实际模型加载与能力检测，没有逐个执行全部动作。检测前后当前角色保持不变，详细结果在本机 `build/windows-ai-girls-check.json`。
-
-Windows 新版安装包只内置 VA 封面角色。在模型库选择其他角色时，VA 会从独立仓库下载并缓存模型。
 
 ## ZipVoice 长回复回退系统音色（2026-11-26）
 

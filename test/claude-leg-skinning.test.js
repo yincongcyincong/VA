@@ -90,7 +90,6 @@ for (const platform of ['win32', 'darwin']) test(`Claude calf skin follows its s
   assert.ok(maximumBend < (platform === 'win32' ? 35.1 : 42), 'knees must not fold into a deep squat');
   assert.ok(supportBend < (platform === 'win32' ? 20 : 39), 'support leg must remain gently bent');
   assert.ok(Object.values(maximumLift).every(height => height > footwork.legLength * .004), 'both feet must still lift');
-  // The limb solver reserves 0.5% reach; keep retargeting error below 1% of a leg.
   assert.ok(contactError < .01, 'foot contact error ' + contactError + ': ' + JSON.stringify(worstContact));
   t.diagnostic(`max knee ${maximumBend.toFixed(1)}°, support ${supportBend.toFixed(1)}°, contact error ${contactError.toFixed(5)} leg lengths`);
 });

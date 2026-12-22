@@ -35,7 +35,6 @@ def blend_skin(j, w, amount):
     return (best, ww)
 
 def clip_surface(attrs, faces, sign, seam, inside, arm_only=False):
-    """Clip the upper-body arm component while interpolating UVs and skin weights. The 0.65 height limit leaves the separate hips and legs untouched."""
     arrays = {k: [q.copy() for q in asset] for k, asset in attrs.items()}
     out = []
     cache = {}
@@ -74,7 +73,6 @@ def clip_surface(attrs, faces, sign, seam, inside, arm_only=False):
     return ({k: np.asarray(asset)[used] for k, asset in arrays.items()}, remap[faces])
 
 def boundary_ring(attrs, sign, seam):
-    """Return welded boundary samples; UV seam duplicates retain their original attributes."""
     p = attrs['POSITION']
     ids = np.flatnonzero((abs(p[:, 0] - sign * seam) < 1e-06) & (p[:, 1] > 0.65))
     _, unique = np.unique(np.round(p[ids], 7), axis=0, return_index=True)
@@ -88,7 +86,6 @@ def ordered_ring(attrs, ids, center):
     return (ids[order], angle[order])
 
 def sample_ring(attrs, ids, angles, theta):
-    """Interpolate the donor cross section by angle, including its bone weights."""
     inds = np.searchsorted(angles, theta, side='right') % len(ids)
     prev = (inds - 1) % len(ids)
     left = angles[prev]
@@ -114,7 +111,6 @@ def recompute_normals(attrs, faces):
     attrs['NORMAL'] = np.asarray(mesh.vertex_normals)[near]
 
 def repair(source_path, output_path, outfit='swimwear'):
-    """Graft the original articulated arms onto the generated swimwear torso. All coordinates are in this V3 export's bind space. Shoulder rings share positions and skin weights across primitives, so both players animate the same sealed surface."""
     if output_path.exists():
         raise FileExistsError(output_path)
     asset = assembly.reference.Glb(source_path.read_bytes())

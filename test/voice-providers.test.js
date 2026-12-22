@@ -8,7 +8,6 @@ import { createZipVoice, zipVoiceReference } from '../desktop/zipvoice-tts.js';
 import { prepareReferenceVoice, referenceSpeech } from '../desktop/reference-tts.js';
 import { pcmToWav } from '../desktop/speech.js';
 
-// Run the mock interpreter with Node explicitly; Windows cannot execute shebang files.
 const mockInterpreter = { launch: (file, args, options) => spawn(process.execPath, [file, ...args], options) };
 
 function chunks(...parts) {

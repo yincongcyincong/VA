@@ -18,12 +18,9 @@ if (root.endsWith('.asar')) {
   Object.defineProperty(process, 'resourcesPath', { value: dirname(root) });
 }
 const data = join(profile, 'VA Desktop');
-// Keep the real named-pipe endpoint file in the fixture's disposable profile.
 process.env.APPDATA = profile;
 app.commandLine.appendSwitch('use-fake-device-for-media-stream');
 app.commandLine.appendSwitch('mute-audio');
-// Windows can become ready while the isolated profile is being written.
-// Register the production scheme before that point, then verify main's registration.
 const schemes = [{ scheme: 'va-app', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true,
 } }];
@@ -64,8 +61,6 @@ async function verify() {
   const remoteModels = pathToFileURL(join(root, 'desktop/remote-models.js')).href;
   const catalog = JSON.parse(await readFile(join(root, 'config/model-catalog.json'), 'utf8'));
   const galleryModel = catalog.models.find(model => model.id === '03_GPT_V2');
-  // Keep desktop checks offline while exercising the real download, checksum,
-  // cache and renderer path. Use the external avatar when it is available.
   const galleryBytes = await readFile(process.env.VA_MODEL_ASSETS
     ? join(process.env.VA_MODEL_ASSETS, galleryModel.file) : join(root, 'assets/models/VA Cover.vrm'));
   const galleryDigest = createHash('sha256').update(galleryBytes).digest('hex');
@@ -100,7 +95,6 @@ async function verify() {
       return server;
     }
   `);
-  // Exercise renderer playback without invoking SAPI, a microphone or a model service.
   const speechStub = 'data:text/javascript,' + encodeURIComponent(`
     export * from ${JSON.stringify(speech + '?original')};
     export const requests = [];
@@ -234,7 +228,6 @@ async function verify() {
   assert.equal(acting.speechPerformance.id, spoken.id);
   const controls = await until(() => BrowserWindow.getAllWindows().find(window =>
     window.webContents.getURL() === 'va-app://desktop/controls.html'), 'controls');
-  // Fractional Windows display scaling may round a DIP by one pixel.
   assert.ok(Math.abs(controls.getBounds().height - 60) <= 1);
   await controls.webContents.executeJavaScript("document.getElementById('stop-speaking').click()");
   await until(async () => {
@@ -245,8 +238,6 @@ async function verify() {
   await command({ type: 'stop' });
   assert.equal((await command({ type: 'status' })).performance, null);
 
-  // Every Windows dance runs through the real renderer and planted-foot path.
-  // Optional captures also exercise the user's model inside this isolated profile.
   const { actions, danceActions } = await import(pathToFileURL(join(root, 'desktop/actions.js')).href);
   const originalModel = (await command({ type: 'status' })).model.path;
   if (process.env.VA_TEST_DANCE_MODEL) await command({ type: 'model', path: process.env.VA_TEST_DANCE_MODEL });
@@ -273,8 +264,6 @@ async function verify() {
   }
   if (process.env.VA_TEST_DANCE_MODEL) await command({ type: 'model', path: originalModel });
 
-  // Parameter patches travel through the same CLI/MCP handler, persistence,
-  // reload and renderer path as user edits, without changing a real profile.
   const performancePath = join(data, 'performance.json');
   const savedPerformance = await readFile(performancePath, 'utf8');
   const configureMotion = value => command({ type: 'configuration', operation: 'set', target: 'actions', value });
@@ -297,8 +286,6 @@ async function verify() {
   await writeFile(performancePath, savedPerformance);
   await command({ type: 'actions', reload: true });
 
-  // Exercise the Windows model settings and real dance/pause lifecycle with
-  // classification events; audio stays synthetic and no hardware is opened.
   await command({ type: 'configuration', operation: 'set', target: 'agent', value: { mode: 'astrbot' } });
   await assert.rejects(command({ type: 'configuration', operation: 'set', target: 'desktop', value: { musicDance: true } }), { code: 'MUSIC_SETUP' });
   await command({ type: 'configuration', operation: 'set', target: 'voice', value: {
@@ -413,8 +400,6 @@ async function verify() {
     await client.close();
   }
 
-  // A real custom Agent calls the real named pipe before returning its final
-  // reply. Verify renderer playback acknowledgement suppresses the second TTS.
   const speechModule = await import(speechStub);
   const replyAgent = join(profile, 'reply-agent.cjs');
   const reply = '测试完成。';
@@ -445,8 +430,6 @@ async function verify() {
   await until(() => playedReplies.length === 2, 'normal reply narration');
   await command({ type: 'stop' });
 
-  // Windows must decode imported recordings to mono 16 kHz WAV before passing
-  // them to its native recognizer. No microphone or external TTS is involved.
   const referencePath = join(profile, '参考录音.wav');
   const { pcmToWav } = await import(speech + '?original');
   await writeFile(referencePath, pcmToWav([Buffer.alloc(4800)], 4800, 24_000));

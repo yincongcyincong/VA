@@ -1,4 +1,3 @@
-// Keep the original multiplication order for each sampler's floating-point rounding.
 export const stepEase = (t, cube = t ** 3) => cube * (10 + t * (-15 + 6 * t));
 
 export function sampleTrack(track, beat, scale, accentHeld = false, ease = stepEase) {

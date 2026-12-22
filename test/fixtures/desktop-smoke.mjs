@@ -44,10 +44,8 @@ async function prepare() {
     mode: 'local', localAgent: { provider: 'claude', claude: { command: join(profile, 'missing-claude') } },
   }));
 
-  // Reuse the actual main process and renderer while isolating the machine-wide control socket.
   const entry = pathToFileURL(join(root, 'desktop', 'main.js')).href;
   const control = pathToFileURL(join(root, 'lib', 'control.js')).href;
-  // Scope the real socket to the fixture. The CLI and MCP subprocesses use the same path hook.
   const controlDir = process.env.VA_TEST_CONTROL_DIR;
   await chmod(controlDir, 0o700);
   const testPath = 'data:text/javascript,' + encodeURIComponent(`
@@ -83,7 +81,6 @@ async function prepare() {
   } });
   const channel = await import(controlStub);
 
-  // Simulate the speech helper at the OS boundary without opening the microphone.
   const microphone = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough() });
   let stops = 0;
   microphone.kill = () => { stops++; };
@@ -322,7 +319,6 @@ async function prepare() {
     await assert.rejects(settingsScript("window.va.settings({ theme: 'sakura', screenInterval: 11 })"), /请选择/u);
     assert.deepEqual(await getDesktop(), original);
 
-    // The slider previews the native size. Another settings write must only persist committed values.
     await settingsScript(`{
       const slider = document.querySelector('#scale');
       slider.value = 79;
@@ -453,7 +449,6 @@ async function prepare() {
     try {
       await waitFor(() => Promise.race([promptWrite.promise.then(() => true), delay(25, false)]), 'the paused role prompt write');
       secondTransition = command({ type: 'integration', mode: 'local' });
-      // A later switch must not write its configuration while the first transition is still active.
       await delay(100);
       assert.equal(JSON.parse(await readFile(join(data, 'agent.json'), 'utf8')).mode, 'astrbot');
     } finally {
@@ -1014,7 +1009,6 @@ function fail(error) {
 
 try {
   const verify = await prepare();
-  // Electron emits ready only after the entry module has finished evaluating.
   void verify().then(() => app.exit(0), fail);
 } catch (error) {
   fail(error);

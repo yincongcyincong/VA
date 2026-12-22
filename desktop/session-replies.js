@@ -162,8 +162,6 @@ export function createSessionReplies({ present, prepare, paused = () => false, o
   const bindingFences = new Map();
   const tracking = state => sessions.get(state.scope) === state;
 
-  // Wake up on a new reply without polling idle sessions more often. Keep the
-  // timer as a fallback for file replacement and filesystems without events.
   function watchSession(state) {
     if (state.watcher || state.watchFailed) return;
     try {

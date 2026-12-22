@@ -20,6 +20,5 @@ export function groundedDanceMotion(action, elapsed, strength, strideScale = 1, 
   applyFootBalance(feet, beat, strength, routine);
   const yaw = routine.spin ? turn * ease(clamp(elapsed / duration))
     : Math.max(-.30, Math.min(.30, pose.yaw));
-  // Pelvis movement now comes from support-foot loading, never free x/y drift.
   return { ...pose, x: 0, y: 0, yaw, feet };
 }

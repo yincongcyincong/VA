@@ -100,7 +100,6 @@ export function createLocalReferenceVoice(provider, directory, script, { launch 
               wave.copy(pcm, 0, 44);
             }
             chunks.push(pcm);
-            // Keep extra audio in reserve when inference is slower than playback.
             const seconds = size / (2 * rate);
             const speed = seconds / Math.max(.001, frame.elapsed);
             const reserve = provider === 'gpt-sovits'

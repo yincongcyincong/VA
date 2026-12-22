@@ -1,6 +1,6 @@
 # VA Agent 使用指南
 
-VA 是 macOS 上的 3D 桌面角色。Agent 可以通过本机 CLI 或 MCP 查询状态、控制角色、拍照和修改配置。通过 AstrBot 或 OpenClaw 接入时，机器人负责频道对话，VA 根据绑定目标展示回复和执行动作。
+VA 是运行在 macOS 和 Windows 上的 3D 桌面角色应用。Agent 可以通过本机 CLI 或 MCP 查询状态、控制角色、拍照和修改配置。通过 AstrBot 或 OpenClaw 接入时，机器人负责频道对话，VA 根据绑定目标展示回复和执行动作。
 
 ## 启动和检查
 

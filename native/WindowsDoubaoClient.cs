@@ -10,8 +10,6 @@ using System.Web.Script.Serialization;
 using System.Windows.Automation;
 using System.Windows.Forms;
 
-// Windows-only client adapter. It uses public accessibility patterns, never
-// reads Doubao's profile, cookies, database or authentication information.
 public static class WindowsDoubaoClient {
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 4000000 };
     const string NewChatUrl = "chrome://doubao-chat/chat";
@@ -104,7 +102,6 @@ public static class WindowsDoubaoClient {
         var chats = snapshots.Where(s => s.url.Length > 0).ToArray();
         if (chats.Length == 1) return chats[0];
         if (chats.Length > 1) throw new ClientError("CLIENT_ROUTE", "检测到多个豆包聊天窗口，请只保留一个需要绑定的窗口。");
-        // Return a readable snapshot for login/page diagnostics.
         return snapshots.OrderByDescending(s => s.nodes.Count).First();
     }
     static string Normalize(string text) { return Regex.Replace(text ?? "", @"\s+", " ").Trim(); }
@@ -135,9 +132,6 @@ public static class WindowsDoubaoClient {
     }
     static Node SendButton(Snapshot snapshot, Node composer) {
         var current = snapshot.nodes.FirstOrDefault(n => n.key == composer.key);
-        // Current Windows Doubao exposes the send arrow as an unnamed Invoke
-        // button. Limit fallback to the nearest composer toolbar and require
-        // exactly one candidate; never use a page-wide button index or point.
         for (int level = 0; current != null && current.parent >= 0 && level < 3; level++) {
             var scope = snapshot.nodes[current.parent];
             if (scope.kind == "Document" || scope.kind == "Window") break;

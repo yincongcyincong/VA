@@ -14,7 +14,7 @@ export function callWindowsDoubaoHelper(binary, command, { run = execFile } = {}
         ? '读取 Windows 豆包窗口超时，请打开绑定的聊天后重试。'
         : '无法启动 Windows 豆包助手，请重新构建 Windows 版 VA。'));
       let result;
-      try { result = JSON.parse(stdout); } catch { /* Report an invalid helper response below. */ }
+      try { result = JSON.parse(stdout); } catch {}
       if (!result?.ok) reject(fail(result?.code ?? 'CLIENT_HELPER', result?.message ?? 'Windows 豆包助手返回了无效数据。'));
       else resolve(result.data);
     });
@@ -54,9 +54,6 @@ export function parseWindowsDoubaoSnapshot(snapshot) {
     const parent = byId.get(prior.parent);
     if (!parent) break;
     const preceding = (children.get(parent.id) ?? []).slice(0, (children.get(parent.id) ?? []).findIndex(node => node.id === prior.id));
-    // Windows Chromium flattens consecutive chat turns into one parent. Walk
-    // back only across this answer's content, stopping at the prior controls;
-    // collecting all preceding siblings would read prompts and old answers.
     const parts = [];
     for (const node of preceding.toReversed()) {
       const boundary = node.kind === 'Button' || (node.kind === 'Group' && node.invoke);
@@ -113,8 +110,6 @@ export function createWindowsDoubaoRequest(binary, { request = command => callWi
       ...(firstMessage && { text: command.text }) });
     const current = parseWindowsDoubaoSnapshot(snapshot);
     if (command.route && command.route !== current.route) {
-      // Adopt a newly assigned URL only in the same window with the exact
-      // first message visible. A different chat must never inherit a binding.
       const normalize = text => text.replace(/\s+/gu, ' ').trim();
       const sameWindow = current.route === command.route + '/' + chatURL.exec(snapshot.url)?.[1];
       const matches = snapshot.nodes.some(node => node.kind === 'Text' &&

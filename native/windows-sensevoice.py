@@ -1,4 +1,3 @@
-"""Local SenseVoice + Silero VAD. Capture is opt-in, PCM stays in memory."""
 import argparse
 import base64
 import json
@@ -48,8 +47,6 @@ def drain_segments(recognizer, vad, microphone=False, continuous=False):
 
 def listen_agent_pcm(recognizer, vad, np):
     emit({'type': 'ready', 'message': 'SenseVoice 正在监听麦克风，说完后自动发送。'})
-    # SenseVoice decodes complete buffers. Sample an early window while Silero
-    # detects speech so VA can stop playback before the final silence boundary.
     window = []
     blocks = 0
     previous = ''
@@ -105,7 +102,6 @@ def main():
             if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, 16000):
                 raise ValueError('测试文件需为 16 kHz 单声道 PCM16 WAV。')
             samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype='<i2').astype(np.float32) / 32768
-        # Exercise the same VAD and utterance decoding used by live capture.
         for offset in range(0, len(samples), 512):
             block = samples[offset:offset + 512]
             vad.accept_waveform(np.pad(block, (0, 512 - len(block))))

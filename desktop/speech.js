@@ -105,12 +105,10 @@ export function speechSegments(text, dialogue, provider) {
   const lead = firstSentence.trimEnd().length;
   let firstEnd = lead >= 8 && lead <= 24 && firstSentence.length < dialogue.length
     ? firstSentence.length : 0;
-  // Start local synthesis at a natural pause while the rest can be prepared during playback.
   if (shortLead && lead > 16) {
     for (const pause of firstSentence.matchAll(/[，；]|,(?!\d)/gu)) {
       if (pause.index >= 16) break;
       const opening = voiceText(firstSentence.slice(0, pause.index + 1));
-      // Avoid making the next chunk too long to synthesize while the opening plays.
       if (opening.length < 9 || lead - pause.index - 1 > opening.length * 2.5) continue;
       if (voiceText(dialogue.slice(pause.index + 1)).length >= 8) {
         firstEnd = pause.index + 1;
@@ -138,7 +136,6 @@ export function speechSegments(text, dialogue, provider) {
   for (const { segment } of sentenceBoundaries.segment(dialogue.slice(firstEnd))) {
     pending += segment;
     const sentence = pending.trim();
-    // Group very short interjections with the next sentence for continuous prosody.
     const words = voiceText(sentence);
     if (words.length >= 8) {
       segments.push({ text: sentence, spokenText: words });

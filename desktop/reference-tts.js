@@ -41,8 +41,6 @@ export function speechLanguage(text) {
   return /[A-Za-z]/u.test(text) && !/\p{Script=Han}/u.test(text) ? 'en' : 'zh';
 }
 
-// GPT-SoVITS API v2 sends one WAV header with an empty data chunk, then raw PCM.
-// Other WAV layouts stay on the full-file decoder path.
 function streamFormat(header) {
   if (header.toString('ascii', 0, 4) !== 'RIFF' || header.toString('ascii', 8, 16) !== 'WAVEfmt ' ||
       header.readUInt32LE(16) !== 16 || header.readUInt16LE(20) !== 1 || header.readUInt16LE(22) !== 1 ||
@@ -60,8 +58,6 @@ async function readAudio(response, provider, volume, onPcm) {
     await response.body?.cancel();
     throw new Error('Invalid audio content type');
   }
-  // A server returning a complete file in one packet gains nothing from
-  // progressive playback. Keep its exact decoded duration for animation.
   const contentLength = Number(response.headers.get('content-length'));
   const cosy = provider === 'cosyvoice2';
   const chunks = [];
@@ -85,7 +81,6 @@ async function readAudio(response, provider, volume, onPcm) {
       pending = [header.subarray(44)];
       buffered -= 44;
     }
-    // Buffer 200 ms before starting, then batch small network packets.
     if (buffered < format.rate * (sent ? .1 : .4)) continue;
     const count = Math.min(buffered & ~1, format.size ? format.size - sent : Infinity);
     if (!count) continue;

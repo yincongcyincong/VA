@@ -65,7 +65,7 @@ test('barge-in filters echoed text, stops on a partial and only sends the final 
   assert.deepEqual(sent, []);
   voice.setPlayback(false);
   mic.emitLine({ type: 'user-partial', text: '等等换个' });
-  mic.emitLine({ type: 'user-input', text: '桌面角色' }); // trailing echo
+  mic.emitLine({ type: 'user-input', text: '桌面角色' });
   assert.deepEqual(sent, []);
   mic.emitLine({ type: 'user-input', text: '等等，换个话题' });
   assert.equal(voice.state().interrupting, false);

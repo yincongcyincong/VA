@@ -1,4 +1,3 @@
-"""Apply a recorded local fix for integer grid coordinates in Hunyuan's hierarchy."""
 import hashlib
 import json
 import os

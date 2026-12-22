@@ -111,7 +111,6 @@ export function createAgentVoice({
     }
     const words = normalize(text);
     if (!words) return;
-    // A recognizer can finalize speaker echo several seconds after playback ended.
     if ((playing || Date.now() < echoUntil) && spoken.includes(words)) return;
     if (playing || interrupted) {
       if (!final && words.length < (/\p{Script=Han}/u.test(words) ? 2 : 3)) return;

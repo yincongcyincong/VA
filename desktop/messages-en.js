@@ -209,7 +209,6 @@ export const english = {
   '已保存麦克风识别语言。': 'Microphone language saved.',
   '请选择支持的麦克风识别语言。': 'Choose a supported microphone language.',
 
-  // Menus and file dialogs.
   '智能体接入…': 'Agent Integration…',
   '停止 Agent 语音输入': 'Stop microphone input',
   '动作…': 'Actions…',
@@ -231,7 +230,6 @@ export const english = {
   '选择解压后的 AI 娘全家桶目录': 'Choose the extracted model pack folder',
   '选择参考录音': 'Choose reference audio',
 
-  // Built-in action and voice style names.
   '舞蹈': 'Dance',
   '说话': 'Speaking',
   '问候': 'Greetings',
@@ -271,7 +269,6 @@ export const english = {
   '轻声思考': 'Thoughtful',
   '舞台演说': 'Dramatic',
 
-  // Settings feedback and model details.
   '、': ', ',
   '无': 'None',
   '动画片段': 'Animation clips',
@@ -356,7 +353,6 @@ export const english = {
   '保存音乐模型设置': 'Save music detection settings',
   '检查模型': 'Check model',
 
-  // Agent integration and connection status.
   '已识别麦克风输入': 'Microphone input transcribed',
   '正在发送': 'Sending',
   '已交给 Agent，等待回复': 'Sent to the agent · Waiting for a reply',
@@ -453,7 +449,6 @@ export const english = {
   '好呀，跳给你看！': 'Here comes a dance!',
   '好呀，跳 {0} 段给你看！': 'Here come {0} dances!',
 
-  // Built-in diagnostic, speech recognition, and caption messages.
   '桌面角色已就绪。': 'The desktop avatar is ready.',
   '角色加载失败。请在「桌面角色」检测或更换模型。': 'The avatar failed to load. Check or change the model under Desktop Avatar.',
   '角色仍在加载。': 'The avatar is still loading.',
@@ -515,7 +510,6 @@ export const english = {
   '音乐模型或 Python 依赖无法加载，请按安装命令修复。':
     'The music model or Python dependencies could not load. Run the setup command to repair them.',
 
-  // Prompts sent to agents and voice integrations. Keep CLI commands and IDs stable.
   '本轮默认用简体中文回复。只有用户明确要求其他语言时才切换。以这条最新要求为准。':
     'Reply in English for this turn unless the user explicitly requests another language. This current instruction takes precedence over earlier language settings.',
   '用户消息：': 'User message:',

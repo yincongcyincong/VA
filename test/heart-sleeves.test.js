@@ -55,7 +55,6 @@ function sleeveEdges(vrm, mesh, checkDrape) {
       weight(start, cuff.hand) + weight(end, cuff.hand) > .2 &&
       weight(start, cuff.arm) + weight(end, cuff.arm) > .2);
     const bindLength = a.distanceTo(b);
-    // A long panel can span the cuff and hips in a single triangle.
     const drape = checkDrape && bindLength > .06 && Math.max(armWeight(start), armWeight(end)) > .06;
     if (cuff || drape) edges.push({ start, end, bindLength, cuff, drape });
   }

@@ -14,9 +14,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vrm_avatar import bake_t_pose, configure_vrm, export_vrm, orient_front, set_active
 
 
-# Landmarks on 400 × 600 orthographic views, with 1.12 units of vertical coverage.
-# Each body gives the center, the lateral offsets/rows of the arm and leg joints,
-# and the pelvis row. DeepSeek uses the armature supplied by the source pack.
 PROFILES = {
     '01_DeepSeek_V7': ('DeepSeek', None, ((185, 98), (212, 98), (198, 115))),
     '02_Claude_V3': ('Claude', (199, ((44, 147), (78, 207), (104, 260), (128, 290)),
@@ -41,7 +38,6 @@ PROFILES = {
 
 PIXEL = 1.12 / 600
 VOWELS = {'aa': (5.5, 4.6), 'ih': (6.0, 2.2), 'ou': (3.5, 3.7), 'ee': (6.4, 2.5), 'oh': (4.3, 4.7)}
-# Side-view columns disambiguate arms that overlap hair, wings or fabric in the front view.
 ARM_SIDE_COLUMNS = {
     'GPT': (259, 257, 260, 264),
     'GLM': (222, 222, 228, 228),
@@ -164,8 +160,6 @@ def skin_mesh(mesh, rig, automatic_weights=False):
     for side in ('Left', 'Right'):
         arms = [side + part for part in ('Shoulder', 'Arm', 'ForeArm', 'Hand')]
         upper, lower, hand = [distance(name) for name in arms[1:]]
-        # Isolate the sleeves and hands before blending. A dress can extend
-        # laterally beyond a wrist but should follow the pelvis.
         arm = np.maximum.reduce([smooth((.065 - upper) / .033), smooth((.060 - lower) / .033),
                                  smooth((.040 - hand) / .022)])
         arm *= smooth((head - height + .026) / .045)
@@ -193,7 +187,6 @@ def skin_mesh(mesh, rig, automatic_weights=False):
         weights.update(distribute(legs, leg))
         remaining -= leg
 
-    # Below the waist, cloth stays on the pelvis when outside either leg.
     torso = smooth((height - pelvis + .025) / .10) * remaining
     weights['Hips'] = remaining - torso
     skull = smooth((height - head + .018) / .039) * torso
@@ -279,8 +272,6 @@ def face_features(mesh, rig, vrm, landmarks, center_height):
     for name, (width, height) in VOWELS.items():
         expression(name, (0, 0), (width - 5) / 12, height / 9)
 
-    # The scanned lips are a continuous surface. Add a thin mouth interior that
-    # follows that surface and is driven by the same mouth-shape weights.
     cy, cz = (mouth[0] - 200) * PIXEL, center_height + (300 - mouth[1]) * PIXEL
     center_depth = next(depth_hits(tree, cy, cz))
     circle = [(0, 0)] + [(cos(i * pi / 12), sin(i * pi / 12)) for i in range(24)]

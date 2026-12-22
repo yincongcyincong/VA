@@ -184,7 +184,6 @@ export function prepareWindowsMotion(profile, path = 'parameters', modelOverride
       speechNames.add(key);
     }
   }
-  // Speech signals are ordered; forward references are rejected here.
   if (!object(speech.signals) || Object.keys(speech.signals).length > 32) fail(path + '.speech.signals', '说话信号表无效');
   const speechSignals = [];
   for (const [key, expression] of Object.entries(speech.signals)) {

@@ -5,7 +5,6 @@ import { mergeMotionParameters, prepareWindowsMotion } from './windows-motion-sc
 
 const template = JSON.parse(readFileSync(new URL('../config/windows-motion.json', import.meta.url), 'utf8'));
 
-// Resolve built-in choreography before applying model and user overrides.
 for (const [id, motion] of Object.entries(template.motions)) {
   const ground = presets.actions[id]?.animation?.dance?.ground;
   if (!ground) continue;

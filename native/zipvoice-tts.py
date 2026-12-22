@@ -1,5 +1,3 @@
-"""Keep the ZipVoice model loaded and synthesize WAV audio locally."""
-
 from array import array
 from base64 import b64encode
 from functools import lru_cache
@@ -78,7 +76,6 @@ def read_reference_wave(path):
 
 @lru_cache(maxsize=1)
 def read_reference(path, _revision):
-    # The revision invalidates the cache when a file is replaced at the same path.
     windows = sys.platform == "win32"
     if windows and Path(path).suffix.lower() == ".wav":
         try:

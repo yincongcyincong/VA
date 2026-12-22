@@ -29,7 +29,6 @@ function forEachNode(callback) {
   while (walker.nextNode()) callback(walker.currentNode);
 }
 
-// Remember the shipped text before UI code adds model names, transcripts and other user data.
 export function registerStaticText() {
   forEachNode(node => {
     if (node.nodeType === Node.TEXT_NODE) {

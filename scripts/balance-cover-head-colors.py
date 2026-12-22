@@ -42,7 +42,6 @@ def balance(source, output):
     image = gltf['images'][gltf['textures'][texture]['source']]
     view = gltf['bufferViews'][image['bufferView']]
     start = view.get('byteOffset', 0)
-    # Read the original atlas to identify color regions; do not repaint it.
     pixels = np.array(Image.open(io.BytesIO(asset.binary[start:start + view['byteLength']])).convert('RGB'))
     sampled = pixels[np.clip((uv[:, 1] * pixels.shape[0]).astype(int), 0, pixels.shape[0] - 1),
                      np.clip((uv[:, 0] * pixels.shape[1]).astype(int), 0, pixels.shape[1] - 1)].astype(float)
@@ -53,8 +52,6 @@ def balance(source, output):
             * smooth((points[:, 2] - .015) / .045) * smooth((points[:, 1] - .96) / .035))
     skin = (smooth((red - blue - 4) / 15) * smooth((red - green - 2) / 12)
             * smooth((sampled.mean(1) / 255 - .5) / .27) * face)
-    # glTF vertex colors are linear multipliers. Cool hair gets more contrast;
-    # the warm-skin mask protects dark eyeliner, green irises and neutral whites.
     hair_multiplier = np.array([.70, .82, .90])
     skin_multiplier = np.array([.88, .82, .78])
     colors = (1 + hair[:, None] * (hair_multiplier - 1)) * (1 + skin[:, None] * (skin_multiplier - 1))

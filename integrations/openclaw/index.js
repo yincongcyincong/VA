@@ -142,7 +142,6 @@ export default {
           return { handled: true, text: 'VA 自拍失败。' + error.message };
         }
         try {
-          // before_dispatch replies carry text only. Send the PNG using the channel's outbound adapter.
           await outbound.sendMedia({ cfg: api.config, to: target, accountId: ctx.accountId,
             text: '', mediaUrl: photo.mediaUrl, mediaLocalRoots: [photo.folder],
             signal: AbortSignal.timeout(30_000) });

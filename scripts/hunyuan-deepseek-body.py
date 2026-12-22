@@ -17,7 +17,6 @@ ASSETS = MODEL_ROOT / 'assets/optional-models/deepseek-hunyuan-v3'
 
 
 def resume_pipeline(pipe, latents, completed):
-    """Resume the official Euler flow schedule at the next uncompleted step."""
     original_schedule = pipe.scheduler.set_timesteps
     def schedule(*args, **kwargs):
         original_schedule(*args, **kwargs)
@@ -40,8 +39,6 @@ def prepare_views():
         destination.mkdir(parents=True, exist_ok=True)
         for view, box in bounds.items():
             pixels = np.array(image.crop(box))
-            # Hunyuan treats every nonzero alpha value as foreground. Remove
-            # near-transparent generation residue before its recenter operation.
             pixels[..., 3] = np.where(pixels[..., 3] >= 160, pixels[..., 3], 0)
             part = Image.fromarray(pixels)
             bbox = part.getbbox()

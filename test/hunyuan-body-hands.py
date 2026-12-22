@@ -1,4 +1,3 @@
-"""Run with the Hunyuan Python environment: python test/hunyuan-body-hands.py."""
 import importlib.util
 from pathlib import Path
 import unittest
@@ -17,7 +16,6 @@ texture_spec.loader.exec_module(body_texture)
 
 
 def arm_surface(palm_bulge):
-    """A closed pair of forearms with generated palms overlapping the wrist."""
     x = np.linspace(-.43, .43, 173)
     angle = np.arange(32) * 2 * np.pi / 32
     radius = .014 + palm_bulge * np.exp(-((abs(x) - .311) / .012) ** 2)

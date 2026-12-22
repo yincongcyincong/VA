@@ -75,7 +75,6 @@ def repair(source: bytes):
             uv = accessor(attrs['TEXCOORD_0'])
             texel = np.rint(uv * [pixels.shape[1] - 1, pixels.shape[0] - 1]).astype(int)
             rgb = pixels[np.clip(texel[:, 1], 0, pixels.shape[0] - 1), np.clip(texel[:, 0], 0, pixels.shape[1] - 1)]
-            # The cream skirt and dark inner panels occupy the same atlas.
             skin = (rgb[:, 0] > 170) & (rgb[:, 0] - rgb[:, 1] > 18) & (rgb[:, 0] - rgb[:, 2] > 20) & (abs(rgb[:, 1] - rgb[:, 2]) < 35)
             joints, weights = accessor(attrs['JOINTS_0']), accessor(attrs['WEIGHTS_0'])
             for side in ['left', 'right']:

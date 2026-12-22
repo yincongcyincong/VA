@@ -77,8 +77,6 @@ struct ActionClassifier {
         func distance(_ phrases: [String]) -> Double {
             phrases.map { embedding.distance(between: request.text, and: $0) }.min() ?? 2
         }
-        // Compare the generic dance intent once, then map it to an available
-        // routine. Adding it to every routine would tie the top candidates.
         let defaultDance = request.actions.first { $0.category == "dance" }
         let actions = request.actions.map {
             let examplesForAction = examples[$0.id, default: []]
@@ -348,8 +346,6 @@ final class CaptionAudio {
     }
 }
 
-// Close a turn only after a sustained pause. The system detector can flag
-// soft speech, but it cannot end a turn on its own.
 private struct AgentVoicePause: Sendable {
     static let sampleRate = 16_000
     private static let blockMs = 40
@@ -470,8 +466,6 @@ func listenForAgentPCM(locale: Locale) async {
                     remainder.removeFirst(blockBytes)
                     if let end = capture.appendPCM16(block, format: inputFormat),
                        pause.reachedAfter(block, through: end) {
-                        // Request the last delivered sample, so the analyzer waits for
-                        // the complete utterance even if the decoder is still catching up.
                         endpointTimes.yield(end)
                     }
                 }
@@ -576,7 +570,6 @@ struct Main {
             return arguments[index + 1]
         }
         if agentMode {
-            // The parent keeps this pipe open only while it owns the microphone listener.
             Task.detached {
                 _ = readLine()
                 exit(0)
@@ -664,7 +657,6 @@ struct Main {
             let signalSource = DispatchSource.makeSignalSource(signal: SIGTERM)
             signal(SIGTERM, SIG_IGN)
             signalSource.setEventHandler {
-                // Release the device even if SpeechAnalyzer does not finish its result stream.
                 tap.stop()
                 exit(0)
             }

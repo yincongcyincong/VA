@@ -10,7 +10,6 @@ test('GPT exposed forearm skin keeps an even contour through arm poses and retur
   let mesh;
   vrm.scene.traverse(node => { if (node.isSkinnedMesh && node.geometry.attributes.position.count === 64111) mesh = node; });
   assert.ok(mesh, 'the original body mesh topology must be retained');
-  // Skin landmarks at the sleeve opening, including the previous triangular bulge.
   const landmarks = { left: [45717, 45735, 45752, 48971, 49397, 49399, 49412], right: [17062, 10106, 10050] };
   const rest = Object.values(landmarks).flat().map(i => [i, mesh.getVertexPosition(i, new Vector3()).clone()]);
   const poses = [

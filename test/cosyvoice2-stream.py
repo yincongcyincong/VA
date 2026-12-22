@@ -1,4 +1,3 @@
-"""Run with the local voice Python environment. No model weights or Metal needed."""
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +13,6 @@ spec.loader.exec_module(cosy)
 
 class StreamTest(unittest.TestCase):
     def test_boundary_samples(self):
-        # Each synthetic token produces a distinct constant signal, even in overlap.
         cosy.np = np
         cosy.mx = SimpleNamespace(random=SimpleNamespace(state=[np.array([0, 1])], seed=Mock()))
         prompt = dict.fromkeys(['prompt_text', 'prompt_text_len', 'prompt_speech_token', 'prompt_speech_token_len'])
@@ -39,7 +37,7 @@ class StreamTest(unittest.TestCase):
             self.assertIs(original, prepare(b'a', 'one'))
             self.assertIsNot(original, prepare(b'b', 'one'))
             self.assertIsNot(original, prepare(b'a', 'two'))
-            self.assertIsNot(original, prepare(b'a', 'one'))  # oldest entry evicted
+            self.assertIsNot(original, prepare(b'a', 'one'))
 
 
 if __name__ == '__main__':

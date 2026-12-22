@@ -43,8 +43,6 @@ def wrist_frames(model):
 
 
 def expand_wrist(positions, normals, center, span, frame):
-    # Use the same micron grid as the sealed arm surface so coincident
-    # vertices at UV and primitive seams stay welded through the deformation.
     welded = np.round(positions.astype(float), 6)
     local = np.einsum("ij,jk->ik", welded - center, frame)
     start, forearm, palm, end = span * np.array([-.58, -.14, .105, .33])
@@ -63,8 +61,6 @@ def expand_wrist(positions, normals, center, span, frame):
     width_scale = 1 + WIDTH_GAIN * gain
     depth_scale = 1 + DEPTH_GAIN * gain
 
-    # Move points along the wrist cross section and apply the inverse
-    # transpose of that deformation to the authored normals.
     normal = np.einsum("ij,jk->ik", normals[selected], frame)
     normal[:, 1] /= width_scale
     normal[:, 2] /= depth_scale

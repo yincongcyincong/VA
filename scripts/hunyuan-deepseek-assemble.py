@@ -27,7 +27,6 @@ spec.loader.exec_module(reference)
 
 
 def source_template(outfit):
-    """Read the pinned identity template without restoring retired delivery files."""
     manifest = json.loads((ASSETS / 'reference-spec.json').read_text(encoding='utf8'))
     source = manifest['sourceModels'][outfit]
     raw = subprocess.run(
@@ -133,7 +132,6 @@ def to_t_pose(points, joints, weights, transforms):
 
 
 def stabilize_shoe_weights(asset, points, joints, weights):
-    """Keep the sole/toes together; blend smoothly into the ankle above it."""
     human = asset.g['extensions']['VRMC_vrm']['humanoid']['humanBones']
     skin = asset.g['skins'][0]
     joint_count = len(skin['joints'])
@@ -220,8 +218,6 @@ def main():
     for part in components:
         if part is largest or part.area < largest.area * .0001:
             continue
-        # Separate shoes and fabric details are legitimate components. Keep
-        # close accessories while rejecting distant floaters and floor slabs.
         span = part.extents
         floor = span[1] < height * .02 and span[0] > largest.extents[0] * .5
         distance = surface.query(part.vertices, workers=2)[0].min()
@@ -243,8 +239,6 @@ def main():
     points[:, 0] += .001952 - np.median(points[neck, 0])
     points[:, 2] += .068326 - np.median(points[neck, 2])
     new_joints, new_weights, distance95 = transfer_skin(points, template, joints, weights)
-    # A large correspondence error means pose/axes are wrong; do not export a
-    # misleading animation-ready asset with unrelated nearby bone influences.
     if distance95 > .045:
         raise ValueError(f'Body correspondence error {distance95:.4f}; inspect and align the raw mesh first')
     stabilize_shoe_weights(asset, points, new_joints, new_weights)

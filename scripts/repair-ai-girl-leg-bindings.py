@@ -37,8 +37,6 @@ def repair(source, output):
 
     desired = [world(i).copy() for i in range(len(gltf['nodes']))]
     if name == 'GPT':
-        # The left ankle and right toe are located inside the visible shoes;
-        # the opposite exported joints point behind the mesh. Match their depth.
         desired[human['rightFoot']['node']][2, 3] = desired[human['leftFoot']['node']][2, 3]
         desired[human['leftToes']['node']][2, 3] = desired[human['rightToes']['node']][2, 3]
     for side in ['left', 'right']:
@@ -76,7 +74,6 @@ def repair(source, output):
                 knee, foot = [human[side + part]['node'] for part in ['LowerLeg', 'Foot']]
                 ankle = desired[foot][:3, 3]
                 if name == 'GPT':
-                    # Only the calf surface, leaving the rigid boot below it intact.
                     leg_nodes = {human[side + part]['node'] for part in ['UpperLeg', 'LowerLeg', 'Foot', 'Toes']}
                     leg_weights = np.array([joint in leg_nodes for joint in palette])[joints] * weights
                     selected = ((points[:, 1] > -.442) & (points[:, 1] < -.30)

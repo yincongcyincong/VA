@@ -1,5 +1,3 @@
-// A small arithmetic language for motion data. No JavaScript evaluation or
-// property access: a configuration can only use the supplied scalar inputs.
 const functions = {
   sin: Math.sin, cos: Math.cos, tanh: Math.tanh, abs: Math.abs,
   min: Math.min, max: Math.max, sqrt: Math.sqrt,

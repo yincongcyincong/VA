@@ -181,8 +181,6 @@ let agentVoiceRevision = 0;
 let captionAutoActions = false;
 let getAgentConfig;
 let editAgentConfig;
-// Config writes can also be used by session operations. Serialize public target changes
-// through runtime activation and the settings effects that follow the write.
 let agentTransition = Promise.resolve();
 let currentMode = 'off';
 let externalHistory = [];
@@ -263,7 +261,6 @@ async function initializeRolePrompt(savedPrompt, agent) {
     const upgraded = upgradeWindowsRolePrompt(rolePrompt);
     if (upgraded !== rolePrompt) { rolePrompt = upgraded; await persistSettings(); }
   }
-  // Commit the combined prompt before removing fields left by older releases.
   if (!savedPrompt) {
     if (!character || !agent) return;
     await persistSettings();
@@ -552,7 +549,6 @@ async function prepareReplySpeech(reply, signal) {
   const key = activeVoiceKey();
   const config = await pinVoice(key)();
   if (speechPrefetch || key !== activeVoiceKey() || activeSpeech || currentMode !== 'local' || signal?.aborted) return;
-  // Never send an unconfirmed answer to a remote synthesis service.
   if (config.provider !== 'zipvoice') {
     if (!Object.hasOwn(referenceVoiceServices, config.provider)) return;
     const host = new URL(config[config.provider].endpoint).hostname;
@@ -620,7 +616,6 @@ async function synthesize(text, job, sendPcm) {
       }
     } catch (error) {
       signal.throwIfAborted();
-      // Never replay an already audible prefix with the fallback voice.
       if (streamed) return { streamed, warning: error.message };
       if (preview || job.prefetch) throw error;
       warning = error.message + ' 本次改用系统声音。';
@@ -1496,7 +1491,6 @@ async function perform(command, {
       }
     }
     const dialogue = readAloud && line ? (speechPrepared ? line : displayDialogue(line)) : '';
-    // Leave preview text intact and let synthesize handle configuration failures and fallback.
     const provider = dialogue.length >= 20 && source !== 'voice-preview'
       ? await Promise.resolve(job.getVoice()).then(config => config.provider, () => undefined) : undefined;
     const segments = line ? speechSegments(line, dialogue, provider) : [];
@@ -1938,8 +1932,6 @@ function activateIntegration(mode, { refreshLocal = false, targetChanged = false
       let stop;
       if (modeChanged || targetChanged) {
         if (modeChanged) queuedReplies.length = 0;
-        // The reply monitor discards work for removed bindings. Keep replies for
-        // sessions that remain subscribed when only the local send target changes.
         const retainedDances = modeChanged ? [] : inputDances.filter(item => item.scope);
         clearInputDances();
         inputDances.push(...retainedDances);
@@ -2989,8 +2981,6 @@ function positionControls() {
   const x = Math.max(area.x, Math.min(centered, area.x + area.width - controlsWidth));
   const y = bounds.y + bounds.height - controlsTooltipHeight;
   if (windows) {
-    // Windows may apply native frame minimums when moving a tiny toolbar.
-    // Keep its size explicit and do not interpret this move as a user drag.
     const current = controlsWindow.getBounds();
     windowsPositioningControls = true;
     try {
@@ -3131,8 +3121,6 @@ function createControls() {
     acceptFirstMouse: true,
     show: false,
     ...(windows ? {
-      // Explicit equal limits avoid Windows rounding a non-resizable window's
-      // cached size up again every time it moves at fractional display scaling.
       resizable: true, thickFrame: false,
       minWidth: controlsWidth, maxWidth: controlsWidth,
       minHeight: controlsWindowHeight, maxHeight: controlsWindowHeight,
@@ -3140,7 +3128,6 @@ function createControls() {
     } : {}),
     webPreferences: { preload: join(root, 'desktop/preload.cjs'), sandbox: true, contextIsolation: true },
   });
-  // The toolbar needs to stay clickable above other desktop overlays.
   controlsWindow.setAlwaysOnTop(true, 'status', 1);
   if (mac) controlsWindow.setVisibleOnAllWorkspaces(true);
   localWindow(controlsWindow.webContents);

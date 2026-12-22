@@ -46,7 +46,6 @@ const humanoid = {
 
 export async function loadAvatar(stage, model) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  // Oversample the bundled VRM on standard-density displays, where thin edges are most visible.
   renderer.setPixelRatio(model.builtIn && model.format === 'vrm' ? 2 : Math.min(devicePixelRatio, 1.7));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 240);
@@ -322,7 +321,6 @@ export async function loadAvatar(stage, model) {
   }
   function play(next = idle) {
     if (next === idle && plan === idle) return;
-    // Use the last rendered pose when a gesture is interrupted or the move changes.
     if ((pmx || proceduralIdle) && !plan.clip && !next.clip && !plan.bones && !next.bones) {
       blendFromCurrentPose();
     } else motionTransition = undefined;
@@ -371,8 +369,6 @@ export async function loadAvatar(stage, model) {
     restoreCustomPose();
     mixer?.update(dt);
     if (useGroundedFootwork && (procedural || (windowsMotion && pmx))) {
-      // Idle does not otherwise reset the hips or ankles. Reset before
-      // blending so each frame interpolates toward rest, not the last frame.
       if (rig.hips) rig.hips.rotation.copy(vrmRest.get(rig.hips));
       footwork?.reset();
     }
@@ -387,7 +383,6 @@ export async function loadAvatar(stage, model) {
       speech.sample = createSpeechMotion(speech.text, style, speech.duration, speech.level, reducedMotion);
     }
     const talking = speech ? speech.sample(now - speech.start) : neutralSpeech(0);
-    // The mouth can keep moving during a deliberate pose, wave or dance.
     let gesture = (windowsMotion ? action === 'idle' : animation.liveSpeech) || actionStyle
       ? speech ? talking : speechGesture?.(elapsed) ?? neutralSpeech(0) : neutralSpeech(0);
     if (windowsMotion && (action === 'idle' || actionStyle)) {

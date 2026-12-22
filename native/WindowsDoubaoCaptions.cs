@@ -11,7 +11,6 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-// Explicit endpoint mixing or supported Windows process-tree loopback.
 static class WindowsDoubaoCaptions {
     static readonly object outputLock = new object();
     static readonly ManualResetEvent done = new ManualResetEvent(false);
@@ -96,7 +95,6 @@ static class WindowsDoubaoCaptions {
             }
             if (!args.Contains("--system-output") && !doubao) throw new InvalidOperationException("请先明确选择要采集的音频。");
             Emit(new { type = "loading", message = doubao ? "正在连接豆包播放声音（仅豆包，本机识别）…" : "正在启动 Windows 扬声器转写（所有播放声音，本机识别，不保存录音）…" });
-            // Parent pipe closure always releases capture, including a crashed VA.
             var lifetime = new Thread(() => { while (Console.ReadLine() != null) {} done.Set(); });
             lifetime.IsBackground = true; lifetime.Start();
             using (var stream = new PcmStream())
@@ -114,8 +112,6 @@ static class WindowsDoubaoCaptions {
                             microphone = Recognizer(info);
                             microphone.SetInputToDefaultAudioDevice();
                             microphone.SpeechRecognized += (s, e) => {
-                                // Suppress loudspeaker echo; microphone is only used
-                                // for local action requests, never sent to Doubao.
                                 if (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastSound) > TimeSpan.FromMilliseconds(1200).Ticks)
                                     Emit(new { type = "user-input", text = e.Result.Text });
                             };
@@ -198,8 +194,6 @@ static class WindowsDoubaoCaptions {
         return failed == 0 ? 0 : 1;
     }
     static void Check(int result) { Marshal.ThrowExceptionForHR(result); }
-    // Offline diagnostic: synthesized PCM -> the same blocking input stream ->
-    // installed recognizer. Does not open speakers, microphone, or loopback.
     static int RecognitionTest(RecognizerInfo info) {
         using (var synthesizer = new SpeechSynthesizer())
         using (var wave = new MemoryStream())
@@ -241,7 +235,6 @@ static class WindowsDoubaoCaptions {
                 format = WindowsProcessAudio.Format();
             } else {
             enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-            // eRender / eMultimedia: follows the default playback device at start.
             Check(enumerator.GetDefaultAudioEndpoint(microphoneInput ? 1 : 0, 1, out device));
             var clientId = typeof(IAudioClient).GUID;
             Check(device.Activate(ref clientId, 23, IntPtr.Zero, out obj)); client = (IAudioClient)obj;
@@ -269,8 +262,6 @@ static class WindowsDoubaoCaptions {
                     finally { Check(capture.ReleaseBuffer(frames)); }
                     Check(capture.GetNextPacketSize(out size));
                 }
-                // No loopback packets are delivered while the endpoint is idle.
-                // Feed real-time silence so recognition can finalize the last phrase.
                 if (!converter.HadPacket && (DateTime.UtcNow - lastPacket).TotalMilliseconds > 150) stream.Add(new byte[320]);
                 converter.HadPacket = false;
                 if (peak > .008) {
@@ -291,7 +282,6 @@ static class WindowsDoubaoCaptions {
     }
 }
 
-// Bounded in-memory PCM only. No file output or audio upload exists in this helper.
 sealed class PcmStream : Stream {
     readonly Action<byte[]> onPcm;
     public PcmStream(Action<byte[]> onPcm = null) { this.onPcm = onPcm; }
@@ -324,13 +314,10 @@ sealed class PcmStream : Stream {
     }
     protected override void Dispose(bool disposing) { Finish(); base.Dispose(disposing); }
     public override bool CanRead { get { return true; } } public override bool CanSeek { get { return false; } }
-    // SAPI queries Length even for a non-seekable input stream. The live input
-    // has no known end; Read returns zero only after Finish/parent disconnect.
     public override bool CanWrite { get { return false; } } public override long Length { get { return Int64.MaxValue; } }
     public override long Position { get { return position; } set { throw new NotSupportedException(); } }
     public override void Flush() {}
     public override long Seek(long p, SeekOrigin o) {
-        // SAPI uses Seek(0, Current) to query the cursor on live streams.
         if (p == 0 && o == SeekOrigin.Current || o == SeekOrigin.Begin && p == position) return position;
         throw new NotSupportedException("Live audio cannot be rewound.");
     }
@@ -374,7 +361,6 @@ sealed class PcmConverter {
                 value += sample / channels;
             }
             peak = Math.Max(peak, Math.Abs(value));
-            // Box filter before downsampling, carrying phase across packet edges.
             sum += value; samples++; phase += 16000;
             if (phase >= rate) {
                 short sample = (short)Math.Round(Math.Max(-1, Math.Min(1, sum / samples)) * 32767);

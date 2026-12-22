@@ -130,7 +130,7 @@ VA 将运行日志写到启动目录下的 `logs/va.log`。通过 `va start` 启
 | `desktop` | 主题、说话风格、缩放、视角、窗口位置、鼠标穿透、屏幕观察、间隔和音乐 |
 | `character` | 显示名、角色 Prompt 和默认台词 |
 | `actions` | 按编号合并动作和表情，`null` 删除单个覆盖 |
-| `voice` | 系统音色、ZipVoice、GPT-SoVITS、CosyVoice2和动作朗读开关 |
+| `voice` | 系统音色、ZipVoice、GPT-SoVITS、CosyVoice2 和参考录音 |
 | `model-voice` | 查看当前角色使用的音色，按模型设置或清除专属朗读音色 |
 | `agent` | 接入方式、本地 Agent 的命令、机器人路由和豆包通话字幕选项 |
 | `model` | 使用模型文件或模型库编号，路径设为 `null` 恢复默认 |
@@ -471,7 +471,7 @@ OpenClaw 按频道的配对或访问策略授权，AstrBot 允许管理员或插
 | --- | --- |
 | `/va selfie` 或 `/va selfie pose-heart smile` | 使用默认摆拍，或按动作编号和表情编号拍照。机器人只发回一张 780 × 1040 的透明 PNG。 |
 | `/va act dance` 或 `/va act dance-arm-wave` | 桌面角色跳指定舞步。其他动作编号见上面的「舞蹈」一栏。 |
-| `/va act wave` | 桌面角色挥手并播放默认对白。 |
+| `/va act wave` | 桌面角色静默挥手。 |
 | `/va say 你好，很高兴见到你` | 桌面角色显示这句台词并朗读。 |
 
 在 VA 配置的 OpenClaw 或 AstrBot 频道里，授权用户发「跳个舞吧」即可让 VA 表演。插件在机器人调用模型前处理这条请求。AstrBot 注册了 `va_desktop_selfie`，Agent 调用后会把照片发到当前频道。也可以用表中的命令直接自拍或选舞步。
@@ -562,7 +562,7 @@ VA 使用 **Sherpa-ONNX + ZipVoice-Distill INT8** 从参考录音复刻音色，
 
 1. macOS 可在项目目录运行 `make zipvoice-tts`，安装器会在 `~/Library/Application Support/VA Desktop/zipvoice-tts` 创建 Python 虚拟环境并下载模型。Windows 用户在「运行路径」中填写已安装 sherpa-onnx 的 Python 和模型目录。参考录音要使用 24 kHz 单声道 16 位 PCM WAV，也可安装 FFmpeg 并将其加入 PATH，由 VA 处理其他 WAV、M4A 和 MP3。详情见 [Windows 适配说明](WIN.md)。
 2. 打开「设置 → 语音 → ZipVoice」，选择约 3 秒的清晰人声录音，支持 WAV、M4A、MP3。VA 会在本机识别录音内容。点「保存并使用 ZipVoice」，再点「试听当前音色」。VA 会按原路径读取录音。
-3. 对话沿用各接入的朗读开关。要朗读动作台词，打开「做动作时发出声音」。口型会跟随合成音频。日常合成失败时会回退到系统音色，试听会显示错误。
+3. 保存并试听音色。动作命令本身静默执行。要让角色边做动作边说话，请开启当前接入的回复朗读，让 Agent 把台词写在回复正文中。口型会跟随合成音频。日常合成失败时会回退到系统音色，试听会显示错误。
 
 录音和朗读文本在本机处理。CLI 和 MCP 也能配置同一音色。
 

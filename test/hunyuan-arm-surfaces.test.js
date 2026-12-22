@@ -153,7 +153,6 @@ test('both DeepSeek VRMs retain a full wrist section when reaching or rolling th
       const poses = [[0, 0, 0], [1.40, .42, 0], [1.15, .88, .55]];
       const restDiameters = new Map();
       if (contourVersion === 2) {
-        // The wave reaches around 114 degrees of local hand roll.
         poses.push([1.50, 1.40, 2]);
         assert.ok(span / armLength > .46 && span / armLength < .5, `${outfit} ${side} forearm proportion`);
       }
@@ -170,8 +169,6 @@ test('both DeepSeek VRMs retain a full wrist section when reaching or rolling th
           const values = points.map(point => posedAxis.dot(point)).sort((a, b) => a - b);
           const diameter = values[Math.floor((values.length - 1) * .95)] - values[Math.floor((values.length - 1) * .05)];
           if (contourVersion === 2) {
-            // The new bind pose has a longer forearm and an elliptical wrist.
-            // Check both axes against the full arm and against their own rest sizes.
             if (!restDiameters.has(axis)) restDiameters.set(axis, diameter);
             const ratio = diameter / armLength;
             const retained = diameter / restDiameters.get(axis);

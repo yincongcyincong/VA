@@ -8,7 +8,6 @@ globalThis.ProgressEvent ??= class extends Event {
   constructor(type, properties) { super(type); Object.assign(this, properties); }
 };
 
-// Exercise the real VRM retargeting and skinning without a GPU or image decoder.
 export async function loadVrmRig(id) {
   const bytes = await readFile(join(modelAssets, 'assets/models/ai-girls', id, 'model.vrm'));
   const length = bytes.readUInt32LE(12), gltf = JSON.parse(bytes.toString('utf8', 20, 20 + length));

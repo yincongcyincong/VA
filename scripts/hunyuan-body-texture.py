@@ -1,4 +1,3 @@
-"""Bake multiview body reference colours into one portable glTF UV texture."""
 from io import BytesIO
 
 import numpy as np
@@ -13,8 +12,6 @@ def skin_mask(rgb):
 
 
 def hand_occlusion(points):
-    # A soft mask around the side sheet's palm and fingers, in model space.
-    # Keep the surrounding garment projection and fade into uncovered skin.
     dy = np.maximum(abs(points[:, 1] - .52) - .065, 0)
     dz = np.maximum(abs(points[:, 2] - .068) - .040, 0)
     return np.exp(-(dy / .025) ** 2 - (dz / .020) ** 2)
@@ -45,7 +42,6 @@ def bake_body_texture(t_points, a_points, faces, a_normals, reference_path, size
 
 
 def paint_body_texture(a_points, a_normals, triangles, uv, reference_path, size=2048, target_skin=None, hand_blend=None):
-    """Paint an existing UV layout, respecting occlusion in the side sheet."""
     position = np.zeros((size, size, 3), dtype=np.float32)
     normal = np.zeros_like(position)
     hands = np.zeros((size, size), dtype=np.float32)
@@ -114,14 +110,10 @@ def paint_body_texture(a_points, a_normals, triangles, uv, reference_path, size=
     colours = colour_sum / np.maximum(weight_sum[:, None], 1e-8)
     invalid = weight_sum < 1e-6
     colours[invalid] = np.where((normals[invalid, 2] >= 0)[:, None], fallbacks[0][invalid], fallbacks[2][invalid])
-    # Front and back reveal the skin hidden by the side-view hand. Use broad
-    # skin shading here rather than preserving its dark finger outlines.
     hidden_skin = skin_mask(fallbacks[0]) & skin_mask(fallbacks[2])
     blend = hand_occlusion(points) * abs(normals[:, 0]) ** 4 * hidden_skin
     clean_skin = source_skin * (1 - .025 * abs(normals[:, 0, None]))
     colours = colours * (1 - blend[:, None]) + clean_skin * blend[:, None]
-    # Match only exposed skin to the original face's emissive texture palette.
-    # The rainbow fabric, pearl lace and white stockings keep their own colours.
     skin = skin_mask(colours)
     colours[skin] += shift
     if hand_blend is not None and target_skin is not None:

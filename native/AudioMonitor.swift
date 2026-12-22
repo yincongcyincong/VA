@@ -95,7 +95,6 @@ struct Main {
             try await stream.startCapture()
             defer { withExtendedLifetime((stream, monitor)) {} }
             emit(["type": "ready"])
-            // Keep the audio-only stream alive until VA stops the helper.
             while true { try await Task.sleep(for: .seconds(3600)) }
         } catch {
             fail("无法监听系统音频。请允许 VA 的「屏幕与系统音频录制」权限，退出 VA 后重试。")

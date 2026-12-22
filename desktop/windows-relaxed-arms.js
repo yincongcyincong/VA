@@ -1,7 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
 
-// Align by the rig's actual joint directions, so both T-pose and A-pose models
-// rest in an open A-pose without forward reach or bind-axis assumptions.
 export function createWindowsRelaxedArms(rig, model) {
   const segments = [['right', -1], ['left', 1]].flatMap(([side, sign]) => [
     [rig[side + 'Arm'], rig[side + 'Elbow'], sign],

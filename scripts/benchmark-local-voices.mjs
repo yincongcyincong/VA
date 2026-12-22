@@ -1,4 +1,3 @@
-// Offline synthesis only. Do not pass reference audio to an HTTP endpoint.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -35,7 +34,6 @@ async function benchmark(provider) {
     const cached = performance.now();
     await warm();
     log({ provider, warmMs, repeatWarmMs: elapsed(cached), load: loadavg()[0] });
-    // Include the first post-warm synthesis separately. Keep only one model in RAM at a time.
     for (let round = 0; round <= 5; round++) {
       for (const line of round === 0 ? lines.slice(0, 1) : round % 2 ? lines : [...lines].reverse()) {
         const segments = speechSegments(line, line, provider);

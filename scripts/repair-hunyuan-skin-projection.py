@@ -47,7 +47,6 @@ def raster_chest(points, faces, uv, size):
 
 
 def clean_projection(points, colors):
-    """Inpaint cool artwork inside the bare V neckline from nearby clean skin."""
     x = abs(points[:, 0] - .001952)
     y, z = points[:, 1], points[:, 2]
     ellipse = ((x - .012) / .015) ** 2 + ((y - .738) / .020) ** 2
@@ -60,8 +59,6 @@ def clean_projection(points, colors):
     donor = skin & (x < .04) & (y > .755) & (y < .785) & (z > .105)
     if artwork.sum() < 100 or donor.sum() < 100:
         raise ValueError('The inspected chest projections or clean skin samples are missing')
-    # Sample unoccluded skin just above each painted motif. The small depth
-    # weight avoids importing the dark garment-edge shadow into the repair.
     def smooth(t):
         t = np.clip(t, 0, 1)
         return t * t * (3 - 2 * t)

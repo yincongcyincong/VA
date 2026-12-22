@@ -115,7 +115,7 @@ Use **Settings → Agent Integration → Connection diagnostics**, `va doctor --
 | `desktop` | Theme, speaking style, scale, view, position, click-through, screen observation, and music-follow |
 | `character` | Display name, character prompt, and default dialogue |
 | `actions` | Actions and expressions by ID. Use `null` to clear a specific override |
-| `voice` | System voices, ZipVoice, GPT-SoVITS, CosyVoice2, and action narration |
+| `voice` | System voices, ZipVoice, GPT-SoVITS, CosyVoice2, and reference recordings |
 | `model-voice` | Inspect, set, or clear a model-specific voice |
 | `agent` | Integration mode, local agent command, bot routes, and Doubao caption settings |
 | `model` | Load a file or catalog ID. Set the path to `null` to restore the default |
@@ -494,7 +494,7 @@ VA uses **Sherpa-ONNX + ZipVoice-Distill INT8** for local cloning in Chinese and
 
 1. On macOS, run `make zipvoice-tts` from the repository. It installs the virtual environment and model under `~/Library/Application Support/VA Desktop/zipvoice-tts`. On Windows, enter the Python executable with sherpa-onnx installed and the downloaded model directory. [Windows setup (Chinese)](WIN.md)
 2. Under **Voice → ZipVoice**, choose roughly three seconds of clear speech. VA transcribes the reference on-device. Use 24 kHz mono 16-bit PCM WAV. With FFmpeg on PATH, VA can also convert other WAV, M4A, and MP3 files. VA reads the recording from its original path.
-3. Save the voice and preview it. Reply narration follows each integration's setting. Enable **Speak During Actions** (做动作时发出声音) for action dialogue. If synthesis fails during conversation, VA falls back to the system voice. The preview reports synthesis errors.
+3. Save the voice and preview it. Action commands run silently. To hear the avatar speak during a gesture, enable reply narration for the active integration and have the agent put the dialogue in its reply. If synthesis fails during conversation, VA falls back to the system voice. The preview reports synthesis errors.
 
 The reference recording and speech text are processed on-device.
 

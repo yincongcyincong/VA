@@ -40,8 +40,6 @@ export function sampleWindowsMotion(parameters, elapsed, duration, context = {})
     gesturePitch: 0, gestureTilt: 0, gestureLean: 0, gestureHand: 0, gestureOppositeHand: 0, ...context };
   const value = expression => {
     const result = evaluateMotionExpression(expression, inputs);
-    // A formula such as 1/time may become singular during playback. Keep the
-    // renderer finite even after accepting a syntactically valid expression.
     return Number.isFinite(result) ? result : 0;
   };
   for (const [name, expression] of profile.signals) inputs[name] = value(expression);
@@ -61,8 +59,6 @@ export function sampleWindowsFeet(parameters, progress, strength, strideScale = 
     : sampleSteps(parameters, beat, strength * strideScale * parameters.stride, strength);
   feet.constraints = parameters;
   applyFootBalance(feet, beat, strength, parameters);
-  // Turn contacts rotate around the real model pivot in the Windows solver.
-  // Do not translate the body using an assumed symmetric stance.
   if (parameters.mode === 'turn') feet.shift = feet.advance = 0;
   return feet;
 }

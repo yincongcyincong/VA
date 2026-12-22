@@ -1,5 +1,4 @@
 class AgentPcmProcessor extends AudioWorkletProcessor {
-  // Signed 16-bit mono PCM at 16 kHz, sent in 40 ms batches.
   bytes = new ArrayBuffer(1280);
   pcm = new DataView(this.bytes);
   offset = 0;

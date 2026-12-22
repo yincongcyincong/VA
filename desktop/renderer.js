@@ -144,8 +144,6 @@ async function speak({ id, face, speech, segments, speakingStyle }) {
   }
   try {
     let voiceWarning;
-    // Only the first segment can play immediately. Later segments are buffered
-    // while the previous one is audible, so prefetch must never start playback.
     let prepared = prepare(segments[0], () => {
       const first = segments[0];
       dialogue.paginate(textSpeechDuration(first.text, speakingStyle));

@@ -1,4 +1,3 @@
-"""CPU audio tagging for Windows. Only captures after an explicit launch flag."""
 import argparse
 import base64
 import json
@@ -27,7 +26,6 @@ def score(tagger, samples, rate=16000):
     stream = tagger.create_stream()
     stream.accept_waveform(sample_rate=rate, waveform=samples)
     events = tagger.compute(stream)
-    # AudioSet's explicit Music parent class; speech/alarms are separate classes.
     return max((float(event.prob) for event in events if event.name.lower() == 'music'), default=0.0)
 
 

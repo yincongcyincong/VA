@@ -92,8 +92,6 @@ def repair(source, output):
     donor = ((distance < .05) & (y > top + .012) & (y < top + .08) & fabric)
     if donor.sum() < 100:
         raise ValueError('Insufficient matching garment texels')
-    # Reflect the lower strip into the existing garment above it. Resampling
-    # its own painted surface retains the rainbow gradient or floral pattern.
     query = p.copy()
     query[:, 0] = center + (x - center) * 1.7
     query[:, 1] = top + .016 + np.clip(top - y, 0, .055) * .7
@@ -118,8 +116,6 @@ def repair(source, output):
     data = BytesIO()
     Image.fromarray(corrected).save(data, format='PNG')
     encoded = data.getvalue()
-    # Replace the image's aligned storage in place; do not retain a second
-    # unused body atlas in each delivered VRM.
     old_length = (view['byteLength'] + 3) // 4 * 4
     new_storage = encoded + b'\0' * (-len(encoded) % 4)
     delta = len(new_storage) - old_length

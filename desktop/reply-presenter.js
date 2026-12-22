@@ -2,8 +2,6 @@ import { displayDialogue, splitReplySpeech } from './speech.js';
 
 const danceFailures = ['MODEL_ACTION', 'BUSY'];
 
-// 把一条已完成的回复排入桌面表演：优先按舞步意图入队，舞步排不进去时降级为台词朗读，
-// 避免把一次成功的对话报成失败。依赖全部注入，便于在主进程和单测中复用。
 export function createReplyPresenter({ parseReply, queueDance, queueSpeech, queueLines, speechCapacity }) {
   return function showReply(text, source, readAloud, effect) {
     const selection = effect ?? parseReply(text);

@@ -76,7 +76,7 @@ export function validateAnimation(animation, field) {
     requires: value => list(value, name, 0, 64), requiresFootwork: boolean,
     armOpening: fraction, standing: boolean, relaxArms: value => boolean(value) || value === 'always',
     strideScale: nonnegative, liveSpeech: boolean, bindArms: boolean,
-    outfitStance: boolean, // Retain compatibility with existing performance.json overrides.
+    outfitStance: boolean,
     speechStyle: value => value === null || ['natural', 'lively', 'thoughtful'].includes(value),
     blend: value => list(value, x => nonnegative(x) && x <= 30, 2), signals: curves,
     body: value => value === null || fields(value, { bones, yaw: curve }), hand, dance,

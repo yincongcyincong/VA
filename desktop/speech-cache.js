@@ -7,7 +7,6 @@ export function createSpeechCache({ maxBytes = 24 * 1024 * 1024, maxEntries = 10
 
   async function get(text, settings, signal, synthesize, prefetch, onPcm) {
     signal.throwIfAborted();
-    // The key includes the voice, style and account, and retains neither text nor credentials.
     const key = createHash('sha256').update(JSON.stringify([text, settings])).digest('hex');
     const cached = entries.get(key);
     if (cached) {
@@ -34,7 +33,6 @@ export function createSpeechCache({ maxBytes = 24 * 1024 * 1024, maxEntries = 10
       } catch (error) {
         signal.throwIfAborted();
         if (audible) throw error;
-        // A failed speculative request must not suppress normal synthesis.
       } finally {
         signal.removeEventListener('abort', cancel);
       }

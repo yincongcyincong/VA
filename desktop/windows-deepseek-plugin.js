@@ -1,4 +1,3 @@
-// Installed as a standalone .mjs in DeepSeek's desktop profile on Windows.
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createConnection, createServer } from 'node:net';
@@ -8,8 +7,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 export const name = 'va-windows-bridge';
 export const inject = ['sessionController'];
 
-// Standalone Windows role/navigation plugin: use VA's random named pipe,
-// keeping all system prompt and UI navigation data on this machine.
 export async function requestWindowsVA(command, { signal, endpoint = process.env.APPDATA &&
   join(process.env.APPDATA, 'VA Desktop', 'control.endpoint') } = {}) {
   if (!endpoint || signal?.aborted) return;
@@ -79,7 +76,6 @@ export async function bridgeTurn(controller, input, requestId, signal) {
       signal.throwIfAborted();
       const result = await controller.wait({ sessionId, afterSeq: before.cursor, timeoutMs: 10_000, maxMessages: 20 }, signal);
       if (result.reason === 'timeout') continue;
-      // Approvals stay in the original desktop UI; this bridge never answers them.
       if (result.reason === 'input-required') { await delay(500, undefined, { signal }); continue; }
       if (result.reason !== 'idle') throw new Error('DeepSeek 返回了无效的完成状态。');
       const events = (result.output?.records ?? []).map(record => record.event)

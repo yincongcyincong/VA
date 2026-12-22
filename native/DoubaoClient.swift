@@ -131,7 +131,6 @@ func postKey(_ key: CGKeyCode, command: Bool = false) {
 
 func sendText(_ text: String, to composer: AXUIElement, in page: AXUIElement, app: NSRunningApplication,
               window: AXUIElement, root: AXUIElement) throws {
-    // Chromium can expose line breaks as spaces in the accessible composer value.
     let words = text.split(whereSeparator: \.isWhitespace)
     let matchesDraft = { draftIn(composer).split(whereSeparator: \.isWhitespace) == words }
     let draft = draftIn(composer)
@@ -148,7 +147,6 @@ func sendText(_ text: String, to composer: AXUIElement, in page: AXUIElement, ap
        AXUIElementPerformAction(button, kAXPressAction as CFString) == .success {
         if waitFor({ draftIn(composer).isEmpty ? true : nil }) != nil { return }
     }
-    // Chromium dispatches a real input event on paste, which makes the send button available.
     app.activate()
     AXUIElementPerformAction(window, kAXRaiseAction as CFString)
     AXUIElementSetAttributeValue(composer, kAXFocusedAttribute as CFString, kCFBooleanTrue)
@@ -163,7 +161,6 @@ func sendText(_ text: String, to composer: AXUIElement, in page: AXUIElement, ap
         throw ClientError(code: "CLIENT_DRAFT", message: "豆包聊天框已有其他草稿，请先处理草稿。")
     }
     if matchesDraft() {
-        // Clear only the draft that matches this request; reinsert it through an actual input event.
         postKey(0, command: true)
         postKey(51)
         guard waitFor({ isFocused() && draftIn(composer).isEmpty ? true : nil }) != nil else {
@@ -228,7 +225,6 @@ func run(_ cmd: Command) throws -> [String: Any] {
     _ = role(root)
     var chat = currentChat(in: root)
     if chat == nil, cmd.op == "inspect", cmd.route == nil {
-        // Electron and Chromium may expose the web area only after an accessibility client requests it.
         if AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue) != .success {
             AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
         }

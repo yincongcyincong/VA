@@ -1,4 +1,3 @@
-"""Persistent GPT-SoVITS v2 adapter for VA. Keep model logs off the PCM pipe."""
 from base64 import b64encode
 from hashlib import sha256
 import json
@@ -24,8 +23,6 @@ def load(root):
     config = TTS_Config('GPT_SoVITS/configs/tts_infer.yaml')
     if config.version != 'v2':
         raise ValueError('Expected GPT-SoVITS v2')
-    # The upstream loader persists device and weight choices on every load.
-    # This embedded worker must leave an existing server's config intact.
     config.configs_path = os.devnull
     return TTS(config)
 
@@ -40,21 +37,17 @@ class Voice:
         if not 0 < path.stat().st_size <= 16 * 1024 * 1024:
             raise ValueError('Invalid reference size')
         key = (path, sha256(path.read_bytes()).digest())
-        # Upstream only compares filenames. Editing a WAV in place must also
-        # replace the cached semantic tokens and spectrogram.
         if key != self.recording:
             self.recording = None
             if self.pipeline.cnhuhbert_model is None:
                 self.pipeline.init_cnhuhbert_weights(self.pipeline.configs.cnhuhbert_base_path)
             self.pipeline.set_ref_audio(str(path))
-            # HuBERT is only used to encode the reference recording.
             self.pipeline.cnhuhbert_model = None
             self.recording = key
 
     def warm_text(self, reference, lang):
         from TTS_infer_pack.text_segmentation_method import splits
 
-        # Populate the same cache that TTS.run checks before each fragment.
         text = reference['text'].strip('\n')
         if not text:
             return
@@ -70,14 +63,11 @@ class Voice:
     def generate(self, request):
         ref = request['reference']
         text = request['text']
-        # API v2 maps streaming_mode=true to return_fragment with cut5.
-        # Preserve its natural boundaries, sampling and trailing pauses.
         inputs = dict(text=text, text_lang=request['textLang'], ref_audio_path=ref['path'],
                       prompt_text=ref['text'], prompt_lang=request['promptLang'],
                       speed_factor=request['speed'], text_split_method='cut5',
                       return_fragment=request['stream'])
         for rate, samples in self.pipeline.run(inputs):
-            # The upstream error path yields a silent 16 kHz placeholder.
             if rate != RATE or samples.ndim != 1 or samples.dtype != 'int16' or not samples.size:
                 raise ValueError('Invalid v2 PCM')
             yield samples.tobytes()

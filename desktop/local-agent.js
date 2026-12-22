@@ -134,7 +134,7 @@ function runAgent(agent, signal, build) {
     function abort() { finish(signal.reason); }
     signal.addEventListener('abort', abort, { once: true });
     const stream = build({ send, stdin: child.stdin, finish });
-    child.stdin.on('error', () => {}); // An early exit is handled on the child.
+    child.stdin.on('error', () => {});
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-1500); });
@@ -184,7 +184,6 @@ function readJsonLines(onMessage) {
   };
 }
 
-// Check an existing conversation through ACP without adding a chat turn.
 async function verifyAntigravitySession(agent, sessionId, signal) {
   const limit = AbortSignal.timeout(15_000);
   const unavailable = detail => new ControlError('AGENT_SESSION',
@@ -270,7 +269,6 @@ function runCodex(agent, input, signal) {
             throw failure('Codex 未能续接指定会话。请检查会话 ID。');
           }
           if (input.sessionId) {
-            // Resumed threads keep their original instruction context.
             request(4, 'thread/inject_items', { threadId, items: [{
               type: 'message', role: 'developer', content: [{ type: 'input_text',
                 text: translate(input.language, '以下是本轮最新的 VA 提示词，替换此前的 VA 提示词。') + '\n\n' + input.prompt }],

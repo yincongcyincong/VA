@@ -51,7 +51,6 @@ function guideReach(arm, reachSettings, facing, strength) {
   const span = upperSegment.length() + worldDirection(lower, hand).length();
   const inverse = facing.clone().invert();
   const reach = worldDirection(upper, hand).applyQuaternion(inverse);
-  // Keep the arm in front while letting a lowered arm straighten further.
   const { max, loweredMax, loweredRange, front: minimumFront, lift, liftScale, liftBase, bend } = reachSettings;
   const lowered = MathUtils.smoothstep(-reach.y / span, ...loweredRange);
   reach.z = Math.max(reach.z, span * minimumFront);

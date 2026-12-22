@@ -41,7 +41,6 @@ for (const [id, name, band, depth, centers] of [
       for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
         const point = mesh.getVertexPosition(i, new Vector3()).applyMatrix4(mesh.matrixWorld);
         if (i % 37 === 0) rest.push({ mesh, i, point });
-        // Examine the visible calf surface above the boot rim, on both sides.
         if (point.y <= band[0] || point.y >= band[1] || point.z <= depth[0] || point.z >= depth[1]) continue;
         const side = point.x < 0 ? 0 : 1;
         if (Math.abs(point.x - centers[side]) < .02) vertices.push({ mesh, i, side, point });

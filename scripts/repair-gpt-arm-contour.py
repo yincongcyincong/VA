@@ -48,7 +48,6 @@ def repair(source, output):
     uv = asset.read(attrs['TEXCOORD_0'])
     colors = pixels[np.clip((uv[:, 1] * pixels.shape[0]).astype(int), 0, pixels.shape[0] - 1),
                     np.clip((uv[:, 0] * pixels.shape[1]).astype(int), 0, pixels.shape[1] - 1)].astype(float)
-    # The exposed skin is warm pink; the adjacent sleeves and hair are blue-white.
     skin = ((colors[:, 0] - colors[:, 2] > 8) & (colors[:, 0] - colors[:, 1] > 5)
             & (colors[:, 0] > 140))
     seam_points = np.round(points, 6)
@@ -67,7 +66,6 @@ def repair(source, output):
         region = (skin & (points[:, 0] * sign > .125) & (points[:, 0] * sign < .34)
                   & (points[:, 1] > .17) & (points[:, 1] < .305)
                   & (points[:, 2] > .06) & (points[:, 2] < .16))
-        # Apply the same correction to UV-seam duplicates to keep the mesh joined.
         keys = {tuple(p) for p in seam_points[region & (arm_mass > .6)]}
         selected = np.array([tuple(p) in keys for p in seam_points])
         clean = selected & (points[:, 0] * sign < .31) & (arm_mass > .6) & (arm_mass < .99999)
@@ -82,8 +80,6 @@ def repair(source, output):
             radius_y, radius_z = .014 - .003 * progress, .0175 - .004 * progress
             dy, dz = values[:, 1] - center_y, values[:, 2] - .11013
             radius = np.sqrt((dy / radius_y) ** 2 + (dz / radius_z) ** 2)
-            # Keep a small positive radial derivative instead of flattening skin
-            # onto a hard shell. Fade smoothly into the upper arm and wrist.
             scale = np.where(radius > 1, (1 + .08 * (radius - 1)) / np.maximum(radius, 1e-9), 1)
             fade = smooth((t + .40) / .35) * (1 - smooth((t - .85) / .20))
             factor = 1 + (scale - 1) * fade

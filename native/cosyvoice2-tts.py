@@ -1,4 +1,3 @@
-"""Local MLX CosyVoice2 zero-shot inference for VA. No network model downloads."""
 from base64 import b64encode
 import json
 import time
@@ -10,7 +9,6 @@ import os
 import sys
 
 RATE = 24000
-# 25 speech tokens/s, two mel frames per token and 480 samples per frame.
 SAMPLES = 960
 CONTEXT = 6
 BLOCK = 50
@@ -26,7 +24,6 @@ def load(root):
     import numpy as np
     from mlx_audio.tts.utils import load_model
 
-    # Repeated sequence lengths otherwise accumulate large reusable Metal buffers.
     mx.set_cache_limit(128 * 1024 * 1024)
     model = load_model(root / 'model', lazy=False)
     model._ensure_model_loaded()
@@ -49,7 +46,6 @@ def reference_cache(model):
 
 
 def reference(model, recording, transcript):
-    """Match the installed MLX zero-shot frontend, including its RMS gate and token alignment."""
     import soundfile
     from scipy.signal import resample, resample_poly
     from mlx_audio.codec.models.s3tokenizer import log_mel_spectrogram_compat
@@ -60,7 +56,6 @@ def reference(model, recording, transcript):
         rate = src.samplerate
         if src.frames <= 0 or src.channels > 8:
             raise ValueError('Invalid reference duration or channels')
-        # The original frontend keeps the first 30 seconds after resampling.
         data = src.read(frames=rate * 31, dtype='float32', always_2d=True).mean(axis=1)
     if rate != RATE:
         divisor = gcd(rate, RATE)
@@ -85,8 +80,6 @@ def reference(model, recording, transcript):
                   prompt_mel=mel[:, :2 * count], prompt_mel_len=mx.array([2 * count]),
                   speaker_embedding=speaker)
     mx.eval(*result.values())
-    # These two encoders are only needed on a cache miss. Release their weights
-    # before the first autoregressive step on machines with limited unified RAM.
     model._s3_tokenizer = None
     model._speaker_encoder = None
     mx.clear_cache()
@@ -109,15 +102,12 @@ def stream(model, text, prompt, progressive=True):
     core = model._model
     ids, length = encode(model, text)
     if not progressive:
-        # Later sentences are prepared while the previous sentence plays.
         audio = core.synthesize_zero_shot(text=ids, text_len=length, **prompt)
         yield np.asarray(audio, dtype=np.float32).reshape(-1)
         return
     codes = core.generate_tokens(ids, length, prompt['prompt_text'], prompt['prompt_text_len'],
                                  prompt['prompt_speech_token'], prompt['prompt_speech_token_len'],
                                  sampling=25, max_token_text_ratio=20., min_token_text_ratio=2.)
-    # Keep both sides of the boundary. The upstream streaming helper discards
-    # three lookahead tokens on every non-final block and resets its context.
     window = []
     left = 0
     tail = None
@@ -133,7 +123,6 @@ def stream(model, text, prompt, progressive=True):
         window.append(code)
         if len(window) < left + BLOCK + CONTEXT:
             continue
-        # Vocoder noise must not perturb subsequent language-model sampling.
         high, low = mx.random.state[0].tolist()
         try:
             audio = render(core, prompt, window)[left * SAMPLES:]

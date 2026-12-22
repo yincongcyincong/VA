@@ -6,8 +6,6 @@ import { windowsRecognition, senseVoiceMicrophone } from './windows-recognition.
 
 const powershell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 
-// Keep Windows capture entirely separate from the macOS Swift helper. Both
-// helpers emit the same JSON-lines protocol to the existing session controller.
 const script = String.raw`
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -41,8 +39,6 @@ try {
   $recognizer.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(700)
   try { $recognizer.SetInputToDefaultAudioDevice() }
   catch { throw '无法打开 Windows 默认麦克风。请检查输入设备，并在「隐私和安全性 → 麦克风」允许桌面应用访问麦克风。' }
-  # Watch the pipe on a background thread so a crashed parent cannot leave the
-  # microphone helper running. No shell or child process is launched here.
   Add-Type -TypeDefinition @'
 using System;
 using System.Threading;
@@ -60,8 +56,6 @@ public static class VaMicrophoneLifetime {
     $result = $recognizer.Recognize([TimeSpan]::FromSeconds(2))
     if ($null -ne $result -and ![string]::IsNullOrWhiteSpace($result.Text)) {
       Emit @{ type = 'user-input'; text = $result.Text }
-      # The controller ends this helper before forwarding the utterance. Wait
-      # for pipe closure instead of recording a second, potentially stale turn.
       [Threading.Thread]::Sleep([Threading.Timeout]::Infinite)
     }
   }
@@ -74,8 +68,6 @@ public static class VaMicrophoneLifetime {
 `;
 
 export function launchWindowsAgentVoice({ launch = spawn, probe = false, language } = {}) {
-  // EncodedCommand is UTF-16LE, preserving Chinese messages without shell
-  // interpolation. The script is bundled in JS, so it also works inside ASAR.
   const command = probe || language ? "& {\n" + script + "\n}" + (probe ? " '--probe'" : '') +
     (language ? " '" + windowsRecognition({ language }).language + "'" : '') : script;
   return launch(powershell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',

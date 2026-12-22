@@ -19,8 +19,6 @@ export async function openWindowsCodexDesktop(id, cwd, { openExternal } = {}) {
   } catch { return false; }
 }
 
-// Wait for the normal close so the process releases its working directory. A
-// descendant can keep the inherited pipes open after the parent has exited.
 export function stopWindowsAgent(child, killTree = execFile) {
   return new Promise(resolve => {
     const killChild = () => {
@@ -63,7 +61,7 @@ export async function openWindowsDeepSeekDesktop({ openPath, env = process.env }
     try {
       const open = openPath ?? (await import('electron')).shell.openPath;
       if (await open(candidate) === '') return true;
-    } catch { /* Try another installed entry, then let the caller use dsh web. */ }
+    } catch {}
   }
   return false;
 }
@@ -111,8 +109,6 @@ export async function launchWindowsTerminal(agent, args, path, { launch = crossS
       terminalArgs.push('--config', overlay);
     }
     await new Promise((resolve, reject) => {
-      // A detached Windows process gets its own console. cross-spawn handles
-      // command shims and argument escaping, including npm's .cmd entry points.
       const child = launch(executable, terminalArgs, {
         cwd: agent.cwd, env: { ...process.env, PATH: path },
         detached: true, windowsHide: false, stdio: 'ignore',

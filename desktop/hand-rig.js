@@ -1,8 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { worldDirection } from './limb-ik.js';
 
-// Spread palm roll across the forearm to avoid pinching the skin at the
-// wrist. Rolling around the forearm axis keeps the grip and wrist in place.
 export function distributeWristTwist(lower, hand, rest, amount) {
   const axis = worldDirection(lower, hand).normalize();
   if (axis.lengthSq() < .5) return;
@@ -64,7 +62,6 @@ export function createHandRig(rig, model, findFinger, basis) {
       const direction = worldDirection(lower, hand).normalize();
       if (direction.lengthSq() < 1e-8 || fingerAxis.lengthSq() < 1e-8) continue;
       const swing = Math.sin(elapsed * frequency + sign * phase);
-      // Roll the forearm with the palm so wide rotations do not collect at the cuff.
       const parent = lower.parent.getWorldQuaternion(new Quaternion());
       const axis = direction.clone().applyQuaternion(parent.invert());
       lower.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, sign * roll * swing * strength));

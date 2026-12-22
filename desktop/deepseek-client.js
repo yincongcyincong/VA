@@ -26,7 +26,6 @@ window.__ModuleLoader__.load({
               await read(path + '?done=' + encodeURIComponent(token));
             }
           } catch {
-            // The workspace and VA can start or stop independently.
           } finally {
             busy = false;
           }

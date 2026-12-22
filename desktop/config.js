@@ -67,7 +67,6 @@ export function restoreAvatarPosition(position, size, workArea) {
 export async function readSettings(path) {
   try {
     const settings = JSON.parse(await readFile(path, 'utf8'));
-    // Old files are normalized field by field. A bad value must not discard other preferences.
     const restored = { ...desktopDefaults };
     for (const [key, fallback] of Object.entries(desktopDefaults)) {
       restored[key] = desktopFields[key].safeParse(settings?.[key]).data ?? fallback;

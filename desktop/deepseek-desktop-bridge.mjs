@@ -25,7 +25,6 @@ export async function continueDesktopTurn(controller, input, signal, prepare) {
   if (state.running || state.pendingInput?.length || state.queue?.length) {
     throw error('AGENT_BUSY', '这条 DeepSeek 会话正在处理消息，请稍后再试。');
   }
-  // Subscribe before sending and match the durable request ID to its turn.
   const stream = controller.observeEvent({ address: { kind: 'session', sessionId } }, signal);
   try {
     if ((await stream.next()).value?.type !== 'ready') throw restart();

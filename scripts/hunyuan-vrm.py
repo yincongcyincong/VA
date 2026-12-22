@@ -1,4 +1,3 @@
-"""VRM buffer and transform helpers used by Hunyuan body assembly."""
 import json
 import struct
 
@@ -38,7 +37,6 @@ class Glb:
         return len(self.g['accessors']) - 1
 
     def replace(self, index, values):
-        """Replace a dense accessor without disturbing other meshes or UVs."""
         a = self.g['accessors'][index]
         if a.get('sparse') or a.get('normalized'):
             raise ValueError('Only dense, unnormalized accessors can be replaced')

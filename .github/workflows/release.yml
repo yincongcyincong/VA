@@ -145,7 +145,6 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then exit 0; fi
           test "$(jq -r '.immutable' <<< "$metadata")" != true
 
-          # Upload and verify all replacements while the current downloads remain available.
           suffix="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           pending=()
           for asset in "${assets[@]}"; do

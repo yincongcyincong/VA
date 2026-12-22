@@ -6,8 +6,6 @@ import { windowsRecognition } from './windows-recognition.js';
 export const windowsCaptionLanguages = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR', 'de-DE', 'es-ES'];
 export const senseVoiceLanguages = { 'zh-CN': 'zh', 'en-US': 'en', 'ja-JP': 'ja', 'ko-KR': 'ko' };
 
-// System captions use the selected local recognizer and never route transcripts
-// into a conversation, action classifier, or translation service.
 export function createWindowsSystemCaptions(options) {
   let recognition;
   const controller = createDoubaoCaptions({

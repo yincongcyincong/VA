@@ -1,5 +1,3 @@
-"""Blender helpers shared by the local AI Girls avatar exporters."""
-
 from math import pi
 import os
 from pathlib import Path
@@ -16,7 +14,6 @@ def set_active(obj):
 
 
 def bake_t_pose(armature, meshes):
-    # The source faces +X in Blender and its arms angle downward from +/-Y.
     for side, sign in [('Left', 1), ('Right', -1)]:
         direction = armature.matrix_world.to_3x3().inverted() @ Vector((0, sign, 0))
         for segment in ('Arm', 'ForeArm', 'Hand'):
@@ -26,7 +23,6 @@ def bake_t_pose(armature, meshes):
             bone.matrix = Matrix.Translation(head) @ rotation @ Matrix.Translation(-head) @ bone.matrix
             bpy.context.view_layer.update()
 
-    # Move the mesh into the new bind pose before changing the armature rest pose.
     for mesh, modifier in meshes:
         set_active(mesh)
         name = modifier.name
@@ -46,7 +42,6 @@ def bake_t_pose(armature, meshes):
 
 
 def orient_front(armature):
-    # Blender -Y is glTF +Z, the front direction for VRM 1.0.
     armature.matrix_world = Matrix.Rotation(-pi / 2, 4, 'Z') @ armature.matrix_world
     bpy.context.view_layer.update()
 

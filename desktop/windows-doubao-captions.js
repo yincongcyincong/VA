@@ -19,8 +19,6 @@ export function windowsCaptionRecognition(config = {}) {
   return fields;
 }
 
-// Conservative local phrase matching. Only select actions present in this
-// model's supported catalog; no cloud classifier or transcript upload.
 const danceLabels = danceActions.map(id => [id, builtInActions[id].label]);
 const declinedAction = new RegExp('(?:不要|不能|不想|不会|别|不必|无法).{0,20}(?:挥手|点头|鞠躬|跳.{0,4}舞|飞吻|摆姿势|'
   + danceLabels.map(([, label]) => label).join('|') + ')', 'u');

@@ -14,7 +14,6 @@ $release = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/'
 $name = 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17'
 if (!(Test-Path (Join-Path $Destination 'model.int8.onnx')) -or !(Test-Path (Join-Path $Destination 'tokens.txt'))) {
     Invoke-WebRequest -Uri ($release + $name + '.tar.bz2') -OutFile $archive
-    # Only extract the two required regular files; no archive paths are used.
     $extract = @'
 import pathlib, shutil, sys, tarfile
 folder = pathlib.Path(sys.argv[1])

@@ -21,7 +21,6 @@ if (mac && (process.platform !== 'darwin' || arch !== process.arch)) {
   throw new Error('请在目标架构的 Mac 上打包 macOS 版，以编译对应的 Swift 助手。');
 }
 const root = fileURLToPath(new URL('../', import.meta.url));
-// Only runtime sources, shipped assets and npm dependencies belong in the archive.
 const releasePaths = [
   'LICENSE',
   'package\\.json',
@@ -91,7 +90,6 @@ function macOptions() {
       identityValidation: false,
       preAutoEntitlements: false,
       continueOnError: false,
-      // Ad-hoc signatures have no team ID for hardened library validation.
       optionsForFile: () => ({ hardenedRuntime: false, signatureFlags: '0' }),
     },
   };
@@ -107,7 +105,6 @@ function createDmg(bundle) {
     mkdirSync(contents);
     execFileSync('/usr/bin/ditto', [join(bundle, 'VA.app'), join(contents, 'VA.app')], { stdio: 'inherit' });
     symlinkSync('/Applications', join(contents, 'Applications'));
-    // ULMO is supported on every macOS version VA targets.
     execFileSync('/usr/bin/hdiutil', ['create', '-volname', `VA ${version}`, '-srcfolder', contents,
       '-format', 'ULMO', image], { stdio: 'inherit' });
     renameSync(image, output);

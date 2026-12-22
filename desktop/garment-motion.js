@@ -2,7 +2,6 @@ import { MathUtils, Quaternion, Vector3 } from 'three';
 
 const sides = ['left', 'right'];
 
-// DeepSeek's skirt has authored chains around the waist and no spring bones.
 export function createSkirtMotion(vrm) {
   if (vrm.meta.name !== 'DeepSeek') return;
   const { scene, humanoid } = vrm;

@@ -26,7 +26,9 @@ flowchart LR
 | [`desktop/model-files.js`](../desktop/model-files.js)、[`desktop/model-loaders.js`](../desktop/model-loaders.js)、[`desktop/model-library.js`](../desktop/model-library.js) | 模型路径与贴图资源解析，格式加载与预览，AI 娘模型包导入，以及模型库记录。 |
 | [`desktop/actions.js`](../desktop/actions.js)、[`desktop/performance-config.js`](../desktop/performance-config.js)、[`desktop/character-performance.js`](../desktop/character-performance.js)、[`desktop/reply-presenter.js`](../desktop/reply-presenter.js) | 默认动作和表情，用户配置合并与校验，模型兼容性清单，把对话输入和输出映射为动作，以及把回复排入舞步或台词队列。 |
 | [`desktop/integration.js`](../desktop/integration.js)、[`desktop/local-agent.js`](../desktop/local-agent.js)、[`desktop/vision-agent.js`](../desktop/vision-agent.js) | 接入方式、频道路由、本地 Agent 子进程、会话绑定记录、续接和 Agent 协议适配。 |
-| [`desktop/senses.js`](../desktop/senses.js)、[`desktop/speech.js`](../desktop/speech.js) | 屏幕观察与音乐检测调度、系统音色与本地语音合成。豆包客户端的联动、字幕和播放由 `doubao-client.js`、`doubao-captions.js` 与 `doubao-playback.js` 协作处理。 |
+| [`desktop/hand-rig.js`](../desktop/hand-rig.js)、[`desktop/dance-steps.js`](../desktop/dance-steps.js) | macOS 和 Windows 共用手指绑定、手腕旋转分配、舞步采样和脚步平衡计算。 |
+| [`desktop/senses.js`](../desktop/senses.js)、[`desktop/speech.js`](../desktop/speech.js) | 屏幕观察与音乐检测调度、朗读文本清理和分句。豆包客户端的联动、字幕和播放由 `doubao-client.js`、`doubao-captions.js` 与 `doubao-playback.js` 协作处理。 |
+| [`desktop/local-reference-tts.js`](../desktop/local-reference-tts.js)、[`desktop/reference-tts.js`](../desktop/reference-tts.js)、[`desktop/speech-cache.js`](../desktop/speech-cache.js)、[`desktop/voice.js`](../desktop/voice.js) | GPT-SoVITS 和 CosyVoice2 的本机进程预热、HTTP 服务接入、语音缓存、流式播放与口型音量采样。 |
 | [`bin/va.js`](../bin/va.js)、[`lib/`](../lib) | 参数解析、MCP 工具注册、`va bridge`、`va doctor`、桌面进程启动及本机控制协议。 |
 | [`integrations/`](../integrations)、[`skills/va-desktop/`](../skills/va-desktop) | AstrBot、OpenClaw 插件与 Docker 目录桥接，以及 Agent 使用 VA 的操作说明。 |
 | [`native/`](../native) | Swift 助手负责 macOS 的系统音频、实时转写及豆包客户端联动。Windows 有独立的豆包和音频采集助手，以及 SenseVoice 识别与音乐检测的 Python 入口。两端的安装包 CLI 启动器也位于此处。 |
@@ -54,6 +56,10 @@ flowchart LR
 
 AstrBot 和 OpenClaw 使用各自的模型和频道发送能力。插件通过 `va bridge` 转交入站动作、Prompt 请求与已发送的频道回复。直连和 SSH 走标准输入输出，Docker 方式先写共享目录，再由宿主机调用同一入口。频道绑定存放在 `agent.json`。
 
+### 回复与语音播放
+
+动作和朗读可同时播放。动作命令静默执行，台词由 Agent 回复提供。启用回复朗读后，VA 可用 ZipVoice 或本机回环地址上的服务提前合成首段。主进程收到最终回复并核对文本、音色与合成参数后才播放。远程语音服务只接收已确认的回复。播放长回复时，VA 会提前准备下一段。[语音和口型](../README.zh-CN.md#语音和口型)
+
 ### 麦克风、系统音频与屏幕
 
 豆包客户端通话的输出由对应平台的助手采集并回传字幕和音量。macOS 通过系统框架转写，Windows 可选择系统识别或 SenseVoice。系统音频字幕也使用本机识别，macOS 可再显示本机译文。Windows 的 Agent 麦克风和豆包字幕共用引擎与识别语言，系统音频字幕单独选择语言。[平台说明](../WIN.md#系统音频字幕与识别语言)
@@ -70,7 +76,7 @@ AstrBot 和 OpenClaw 使用各自的模型和频道发送能力。插件通过 `
 | `agent.json` | 当前接入方式、Agent 和机器人频道 | `VA_AGENT_CONFIG` |
 | `character.json` | 角色名、默认台词 | `VA_CHARACTER_CONFIG` |
 | `performance.json` | 用户动作及表情 | `VA_PERFORMANCE_CONFIG` |
-| `voice.json` | 音色服务、上次选中的本机音色和动作发声设置 | `VA_VOICE_CONFIG` |
+| `voice.json` | 全局音色、参考录音与语音服务设置 | `VA_VOICE_CONFIG` |
 | `ai-girls.json`、`local-agent-sessions.json` | 导入的模型目录和按 Agent 配置保存的会话绑定及历史 | 使用 `userData` 下的默认路径 |
 
 Electron 渲染窗口启用沙箱和上下文隔离，使用 preload 暴露受控 IPC。CLI 在 macOS 通过用户独占的 Unix socket 接入，在 Windows 通过命名管道接入。机器人频道的身份来自机器人平台，VA 主进程提供频道路由和接入模式判断。

@@ -4,8 +4,6 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-// Windows process-tree loopback, following Microsoft's ApplicationLoopback sample.
-// Never fall back to endpoint mixing when an application capture was requested.
 static class WindowsProcessAudio {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct VersionInfo {
@@ -66,10 +64,10 @@ static class WindowsProcessAudio {
         callback.parameters = data;
         IActivateAudioInterfaceAsyncOperation operation = null;
         try {
-            Marshal.WriteInt32(data, 0, 1); // AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK
+            Marshal.WriteInt32(data, 0, 1);
             Marshal.WriteInt32(data, 4, checked((int)pid));
-            Marshal.WriteInt32(data, 8, 0); // INCLUDE_TARGET_PROCESS_TREE
-            var parameters = new PropVariant { type = 65, size = 12, data = data }; // VT_BLOB
+            Marshal.WriteInt32(data, 8, 0);
+            var parameters = new PropVariant { type = 65, size = 12, data = data };
             var iid = typeof(IAudioClient).GUID;
             Marshal.ThrowExceptionForHR(ActivateAudioInterfaceAsync("VAD\\Process_Loopback", ref iid, ref parameters, callback, out operation));
             if (!callback.ready.WaitOne(10000)) throw new TimeoutException("豆包独立采音初始化超时。");

@@ -61,7 +61,6 @@ async function loadObj(manager, url) {
       materials.preload();
       loader.setMaterials(materials);
     } catch {
-      // Missing materials can still be displayed with a default mesh material.
     }
   }
   return { object: loader.parse(text), clips: [] };
@@ -80,7 +79,6 @@ export async function loadModel(model, renderer) {
   switch (model.format) {
     case 'pmx': {
       if (model.builtIn) {
-        // The original Aha bundle omits a texture for a hidden material.
         manager.addHandler(/\/颜赤\.tga$/, new THREE.TextureLoader(manager));
         manager.setURLModifier(path => path.endsWith('/颜赤.tga') ? new URL('颜.png', new URL(model.url, location.href)).href : path);
       }
