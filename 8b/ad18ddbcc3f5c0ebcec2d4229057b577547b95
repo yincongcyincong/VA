@@ -1,0 +1,19 @@
+config/model-catalog.json
+  s_81f0acf3dd8e52::t_7f42286178b627 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8bad18ddbcc3f5c0ebcec2d4229057b577547b95",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
