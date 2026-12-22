@@ -1,0 +1,27 @@
+AGENTS.md
+  s_81f0acf3dd8e52::t_6adff5ec81dfe0 3
+WIN.md
+  s_81f0acf3dd8e52::t_1f9e5d5a50f03f 5,19-23
+docs/architecture.md
+  s_81f0acf3dd8e52::t_bf424e1b304f48 29-31,59-62,79
+README.zh-CN.md
+  s_81f0acf3dd8e52::t_124f19d4a538fa 133,474,565
+README.md
+  s_81f0acf3dd8e52::t_d8926e3ab7d2d5 118,497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e09068684e3902f783a8189b0cdf2a24f3d99433",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
