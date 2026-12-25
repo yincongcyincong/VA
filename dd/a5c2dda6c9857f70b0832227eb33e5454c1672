@@ -1,0 +1,33 @@
+README.md
+  s_ac84a3d905fcc1::t_aa50860ef7bac9 275
+README.zh-CN.md
+  s_ac84a3d905fcc1::t_8461d0bc3d3d6b 383
+desktop/agent-activity.js
+  s_ac84a3d905fcc1::t_c339d781b2e568 7
+desktop/announcements.js
+  s_ac84a3d905fcc1::t_401a98534f79c8 1-76
+desktop/local-agent.js
+  s_ac84a3d905fcc1::t_a52296f6dca7cf 525,553
+desktop/main.js
+  s_ac84a3d905fcc1::t_0939811929c1a9 1,39,1797-1808,2016,3431,3625-3630,3633
+desktop/messages-en.js
+  s_ac84a3d905fcc1::t_efdfaf11808eed 47-49
+test/announcements.test.js
+  s_ac84a3d905fcc1::t_ca8d5a20f5c598 1-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "dda5c2dda6c9857f70b0832227eb33e5454c1672",
+  "prompts": {},
+  "sessions": {
+    "s_ac84a3d905fcc1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f9785f1-7392-4ecb-b71a-5569956feede",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
