@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net,
+import { app, BrowserWindow, Menu, Tray, powerMonitor, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net,
   protocol, screen, shell, systemPreferences } from 'electron';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -36,6 +36,7 @@ import { cameraQuestion } from '../lib/camera.js';
 import { botRoute, checkBotRoute, configureIntegration, externalModes, integrationMode, integrationSnapshot, screenMode } from './integration.js';
 import { createLocalAgent } from './local-agent.js';
 import { createActivities } from './agent-activity.js';
+import { createAnnouncer } from './announcements.js';
 import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
@@ -1793,6 +1794,18 @@ const team = createTeam({
 
 const activities = createActivities(() => displayActivity(true));
 const agentLabels = { codex: 'Codex', claude: 'Claude', deepseekharness: 'DeepSeek', omp: 'OMP', antigravity: 'Antigravity' };
+const announcer = createAnnouncer({
+  userActive: () => powerMonitor.getSystemIdleTime() < 60,
+  label: provider => agentLabels[provider] ?? 'Agent',
+  format: {
+    reply: (agent, summary) => summary ? ui('{0}：{1}', agent, summary) : ui('{0} 完成了。', agent),
+    waiting: agent => ui('{0} 在等你确认。', agent),
+  },
+  canQueue: speechCapacity,
+  deliver: ({ speech, readAloud, effect }) => {
+    if (currentMode === 'local') showReply(speech, 'local-agent', readAloud, { ...effect, speech });
+  },
+});
 let activityMotionTimer;
 
 function activitySnapshot() {
@@ -2000,6 +2013,7 @@ function activateIntegration(mode, { refreshLocal = false, targetChanged = false
       logger.write('info', 'integration.changed', { previous: currentMode, mode });
       currentMode = mode;
       activities.clear();
+      announcer.clear();
       captionStartRevision++;
       captionPromptStatus = '';
       doubaoClient.unbind();
@@ -3414,6 +3428,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     team.reset();
     activities.clear();
+    announcer.clear();
     activeSpeech?.turn?.abort();
     speechPrefetch?.abort();
     for (const runtime of localVoices.values()) runtime.stop();
@@ -3607,9 +3622,15 @@ if (!app.requestSingleInstanceLock()) {
       prepareReply: (reply, signal) => { void prepareReplySpeech(reply, signal).catch(() => {}); },
       presentReply: (reply, readAloud, effect, scope, trace) =>
         currentMode === 'local' && showReply(reply, 'local-agent', readAloud, { ...effect, scope }, trace),
-      onActivity: (phase, session) => { if (currentMode === 'local') activities.accept(phase, session); },
+      announceReply: (effect, session) => currentMode === 'local' && announcer.reply(effect, session),
+      onActivity: (phase, session) => {
+        if (currentMode !== 'local') return;
+        activities.accept(phase, session);
+        announcer.activity(phase, session);
+      },
       onReplySessionsRemoved: removed => {
         activities.remove(removed);
+        announcer.remove(removed);
         if (currentMode === 'local') discardLocalAgentReplies(removed);
       },
       onReplyError: error => logger.write('warn', 'agent.reply_monitor_failed', { code: errorCode(error) }),

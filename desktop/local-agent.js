@@ -522,7 +522,7 @@ async function openDeepSeekDesktop(command) {
 }
 
 export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLanguage = () => defaultLanguage, parseReply, sessionPath, launchDirectory = process.cwd(),
-  presentReply, prepareReply, onActivity, onReplySessionsRemoved = () => {}, onChange = () => {}, onReplyError = () => {},
+  presentReply, announceReply, prepareReply, onActivity, onReplySessionsRemoved = () => {}, onChange = () => {}, onReplyError = () => {},
   openTerminal = launchTerminal, openCodex = openCodexDesktop,
   openDeepSeek = openDeepSeekDesktop, openDeepSeekSession = navigateDeepSeek,
   runDeepSeekDesktop = requestDeepSeekDesktopTurn }) {
@@ -550,6 +550,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
       }
       const effect = parseReply(text.slice(0, maxReply));
       if (!effect.speech && !effect.action && !effect.expression && !effect.dance) return true;
+      if (announceReply && session.speakReplies) return announceReply(effect, session);
       return presentReply(effect.speech, session.speakReplies, effect, session.scope);
     },
   });

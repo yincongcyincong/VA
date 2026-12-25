@@ -4,7 +4,7 @@ const phases = {
   editing: ['编写代码', 'idle-shift'],
   running: ['执行工具', 'nod'],
   testing: ['运行测试', 'idle-look'],
-  waiting: ['等你确认', 'wave'],
+  waiting: ['等你确认', 'nod'],
   completed: ['任务完成', 'happy'],
   failed: ['执行出错', 'sad'],
   stopped: ['已中止', 'idle-shift'],
