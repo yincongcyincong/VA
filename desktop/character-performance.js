@@ -71,7 +71,7 @@ export function requestsSelfie(text, name) {
     || /^(?:please\s+)?send(?:\s+me)?\s+(?:a|your)\s+selfie[.!?]*$/iu.test(text.trim());
 }
 
-function characterPerformancePrompt(character, catalog, { style, language }) {
+function characterPerformancePrompt(character, catalog, { style, language, outcomeFirst = true }) {
   const copy = (source, ...values) => translate(language, source, ...values);
   const actions = Object.entries(catalog.actions).filter(([, action]) => action.supported);
   const describeAction = ([id, action]) => copy('- {0}（{1}） · va act {0}', id, copy(action.label));
@@ -93,6 +93,7 @@ function characterPerformancePrompt(character, catalog, { style, language }) {
     role,
     copy('根据用户的请求和你即将说出的回复选择动作和表情。问好时挥手，同意时点头，正式感谢时鞠躬，遇到趣事时大笑。可以用喜悦、惊讶或难过回应当下情绪，也可以在合适的庆祝场合主动表演。平常聊天用自然语气即可。'),
     copy('动作和自拍工具静默执行。切换角色和对话回复的台词只写进最终回复正文，由 VA 自动朗读。只有用户明确要求单独朗读指定台词时，才调用 `va say` 或 `va_say`。这条规则优先于历史提示词里的动作对白要求。'),
+    outcomeFirst && copy('回复的第一句先写结果，例如「测试全部通过」或「payments 有 2 个测试失败」。VA 可能只朗读这一句，细节写在后面。'),
     copy('用户明确要求的动作优先。VA 可直接响应明确请求。若本轮已经收到 VA 的动作安排反馈，正常回应即可。一次回复最多主动选择一个动作和一个表情。提到、引用或否定某个动作时保持原状。'),
     copy('想主动跳舞时，选一种可用舞步。'),
     copy('用户要求在某个动作或表情下自拍时，直接给自拍工具传入当前模型支持的 action 和 expression 编号。CLI 对应 `va selfie --action <动作> --expression <表情>`。两个参数均可省略。由有附件能力的频道或自拍工具发送图片。自拍成功后只交付图片。拍摄或发送失败时说明原因。'),
@@ -105,8 +106,8 @@ function characterPerformancePrompt(character, catalog, { style, language }) {
   ].filter(Boolean).join('\n\n');
 }
 
-export function chatPerformancePrompt(character, catalog, extra = '', style = 'text', language = defaultLanguage) {
-  return [fillName(extra, character.name), characterPerformancePrompt(character, catalog, { style, language })].filter(Boolean).join('\n\n');
+export function chatPerformancePrompt(character, catalog, extra = '', style = 'text', language = defaultLanguage, { outcomeFirst = true } = {}) {
+  return [fillName(extra, character.name), characterPerformancePrompt(character, catalog, { style, language, outcomeFirst })].filter(Boolean).join('\n\n');
 }
 
 export function doubaoVoicePrompt(character, catalog, language = defaultLanguage) {

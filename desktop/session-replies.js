@@ -351,6 +351,7 @@ export function createSessionReplies({ present, prepare, onActivity, paused = ()
         const existing = sessions.get(scope);
         if (existing) {
           existing.speakReplies = target.speakReplies;
+          existing.replyNarration = target.replyNarration;
           existing.ref = target.ref;
           continue;
         }

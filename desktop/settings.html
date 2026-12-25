@@ -70,6 +70,11 @@
       <div class="card settings-grid">
         <h2>外观与操作</h2>
         <label class="toggle"><input type="checkbox" id="show-activity">在角色名旁显示 Agent 工作状态和动作</label>
+        <label class="toggle"><input type="checkbox" id="quiet-meetings">其他应用使用麦克风或会议软件在前台时不出声</label>
+        <label class="toggle"><input type="checkbox" id="quiet-focused">在编辑器或终端里打字时只显示气泡</label>
+        <label class="toggle"><input type="checkbox" id="announce-waiting">Agent 等你确认时语音提醒</label>
+        <label class="toggle"><input type="checkbox" id="merge-announcements">3 秒内完成的会话合并成一句</label>
+        <label class="toggle"><input type="checkbox" id="outcome-first">要求 Agent 回复首句写结果</label>
         <fieldset class="plain">
           <legend>界面主题</legend>
           <div id="theme" class="choices theme-choices" role="group" aria-label="界面主题"></div>
@@ -342,6 +347,12 @@
         <form id="configuration" class="form-grid">
           <label class="wide">工作目录 <input name="cwd" type="text" maxlength="4096" placeholder="留空使用 VA 启动目录"></label>
           <label class="toggle"><input name="speak" type="checkbox"> 自动朗读回复</label>
+          <label>会话回复朗读方式
+            <select name="narration">
+              <option value="brief">简短播报</option>
+              <option value="full">完整朗读</option>
+            </select>
+          </label>
           <label class="toggle"><input name="multiple" type="checkbox"> 允许多会话绑定</label>
           <div class="end"><button type="submit">保存 Agent</button></div>
         </form>

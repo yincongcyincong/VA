@@ -287,6 +287,7 @@ function render(state, syncFields = false) {
       configuration.elements.cwd.value = state.workingDirectory;
       configuration.elements.cwd.placeholder = state.launchDirectory;
       configuration.elements.speak.checked = state.speakReplies;
+      configuration.elements.narration.value = state.replyNarration ?? 'brief';
       configuration.elements.multiple.checked = state.allowMultipleSessions;
     }
   }
@@ -349,8 +350,9 @@ onChoice(providers, provider => {
 });
 configuration.addEventListener('submit', event => {
   event.preventDefault();
-  const { cwd, speak, multiple } = configuration.elements;
-  void edit('configure', { cwd: cwd.value, speakReplies: speak.checked, allowMultipleSessions: multiple.checked }, '已保存 Agent。');
+  const { cwd, speak, narration, multiple } = configuration.elements;
+  void edit('configure', { cwd: cwd.value, speakReplies: speak.checked, replyNarration: narration.value,
+    allowMultipleSessions: multiple.checked }, '已保存 Agent。');
 });
 binding.addEventListener('submit', async event => {
   event.preventDefault();

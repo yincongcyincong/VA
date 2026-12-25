@@ -43,11 +43,12 @@ function field(value, max, label) {
 }
 
 function preference(value) {
-  const { provider = '', cwd = '', speakReplies = false } = value ?? {};
+  const { provider = '', cwd = '', speakReplies = false, replyNarration = 'brief' } = value ?? {};
   if (typeof provider !== 'string' || (provider !== '' && !Object.hasOwn(providers, provider)) || typeof speakReplies !== 'boolean') {
     throw new ControlError('AGENT_CONFIG', '请选择受支持的 Agent。');
   }
-  return { provider, cwd: field(cwd, 4096, '工作目录'), speakReplies, allowMultipleSessions: value?.allowMultipleSessions === true };
+  if (!['brief', 'full'].includes(replyNarration)) throw new ControlError('AGENT_CONFIG', '朗读方式可选 brief 或 full。');
+  return { provider, cwd: field(cwd, 4096, '工作目录'), speakReplies, replyNarration, allowMultipleSessions: value?.allowMultipleSessions === true };
 }
 
 function profileModel(config, provider) {
@@ -609,7 +610,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
       const sessions = await getSessions(agent, config?.allowMultipleSessions === true);
       if (revision === replyMonitorRevision) {
         await selectReplyTargets(listeningSessions(sessions).map(({ provider, id, ref }) =>
-          ({ provider, id, ref, speakReplies: config?.speakReplies === true })));
+          ({ provider, id, ref, speakReplies: config?.speakReplies === true, replyNarration: config?.replyNarration ?? 'brief' })));
       }
     } catch (error) {
       if (revision === replyMonitorRevision) {
@@ -622,12 +623,12 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
   async function snapshot(agent, sessions) {
     const config = agent ?? await runtime(await getConfig(), launchDirectory);
     const saved = sessions ?? await getSessions(config);
-    const { provider, label, cwd, speakReplies, models, key } = config;
+    const { provider, label, cwd, speakReplies, replyNarration, models, key } = config;
     const visible = saved.history.filter(entry => !archivedSession(saved, entry.provider, entry.id));
     const titles = await sessionTitles(visible);
     const id = saved.bindings[key];
     const sessionId = archivedSession(saved, provider, id) ? null : id ?? null;
-    return { provider, label, cwd, workingDirectory: config.cwdSetting, launchDirectory, speakReplies, models,
+    return { provider, label, cwd, workingDirectory: config.cwdSetting, launchDirectory, speakReplies, replyNarration, models,
       allowMultipleSessions: config.allowMultipleSessions,
       listeningCount: countListening(saved),
       sessionId, hasSessionRecords: saved.history.some(entry => entry.provider === provider),

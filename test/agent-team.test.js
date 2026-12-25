@@ -51,7 +51,8 @@ test('initial positions use free space on the selected display, including negati
 });
 
 test('activity and wake options are validated by the CLI and MCP config schema', () => {
-  for (const [target, field] of [['desktop','showAgentActivity'], ['voice','wakeByName']]) {
+  for (const [target, field] of [['desktop','showAgentActivity'], ['desktop','quietInMeetings'], ['desktop','quietWhileFocused'],
+    ['desktop','announceWaiting'], ['desktop','mergeAnnouncements'], ['desktop','outcomeFirst'], ['voice','wakeByName']]) {
     const parse = value => parseConfigCommand({ operation: 'set', target, value: { [field]: value } });
     assert.equal(parse(true).value[field], true);
     assert.throws(() => parse('true'));

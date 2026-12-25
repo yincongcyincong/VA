@@ -270,12 +270,15 @@ for (const option of view.children) option.disabled = true;
 choices(screenInterval, screenIntervals);
 choices(speakingStyle, Object.entries(speakingStyles).map(([value, { label }]) => [value, label]));
 
+const announcementToggles = [['quiet-meetings', 'quietInMeetings'], ['quiet-focused', 'quietWhileFocused'], ['announce-waiting', 'announceWaiting'], ['merge-announcements', 'mergeAnnouncements'], ['outcome-first', 'outcomeFirst']];
+
 function render(settings) {
   const languageChanged = settings.language !== currentLanguage();
   setLanguage(settings.language);
   interfaceLanguage.value = currentLanguage();
   interfaceLanguage.disabled = false;
   document.getElementById('show-activity').checked = settings.showAgentActivity;
+  for (const [id, field] of announcementToggles) document.getElementById(id).checked = settings[field] !== false;
   teamEnabled.checked = settings.teamEnabled;
   const teamPanel = document.getElementById('team-panel');
   if (teamPanel.hidden && settings.teamEnabled) void refreshTeam();
@@ -385,6 +388,9 @@ async function update(change) {
 window.va.onSettings(render);
 document.getElementById('show-activity').addEventListener('change', event =>
   void update({ showAgentActivity: event.target.checked }));
+for (const [id, field] of announcementToggles) {
+  document.getElementById(id).addEventListener('change', event => void update({ [field]: event.target.checked }));
+}
 document.getElementById('wake-by-name').addEventListener('change', async event => {
   const box = event.target;
   const feedback = document.getElementById('wake-feedback');

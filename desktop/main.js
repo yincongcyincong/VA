@@ -37,6 +37,7 @@ import { botRoute, checkBotRoute, configureIntegration, externalModes, integrati
 import { createLocalAgent } from './local-agent.js';
 import { createActivities } from './agent-activity.js';
 import { createAnnouncer } from './announcements.js';
+import { createPresence } from './presence.js';
 import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
@@ -1794,8 +1795,18 @@ const team = createTeam({
 
 const activities = createActivities(() => displayActivity(true));
 const agentLabels = { codex: 'Codex', claude: 'Claude', deepseekharness: 'DeepSeek', omp: 'OMP', antigravity: 'Antigravity' };
+const presenceHelper = (mac || windows) &&
+  join(app.isPackaged ? process.resourcesPath : join(root, 'build'), windows ? 'va-presence.exe' : 'va-presence');
+const presence = createPresence({
+  helper: presenceHelper && existsSync(presenceHelper) ? presenceHelper : undefined,
+  args: windows ? [dirname(process.execPath), ...(app.isPackaged ? [] : [root])] : [String(process.pid)],
+  idleSeconds: () => powerMonitor.getSystemIdleTime(),
+  ownMicrophone: () => Boolean(agentVoice?.state().enabled || doubaoCaptions?.running?.()),
+});
 const announcer = createAnnouncer({
-  userActive: () => powerMonitor.getSystemIdleTime() < 60,
+  presence: () => desktopSettings.quietInMeetings || desktopSettings.quietWhileFocused ? presence.check() : {},
+  options: () => desktopSettings,
+  onError: reportAutomaticError,
   label: provider => agentLabels[provider] ?? 'Agent',
   format: {
     reply: (agent, summary) => summary ? ui('{0}：{1}', agent, summary) : ui('{0} 完成了。', agent),
@@ -1825,7 +1836,9 @@ function displayActivity(animate = false) {
     ? { phase: 'awake', agent: '●', label: ui('请说指令'), canOpen: false }
     : activity);
   if (!animate || !activity) return;
-  activityMotionTimer = setTimeout(() => {
+  activityMotionTimer = setTimeout(async () => {
+    if (!canPlayIdleMotion()) return;
+    if (desktopSettings.quietInMeetings && (await presence.check().catch(() => ({}))).meeting) return;
     if (!canPlayIdleMotion()) return;
     const action = activities.current()?.action;
     const definition = performanceCatalog.actions[action];
@@ -2392,7 +2405,8 @@ async function sendDoubaoClient(message, sync, { trace, onDispatch } = {}) {
 }
 
 async function conversationPrompt(style, promptLanguage = desktopSettings.language) {
-  const role = profilePrompt(chatPerformancePrompt(await getCharacter(promptLanguage), performanceSnapshot(), '', style, promptLanguage), profile, promptLanguage);
+  const role = profilePrompt(chatPerformancePrompt(await getCharacter(promptLanguage), performanceSnapshot(), '', style, promptLanguage,
+    { outcomeFirst: desktopSettings.outcomeFirst !== false }), profile, promptLanguage);
   return desktopSettings.teamEnabled && currentMode === 'local' && !team.active && style !== 'voice'
     ? role + teamInstructions(profile, promptLanguage) : role;
 }

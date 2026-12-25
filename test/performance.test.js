@@ -178,6 +178,8 @@ test('the current character and supported catalog drive input and reply actions'
   assert.match(prompt, /自拍成功后只交付图片/);
   assert.match(prompt, /调用 `va_perform`/);
   assert.match(prompt, /禁止输出 VA 动作标记/);
+  assert.match(prompt, /回复的第一句先写结果/u);
+  assert.doesNotMatch(chatPerformancePrompt({ name: '星神', prompt: '' }, catalog, '', 'text', 'zh', { outcomeFirst: false }), /回复的第一句先写结果/u);
   assert.doesNotMatch(prompt, /\[\[va /u);
   const saved = chatPerformancePrompt({ name: '星神', prompt: [
     '先简短回答。',

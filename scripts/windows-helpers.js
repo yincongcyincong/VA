@@ -26,3 +26,13 @@ export function buildWindowsDoubaoCaptions(output) {
   { stdio: 'inherit', windowsHide: true });
   return output;
 }
+
+export function buildWindowsPresence(output) {
+  if (process.platform !== 'win32') throw new Error('请在 Windows 上构建会议检测助手。');
+  const framework = join(process.env.SystemRoot || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319');
+  const source = fileURLToPath(new URL('../native/WindowsPresence.cs', import.meta.url));
+  mkdirSync(dirname(output), { recursive: true });
+  execFileSync(join(framework, 'csc.exe'), ['/nologo', '/target:exe', '/optimize+', '/codepage:65001', `/out:${output}`, source],
+    { stdio: 'inherit', windowsHide: true });
+  return output;
+}

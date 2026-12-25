@@ -37,13 +37,17 @@ integrations:
 	cd integrations && zip -q ../dist/integrations/astrbot_plugin_va.zip astrbot_plugin_va/main.py astrbot_plugin_va/metadata.yaml astrbot_plugin_va/_conf_schema.json
 	npm pack ./integrations/openclaw --pack-destination dist/integrations
 
-audio-helper: build/va-audio-monitor
+audio-helper: build/va-audio-monitor build/va-presence
 
 doubao-helper: build/va-doubao-client build/va-doubao-captions
 
 build/va-audio-monitor: native/AudioMonitor.swift Makefile
 	mkdir -p build
 	xcrun swiftc -target $(MACOS_ARCH)-apple-macosx13.0 -parse-as-library -O $< -o $@
+
+build/va-presence: native/Presence.swift Makefile
+	mkdir -p build
+	xcrun swiftc -target $(MACOS_ARCH)-apple-macosx13.0 -O $< -o $@
 
 build/va-doubao-client: native/DoubaoClient.swift Makefile
 	mkdir -p build
