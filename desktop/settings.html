@@ -54,7 +54,22 @@
         </details>
       </div>
       <div class="card settings-grid">
+        <div class="section-head">
+          <h2>多角色同屏</h2>
+          <button type="button" id="profile-refresh">刷新列表</button>
+        </div>
+        <p id="profile-current"></p>
+        <form class="row" id="profile-form">
+          <label>角色编号 <input id="profile-id" maxlength="24" autocomplete="off" required placeholder="例如 小雪"></label>
+          <button type="submit" class="primary">创建或打开</button>
+        </form>
+        <p>各角色独立保存模型、音色、位置与会话。打开后在新窗口选择模型并绑定 Agent，退出后可从这里再次打开。</p>
+        <div id="profile-list" class="settings-grid"></div>
+        <p id="profile-feedback" class="feedback" role="status"></p>
+      </div>
+      <div class="card settings-grid">
         <h2>外观与操作</h2>
+        <label class="toggle"><input type="checkbox" id="show-activity">在角色名旁显示 Agent 工作状态和动作</label>
         <fieldset class="plain">
           <legend>界面主题</legend>
           <div id="theme" class="choices theme-choices" role="group" aria-label="界面主题"></div>
@@ -340,10 +355,25 @@
           <button id="deepseek-install-role" type="button" disabled>同步角色能力</button>
           <p>首次同步后重启 DeepSeek Harness。之后会话会自动读取 VA 的角色设定和当前模型支持的动作。</p>
         </div>
+        <div class="section-head">
+          <h2>多角色协作</h2>
+          <button type="button" id="team-refresh">刷新队友</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="team-enabled">允许此角色收发协作任务</label>
+        <p>仅与本机已开启协作的角色共享任务和相关回复。各自绑定的 Agent 可能使用云端模型。请为每个角色绑定不同的会话。</p>
+        <div class="settings-grid" id="team-panel" hidden>
+          <p>通过语音或 va chat 说「问问银月，方案有什么风险」或「让银月负责审查，宋玉负责测试」。</p>
+          <p id="team-members"></p>
+          <div id="team-result" class="settings-grid" aria-live="polite"></div>
+          <button type="button" id="team-stop" hidden>停止协作</button>
+          <p id="team-feedback" class="feedback" role="status"></p>
+        </div>
       </div>
       <section id="agent-voice-panel" class="card settings-grid" hidden>
         <h2>向 Agent 说话</h2>
-        <p>开启后，VA 会监听麦克风，将识别完成的文字发给当前绑定的会话。</p>
+        <label class="toggle"><input type="checkbox" id="wake-by-name" disabled>叫角色名字后才发送</label>
+        <p id="wake-guide"></p>
+        <p id="wake-feedback" class="feedback" role="status"></p>
         <div class="row">
           <button id="agent-voice-start" type="button" disabled>开始监听</button>
           <button id="agent-voice-stop" type="button" disabled>停止监听</button>

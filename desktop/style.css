@@ -32,7 +32,28 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: transparent;
   white-space: nowrap;
   transition: opacity 150ms ease, visibility 0s 150ms;
 }
-#character-name.visible {
+#character-name.working {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#display-name { overflow: hidden; text-overflow: ellipsis; }
+#agent-activity {
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: 0;
+  padding: 0 0 0 6px;
+  border: none;
+  border-left: 1px solid #ffffff42;
+  background: transparent;
+  color: #b5dcff;
+}
+#agent-activity:disabled { cursor: default; }
+#agent-activity[data-phase="waiting"] { color: #ffd381; }
+#agent-activity[data-phase="failed"] { color: #ffaea8; }
+#agent-activity[data-phase="awake"], #agent-activity[data-phase="completed"] { color: #97edc4; }
+#character-name.working, #character-name.visible {
   opacity: 1;
   visibility: visible;
   transition-delay: 0s;

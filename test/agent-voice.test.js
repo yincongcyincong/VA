@@ -330,3 +330,66 @@ test('VA ignores malformed helper output and sends a bounded, well-formed transc
   assert.equal(sent[0].length, 2000);
   assert.equal(sent[0].isWellFormed(), true);
 });
+
+test('name gate ignores unrelated speech during playback and consumes a standalone wake exactly once', async t => {
+  const sent = [];
+  const interrupt = t.mock.fn();
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt,
+  });
+  voice.start({ sessionId: 'local' }, { wakeName: '星神' });
+  const [mic] = children;
+  const say = text => mic.emitLine({ type: 'user-input', text });
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  voice.setPlayback(true, '我在读书');
+  mic.emitLine({ type: 'user-partial', text: '另一位同事' });
+  say('请小雪停下来');
+  assert.equal(interrupt.mock.callCount(), 0);
+  assert.equal(voice.state().text, '');
+  say('星神，暂停');
+  assert.equal(interrupt.mock.callCount(), 1);
+  voice.setPlayback(false);
+  await setTimeout(0);
+  say('嘿，星神！');
+  assert.equal(voice.state().awaitingCommand, true);
+  say('帮我看看');
+  await setTimeout(0);
+  say('旁边的人说话');
+  assert.deepEqual(sent, ['暂停', '帮我看看']);
+  assert.equal(voice.state().awaitingCommand, false);
+  say('星神');
+  voice.stop();
+  assert.equal(voice.state().wakeName, undefined);
+});
+
+test('fallback one-shot recognition restarts after ignored speech and a standalone name', async t => {
+  const sent = [];
+  const { voice, children } = fixture(t, async text => sent.push(text));
+  voice.start({ sessionId: 'bound' }, { wakeName: '小雪' });
+  for (const text of ['今天很忙', '小雪']) {
+    const count = children.length;
+    children.at(-1).emitLine({ type: 'user-input', text });
+    for (let i = 0; i < 40 && children.length === count; i++) await setTimeout(5);
+    assert.equal(children.length, count + 1);
+  }
+  children.at(-1).emitLine({ type: 'user-input', text: '运行测试' });
+  assert.deepEqual(sent, ['运行测试']);
+});
+
+test('name wake expires after eight seconds and never forwards late speech', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { voice, children } = fixture(t, () => assert.fail('expired wake forwarded text'), {
+    capture: { start: async () => true, stop() {} }, interrupt() {},
+  });
+  voice.start({ sessionId: 'a' }, { wakeName: '星神' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await Promise.resolve();
+  mic.emitLine({ type: 'user-input', text: '星神' });
+  assert.equal(voice.state().awaitingCommand, true);
+  t.mock.timers.tick(8000);
+  assert.equal(voice.state().awaitingCommand, false);
+  mic.emitLine({ type: 'user-input', text: '旁边的谈话' });
+  assert.equal(voice.state().text, '');
+});

@@ -1,4 +1,4 @@
-import { lstat } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { startDeepSeekDesktopBridge } from './deepseek-desktop-bridge.mjs';
 
@@ -12,8 +12,15 @@ async function requestVA(command, signal) {
   const info = await lstat(folder).catch(() => undefined);
   if (!info?.isDirectory() || info.uid !== uid || (info.mode & 0o077)) return;
 
+  const entries = await readdir(folder).catch(() => []);
+  const sockets = entries.filter(file => /^control(?:-[a-f0-9]{24})?\.sock$/.test(file));
+  const replies = await Promise.all(sockets.map(file => query(folder + '/' + file, command, signal)));
+  return replies.find(reply => reply?.prompt || reply?.navigation);
+}
+
+function query(path, command, signal) {
   return new Promise(resolve => {
-    const socket = createConnection({ path: folder + '/control.sock', signal });
+    const socket = createConnection({ path, signal });
     let input = '';
     const finish = result => {
       resolve(result);

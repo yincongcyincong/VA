@@ -23,11 +23,22 @@ window.va.onDoubaoOutput(event => {
 });
 
 function showName(name) {
-  nameplate.textContent = name;
+  document.getElementById('display-name').textContent = name;
   nameplate.title = `${name} · 拖动角色`;
   nameplate.hidden = false;
 }
 window.va.onCharacterName(showName);
+const activityButton = document.getElementById('agent-activity');
+activityButton.addEventListener('click', () => window.va.openActivity());
+window.va.onActivity(activity => {
+  nameplate.classList.toggle('working', Boolean(activity));
+  activityButton.hidden = !activity;
+  if (!activity) return;
+  activityButton.dataset.phase = activity.phase;
+  activityButton.textContent = activity.agent + ' · ' + activity.label + (activity.canOpen ? ' ↗' : '');
+  activityButton.disabled = !activity.canOpen;
+  activityButton.title = activity.canOpen ? activity.hint : activity.label;
+});
 window.va.onControlsVisibility(visible => nameplate.classList.toggle('visible', visible));
 new ResizeObserver(() => {
   const { top, width, height } = nameplate.getBoundingClientRect();

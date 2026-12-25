@@ -67,7 +67,7 @@ async function prepare() {
   await import(controlIsolation);
   const controlStub = 'data:text/javascript,' + encodeURIComponent(`
     import { startControl as start } from ${JSON.stringify(control + '?original')};
-    export { ControlError, request } from ${JSON.stringify(control + '?original')};
+    export { ControlError, request, profileId } from ${JSON.stringify(control + '?original')};
     export let handle;
     export async function startControl(callback) {
       const server = await start(callback);
@@ -314,7 +314,13 @@ async function prepare() {
     const original = await getDesktop();
     const originalBounds = avatar.getBounds();
     assert.equal(original.screenInterval, 60);
+    assert.equal(original.teamEnabled, false);
     await waitFor(() => settingsScript("!document.querySelector('#scale').disabled"), 'desktop settings');
+    await settingsScript("document.getElementById('team-enabled').click()");
+    await waitFor(() => settingsScript("!document.getElementById('team-panel').hidden && document.getElementById('team-members').textContent"), 'team roster');
+    assert.equal((await getDesktop()).teamEnabled, true);
+    await settingsScript("document.getElementById('team-enabled').click()");
+    await waitFor(() => settingsScript("document.getElementById('team-panel').hidden"), 'team disabled');
     assert.deepEqual(await settingsScript("['min', 'max'].map(key => Number(document.querySelector('#scale')[key]))"), [40, 110]);
     await assert.rejects(settingsScript("window.va.settings({ theme: 'sakura', screenInterval: 11 })"), /请选择/u);
     assert.deepEqual(await getDesktop(), original);

@@ -1,3 +1,4 @@
+import { eventPhase } from './agent-activity.js';
 import { watch } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -156,7 +157,7 @@ function startsUserQuery(provider, event) {
     ['text', 'image', 'document', 'audio'].includes(part?.type));
 }
 
-export function createSessionReplies({ present, prepare, paused = () => false, onError = () => {}, env = process.env, interval = 750 }) {
+export function createSessionReplies({ present, prepare, onActivity, paused = () => false, onError = () => {}, env = process.env, interval = 750 }) {
   const sessions = new Map();
   const mutedTurns = new Map();
   const bindingFences = new Map();
@@ -208,7 +209,7 @@ export function createSessionReplies({ present, prepare, paused = () => false, o
     state.changed = false;
     let file;
     try {
-      if (!tracking(state) || (!baseline && paused(state))) return;
+      if (!tracking(state) || (!baseline && !onActivity && paused(state))) return;
       if (state.provider === 'deepseekharness' && (await deepSeekArchives(env)).has(state.id)) {
         state.deliveries.length = 0;
         state.turnReply = undefined;
@@ -220,7 +221,7 @@ export function createSessionReplies({ present, prepare, paused = () => false, o
       if (!state.path) return;
       file = await open(state.path, 'r');
       const { size, dev, ino } = await file.stat();
-      if (!tracking(state) || (!baseline && paused(state))) return;
+      if (!tracking(state) || (!baseline && !onActivity && paused(state))) return;
       watchSession(state);
       const identity = `${dev}:${ino}`;
       if (bindingFences.has(state.scope)) removeFences(state.scope, fence => fence.identity !== identity || fence.offset > size);
@@ -235,6 +236,7 @@ export function createSessionReplies({ present, prepare, paused = () => false, o
       state.fileId = identity;
       let batches = 4;
       const replies = new Map();
+      let phase;
       while (state.offset < size && batches-- > 0) {
         const start = state.offset;
         const fences = bindingFences.get(state.scope) ?? [];
@@ -260,10 +262,14 @@ export function createSessionReplies({ present, prepare, paused = () => false, o
           try { event = JSON.parse(line); } catch { continue; }
           if (!event) continue;
           const fenced = bindingFences.get(state.scope)?.some(fence => fence.offset <= start);
-          if (fenced && startsUserQuery(state.provider, event)) {
+          const newQuery = startsUserQuery(state.provider, event);
+          if (fenced && newQuery) {
             removeFences(state.scope, fence => fence.offset <= start);
           }
           const reply = finishedReply(state, event);
+          if (onActivity && (!fenced || newQuery) && !mutedTurns.has(state.scope) && !state.seen.has(reply?.id)) {
+            phase = eventPhase(state.provider, event, newQuery) ?? phase;
+          }
           if (prepare && !fenced && state.speakReplies && !paused(state) && !mutedTurns.has(state.scope)) {
             const data = event.payload;
             if (state.provider === 'codex' && event.type === 'event_msg' && data?.type === 'agent_message' &&
@@ -283,6 +289,7 @@ export function createSessionReplies({ present, prepare, paused = () => false, o
           else if (prior !== reply.text.trim()) replies.set(reply.id, prior + '\n' + reply.text.trim());
         }
       }
+      if (phase && tracking(state)) onActivity(phase, state);
       for (const [id, text] of replies) {
         if (!tracking(state)) break;
         state.seen.add(id);
@@ -344,6 +351,7 @@ export function createSessionReplies({ present, prepare, paused = () => false, o
         const existing = sessions.get(scope);
         if (existing) {
           existing.speakReplies = target.speakReplies;
+          existing.ref = target.ref;
           continue;
         }
         const state = { ...target, scope, id: target.id.toLowerCase(), seen: new Set(), deliveries: [],

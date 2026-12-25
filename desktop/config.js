@@ -10,7 +10,7 @@ export const rolePromptLimit = 32_000;
 export const defaultRoleBackground = '你是住在用户桌面上的{{name}}。你喜欢热闹和玩笑，语气俏皮又友好。用简短、口语化的中文说话，回应用户当下的请求。台词控制在一两句话，直接说出口，不写括号里的舞台说明。';
 export const desktopDefaults = { language: defaultLanguage, theme: 'default', speakingStyle: defaultSpeakingStyle,
   scale: 68, view: 'full', clickThrough: false, screenWatch: false, screenInterval: defaultScreenInterval,
-  musicDance: false, windowPosition: undefined };
+  teamEnabled: false, showAgentActivity: true, musicDance: false, windowPosition: undefined };
 
 const desktopFields = {
   language: z.enum(languages),
@@ -18,6 +18,8 @@ const desktopFields = {
   speakingStyle: z.enum(Object.keys(speakingStyles)),
   scale: z.number().int().min(minScale).max(maxScale),
   view: z.enum(viewOptions.map(([view]) => view)),
+  teamEnabled: z.boolean(),
+  showAgentActivity: z.boolean(),
   clickThrough: z.boolean(),
   screenWatch: z.boolean(),
   screenInterval: z.number().int().refine(isScreenInterval),

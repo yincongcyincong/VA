@@ -87,7 +87,7 @@ async function verify() {
   `);
   const controlStub = 'data:text/javascript,' + encodeURIComponent(`
     import { startControl as start } from ${JSON.stringify(control + '?original')};
-    export { ControlError, request } from ${JSON.stringify(control + '?original')};
+    export { ControlError, request, profileId } from ${JSON.stringify(control + '?original')};
     export let handle;
     export async function startControl(callback) {
       const server = await start(callback);
@@ -319,6 +319,11 @@ async function verify() {
   assert.equal(captionStatus.supported, true);
   assert.equal(captionStatus.translationSupported, false);
   await until(() => evaluate("!document.getElementById('system-captions-panel').hidden"), 'Windows system captions panel');
+  assert.equal(await evaluate("document.getElementById('team-enabled').checked"), false);
+  await evaluate("document.getElementById('team-enabled').click()");
+  await until(() => evaluate("!document.getElementById('team-panel').hidden && document.getElementById('team-members').textContent"), 'Windows team roster');
+  await evaluate("document.getElementById('team-enabled').click()");
+  await until(() => evaluate("document.getElementById('team-panel').hidden"), 'Windows team disabled');
   assert.equal(await evaluate("document.getElementById('system-captions-target').closest('label').hidden"), true);
   await assert.rejects(configRun('system-captions-start', { language: 'en-US', translateTo: 'zh-CN' }), { code: 'CAPTION_TRANSLATION_UNSUPPORTED' });
   const system = await import(captionsStub);

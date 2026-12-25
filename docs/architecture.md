@@ -1,6 +1,6 @@
 # VA 代码结构
 
-VA 是运行在 macOS 和 Windows 上的 Electron 桌面应用。主进程管理角色窗口、设置、会话及设备权限，渲染进程用 Three.js 加载模型并播放动作。CLI、MCP 和机器人插件通过本机控制接口调用同一个主进程。
+VA 是运行在 macOS 和 Windows 上的 Electron 桌面应用。主进程管理角色窗口、设置、会话及设备权限，渲染进程用 Three.js 加载模型并播放动作。每个角色实例都有自己的主进程。CLI 和 MCP 通过本机控制接口连接指定角色，省略 `--profile` 时默认连接 `default`。
 
 ```mermaid
 flowchart LR
@@ -35,6 +35,14 @@ flowchart LR
 | [`config/`](../config)、[`scripts/`](../scripts)、[`Makefile`](../Makefile) | 初始配置、按模型拆分的动作预设、Electron 打包、原生助手构建，以及混元模型制作和原包转换工具。 |
 
 ## 常见链路
+
+### 多角色与协作
+
+[`desktop/profiles.js`](../desktop/profiles.js) 管理角色列表、启动和配置目录。默认角色沿用原数据目录，其他角色使用 `profiles/role-<编号>`。[`lib/control.js`](../lib/control.js) 按编号选择 macOS 套接字或 Windows 命名管道。[`desktop/agent-activity.js`](../desktop/agent-activity.js) 从会话事件提取工作状态，[`desktop/wake-name.js`](../desktop/wake-name.js) 匹配语音开头的角色名。
+
+开启 `desktop.teamEnabled` 后，[`desktop/team.js`](../desktop/team.js) 接收结构化任务，或解析 `va chat` 和麦克风送来的明确请求。发起方校验各角色的会话，接收方在派发前再次核对绑定。直接消息只发给一人，讨论按顺序传递发言节选，分工可先执行主任务再并行调用队友。接收方调用本地 Agent 的发送接口，回复不会重新进入分派解析。发起方在内存中保留最近 20 个任务，`collect` 允许正在使用的会话自行汇总。
+
+[`desktop/team-speech.js`](../desktop/team-speech.js) 用共享数据目录中的临时票据协调已开启协作的角色。票据只保存排序、进程号和随机编号。只有实际朗读需要排队，动作和 Agent 推理可以并行。用 `npm run test:team` 在两个隔离的 Electron 实例上验证 CLI、MCP 和会话分派。
 
 ### 模型与动作
 

@@ -522,7 +522,7 @@ async function openDeepSeekDesktop(command) {
 }
 
 export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLanguage = () => defaultLanguage, parseReply, sessionPath, launchDirectory = process.cwd(),
-  presentReply, prepareReply, onReplySessionsRemoved = () => {}, onChange = () => {}, onReplyError = () => {},
+  presentReply, prepareReply, onActivity, onReplySessionsRemoved = () => {}, onChange = () => {}, onReplyError = () => {},
   openTerminal = launchTerminal, openCodex = openCodexDesktop,
   openDeepSeek = openDeepSeekDesktop, openDeepSeekSession = navigateDeepSeek,
   runDeepSeekDesktop = requestDeepSeekDesktopTurn }) {
@@ -539,7 +539,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
   let forwardedReplies = [];
   const replies = createSessionReplies({
     paused: session => pendingReply === session.scope,
-    onError: onReplyError,
+    onError: onReplyError, onActivity,
     prepare: prepareReply && (text => prepareReply(parseReply(text.slice(0, maxReply)).speech)),
     present(text, session) {
       forwardedReplies = forwardedReplies.filter(reply => reply.until > Date.now());
@@ -607,8 +607,8 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
       const agent = await runtime(config, launchDirectory).catch(() => undefined);
       const sessions = await getSessions(agent, config?.allowMultipleSessions === true);
       if (revision === replyMonitorRevision) {
-        await selectReplyTargets(listeningSessions(sessions).map(({ provider, id }) =>
-          ({ provider, id, speakReplies: config?.speakReplies === true })));
+        await selectReplyTargets(listeningSessions(sessions).map(({ provider, id, ref }) =>
+          ({ provider, id, ref, speakReplies: config?.speakReplies === true })));
       }
     } catch (error) {
       if (revision === replyMonitorRevision) {
@@ -656,9 +656,10 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
     await saveSessions(sessions);
   }
 
-  function exclusive(job) {
+  function exclusive(job, teamTurn) {
     if (active) throw new ControlError('AGENT_BUSY', 'Agent 正在处理请求，请等待或点击停止。');
     const controller = new AbortController();
+    controller.teamTurn = teamTurn;
     active = controller;
     onChange();
     const timer = setTimeout(() => controller.abort(new ControlError('AGENT_TIMEOUT', 'Agent 超时，请重试。')), timeout);
@@ -767,14 +768,15 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
       const find = windows ? findWindowsAgentCommand : findMacAgentCommand;
       return Boolean(await find(agent, agentPath(agent.provider)));
     },
-    async voiceTarget() {
+    get busy() { return Boolean(active); },
+    async voiceTarget(includeProvider = false) {
       const agent = await runtime(await getConfig(), launchDirectory);
       const sessions = await getSessions(agent);
       const sessionId = sessions.bindings[agent.key];
       if (!validSession(agent.provider, sessionId) || archivedSession(sessions, agent.provider, sessionId)) {
         throw new ControlError('AGENT_SESSION', '请先绑定一个可用的本地 Agent 会话。');
       }
-      return { key: agent.key, sessionId };
+      return { key: agent.key, sessionId, ...(includeProvider && { provider: agent.provider }) };
     },
     monitorReplies(enabled) {
       replyMonitorEnabled = enabled;
@@ -798,6 +800,9 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
           });
         return result?.reply;
       };
+    },
+    cancelTeam(turn) {
+      if (turn && active?.teamTurn === turn) active.abort(new ControlError('AGENT_CANCELED', '协作已取消。'));
     },
     cancel() {
       active?.abort(new ControlError('AGENT_CANCELED', '已停止等待 Agent 回复。'));
@@ -1001,6 +1006,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         }
         const language = getLanguage();
         const role = await getPrompt(language);
+        signal.throwIfAborted();
         const prompt = options.requestedEffect
           ? role + '\n\n' + translate(language, 'VA 已接管用户本轮明确请求的桌面动作。请把要说的话只写在最终回复正文里，省去重复的工具调用。')
           : role;
@@ -1018,7 +1024,17 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         pendingReply = sessionId ? replySessionKey(agent.provider, sessionId) : undefined;
         pendingManualSpeech = new Map();
         options.onDispatch?.();
-        const result = await dispatch(agent, input, signal, runDeepSeekDesktop);
+        const target = { provider: agent.provider, scope: pendingReply ?? 'direct:' + agent.key,
+          ref: sessions.history.find(entry => entry.provider === agent.provider && entry.id === sessionId)?.ref };
+        onActivity?.('thinking', target);
+        let result;
+        try {
+          result = await dispatch(agent, input, signal, runDeepSeekDesktop);
+        } catch (error) {
+          onActivity?.(signal.aborted ? 'stopped' : 'failed', target);
+          throw error;
+        }
+        onActivity?.('completed', target);
         signal.throwIfAborted();
         const fullReply = typeof result?.reply === 'string' ? result.reply.trim() : '';
         const raw = fullReply.slice(0, maxReply);
@@ -1044,7 +1060,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         }
         return { provider: agent.provider, reply, sessionId: result.sessionId, bubbleQueued,
           spoken: Boolean(alreadySpoken || (readAloud && bubbleQueued)) };
-      });
+      }, options.teamTurn);
     },
   };
 }

@@ -275,8 +275,16 @@ function render(settings) {
   setLanguage(settings.language);
   interfaceLanguage.value = currentLanguage();
   interfaceLanguage.disabled = false;
+  document.getElementById('show-activity').checked = settings.showAgentActivity;
+  teamEnabled.checked = settings.teamEnabled;
+  const teamPanel = document.getElementById('team-panel');
+  if (teamPanel.hidden && settings.teamEnabled) void refreshTeam();
+  teamPanel.hidden = !settings.teamEnabled;
+  teamRefresh.disabled = !settings.teamEnabled;
+  setText(document.getElementById('profile-current'), '当前角色编号：{0}', settings.profile);
   if (lastName !== settings.characterName) {
     lastName = settings.characterName;
+    updateWakeGuide();
     nameInput.value = lastName;
   }
   if (lastRolePrompt === undefined || rolePromptInput.value === lastRolePrompt) {
@@ -375,6 +383,118 @@ async function update(change) {
 }
 
 window.va.onSettings(render);
+document.getElementById('show-activity').addEventListener('change', event =>
+  void update({ showAgentActivity: event.target.checked }));
+document.getElementById('wake-by-name').addEventListener('change', async event => {
+  const box = event.target;
+  const feedback = document.getElementById('wake-feedback');
+  box.disabled = true;
+  try {
+    renderVoice(await window.va.voiceConfig({ wakeByName: box.checked }));
+    setText(feedback, '已保存，请重新开始监听。');
+  } catch (error) {
+    box.checked = voiceSettings.wakeByName;
+    setText(feedback, error.message);
+  } finally { box.disabled = false; }
+});
+
+const teamEnabled = document.getElementById('team-enabled');
+const teamRefresh = document.getElementById('team-refresh');
+const teamStop = document.getElementById('team-stop');
+const teamFeedback = document.getElementById('team-feedback');
+const teamLabels = { lead: '主任务', assign: '分工', discuss: '讨论', send: '私信', summary: '汇总',
+  completed: '已完成', canceled: '已取消', failed: '失败', partial: '部分完成', running: '进行中' };
+let teamRevision = 0;
+function renderTeam(task) {
+  teamRevision++;
+  const list = document.getElementById('team-result');
+  list.replaceChildren();
+  teamStop.hidden = task?.state !== 'running';
+  teamStop.dataset.id = task?.id ?? '';
+  if (!task) return;
+  const heading = document.createElement('strong');
+  setText(heading, () => t(teamLabels[task.state]) + ' · ' + task.message);
+  list.append(heading);
+  for (const step of task.steps) {
+    const item = document.createElement('details');
+    const name = document.createElement('summary');
+    setText(name, () => [step.id, t(teamLabels[step.phase]), t(teamLabels[step.state])].join(' · '));
+    const output = document.createElement('p');
+    output.textContent = [step.task, step.reply || step.error].filter(Boolean).join(' · ');
+    item.append(name, output);
+    list.append(item);
+  }
+}
+async function refreshTeam() {
+  const revision = teamRevision;
+  try {
+    const [roster, result] = await Promise.all([window.va.team('team-list'), window.va.team('team-status')]);
+    if (revision === teamRevision) renderTeam(result.task);
+    setText(document.getElementById('team-members'), () => roster.members.filter(item => item.id !== roster.current)
+      .map(item => [item.id, item.provider, t(!item.ready ? '不可用' : item.busy ? '协作中' : '可协作')].filter(Boolean).join(' · '))
+      .join(' / ') || t('请在桌面角色中创建队友。'));
+    setText(teamFeedback, '');
+  } catch (error) { setText(teamFeedback, error.message); }
+}
+teamEnabled.onchange = () => void update({ teamEnabled: teamEnabled.checked });
+teamRefresh.onclick = refreshTeam;
+teamStop.onclick = async () => {
+  try {
+    await window.va.team('team-cancel', { id: teamStop.dataset.id });
+    await refreshTeam();
+  } catch (error) { setText(teamFeedback, error.message); }
+};
+window.va.onTeam(renderTeam);
+
+const profileList = document.getElementById('profile-list');
+const profileForm = document.getElementById('profile-form');
+const profileRefresh = document.getElementById('profile-refresh');
+let managing = false;
+async function profiles(operation, id) {
+  if (managing) return;
+  managing = true;
+  const feedback = document.getElementById('profile-feedback');
+  const buttons = [profileRefresh, ...profileList.querySelectorAll('button'), profileForm.querySelector('button')];
+  for (const button of buttons) button.disabled = true;
+  setText(feedback, operation ? '正在更新角色…' : '');
+  try {
+    if (operation) {
+      await window.va.profile(operation, { id });
+      if (operation === 'profile-close') await new Promise(resolve => setTimeout(resolve, 500));
+      profileForm.reset();
+    }
+    const { current, profiles } = await window.va.profile('profile-list');
+    profileList.replaceChildren();
+    for (const item of profiles) {
+      if (item.id === current) continue;
+      const row = document.createElement('div');
+      row.className = 'row';
+      const name = document.createElement('span');
+      setText(name, item.running ? '{0} · 运行中' : '{0} · 已退出', item.id);
+      row.append(name);
+      for (const action of item.running ? ['profile-open', 'profile-close'] : ['profile-open']) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        setText(button, action === 'profile-open' ? '打开角色设置' : '退出角色');
+        button.onclick = () => void profiles(action, item.id);
+        row.append(button);
+      }
+      profileList.append(row);
+    }
+    setText(feedback, '');
+  } catch (error) {
+    setText(feedback, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+  } finally {
+    for (const button of buttons) button.disabled = false;
+    managing = false;
+  }
+}
+profileForm.onsubmit = event => {
+  event.preventDefault();
+  void profiles('profile-open', document.getElementById('profile-id').value.trim());
+};
+profileRefresh.onclick = () => void profiles();
+void profiles();
 rolePromptForm.addEventListener('submit', async event => {
   event.preventDefault();
   rolePromptInput.readOnly = rolePromptSave.disabled = true;
@@ -425,7 +545,18 @@ function renderVoicePanel() {
     t('当前使用 {0}', voiceProvider.querySelector(`[data-choice="${active}"]`).textContent));
 }
 
+function updateWakeGuide() {
+  const wake = document.getElementById('wake-by-name').checked;
+  setText(document.getElementById('wake-guide'), wake
+    ? '监听时说「{0}，帮我看看」，或只叫名字，8 秒内再说一句。只发送指令。多角色同时监听时请各自启用，使用不同的名字。'
+    : '开启后，VA 会监听麦克风，将识别完成的文字发给当前绑定的会话。', lastName);
+}
+
 function renderVoice(settings) {
+  const wake = document.getElementById('wake-by-name');
+  wake.checked = settings.wakeByName;
+  wake.disabled = false;
+  updateWakeGuide();
   document.getElementById('agent-mic-language-panel').hidden = !settings.agentMicLanguage;
   if (settings.agentMicLanguage) agentMicLanguage.value = settings.agentMicLanguage;
   if (settings.musicDetection) void import('./windows-settings.js').then(module => module.renderWindowsMusic(settings.musicDetection));

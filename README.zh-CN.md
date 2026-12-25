@@ -109,6 +109,8 @@ ln -s "$PWD/bin/va.js" ~/.local/bin/va
 
 在 Node.js 26 下运行 `npm run test:coverage`，统计 `bin/`、`desktop/`、`lib/` 和 `integrations/` 下的 JavaScript 覆盖率，包含测试从未加载的文件。
 
+在桌面会话中运行 `node --test test/team-smoke.mjs`，用两个隐藏的 Electron 进程和模拟会话检查角色隔离。
+
 在 macOS 26 的桌面会话中运行 `npm run test:desktop`，用临时配置和模拟麦克风测试模型升级与会话绑定。通过 `VA_TEST_ASAR` 指定打包后的 `app.asar`，同一命令也会测试包内代码和模型清单。
 
 VA 将运行日志写到启动目录下的 `logs/va.log`。通过 `va start` 启动时，以执行命令时所在的目录为准。直接打开打包应用且系统提供的工作目录是磁盘根目录时，以 `.app` 的所在目录为准。可运行 `tail -f logs/va.log` 跟踪日志。
@@ -311,6 +313,50 @@ MCP 的 `va_actions` 和 `va_prompt` 会读取运行中的动作、表情和角�
 - **豆包客户端** 绑定本机已登录的豆包文字对话，支持本机语音字幕和口型；Windows 使用独立助手。[客户端设置](#本机豆包客户端)
 - **AstrBot / OpenClaw** 在 VA 保存目标频道，在机器人频道对话，VA 在角色旁展示回复。[安装与使用](#openclaw-和-astrbot)
 
+### 多角色同屏与工作状态
+
+在「设置 → 桌面角色 → 多角色同屏」输入角色编号，例如 `小雪`，点「创建或打开」。在新窗口中选择模型、修改角色名称，再到「智能体接入」绑定另一个会话。每个角色独立保存位置、模型选择、Prompt、动作、音色和会话，已下载的模型文件和语音运行环境可以共用。每个角色都是独立进程，退出一个不影响其他角色。再次使用时从列表打开即可。
+
+原角色使用 `default`，原有配置保留。其他角色的配置在应用数据目录的 `VA Desktop/profiles/role-<编号>/` 下。编号区分于显示名，英文字母会转成小写。建议使用不同的会话和容易区分的名字。多角色同时监听时，每个角色都应启用名字唤醒。
+
+```bash
+va --profile 小雪 start
+va --profile 小雪 settings
+va --profile 小雪 status --json
+va --profile 小雪 act wave
+va config run profile-list --json
+va --profile 小雪 quit
+```
+
+「桌面角色 → 外观与操作」可关闭工作状态提示。Codex、Claude Code、DeepSeek Harness 和 OMP 的会话有新事件时，角色名旁会显示可识别的阶段，例如查阅文件、运行测试和任务完成。点带箭头的提示可尝试打开对应会话。只有客户端记录了等待输入事件时才会显示「等你确认」，请在原客户端审批。其他 Agent 由 VA 发起请求时可显示开始和结束状态。提示不展示工具参数，状态动作会让位给正常表演和朗读。
+
+每个 MCP 服务用 `va --profile 小雪 mcp` 指定自己的角色。通过 `va_config_run` 使用 `profile-list`、`profile-open`、`profile-close`，后两项传 `{"id":"小雪"}`。已安装 DeepSeek 桌面插件的用户如需跨角色匹配 Prompt，请重新同步角色能力并重启 DeepSeek Harness。
+
+### 多角色协作
+
+先为每个角色选择「智能体接入 → 本地 Agent」，绑定不同的会话，分别勾选「多角色协作 → 允许此角色收发协作任务」。默认关闭。点「刷新队友」确认对方可协作。使用同一项目时，记得把各 Agent 的工作目录指向同一份代码。
+
+例如默认角色叫紫灵，另两个角色的编号是银月和宋玉。通过 `va chat` 或已开启的智能体麦克风，可以说下面这些话。多角色同时监听时请各自开启名字唤醒。
+
+- 「紫灵，问问银月，登录方案有什么风险？」只让银月回复。
+- 「紫灵，让银月和宋玉一起讨论，怎么测试登录？」银月先说，宋玉看到前面的意见后再说，紫灵最后汇总。
+- 「紫灵，帮我实现登录功能，让银月负责审查，宋玉负责测试。」紫灵先处理主任务，再将结果交给两人并行处理，最后汇总。自然语言入口按这些明确句式识别，复杂分工可以用结构化命令。
+
+```bash
+va team list --json
+va team send 银月 "登录方案有什么风险？"
+va team discuss "怎么测试登录？" 银月 宋玉
+va team assign "登录功能" 银月 "审查改动" 宋玉 "检查测试覆盖" --first "检查当前实现"
+va team status --json
+va team cancel <任务ID>
+```
+
+每次只选一条发起任务，最多指定 6 位队友。命令返回任务 ID 后即可继续操作。在发起方的「多角色协作」查看进度、展开回复或停止任务，或用 `va team status <任务ID>` 查询。开启「朗读回复」的协作角色排队发声。关闭协作、换绑或退出会清空 VA 内存中的任务记录（最多 20 条），不会删除各自的 Agent 聊天记录。停止协作无法撤销已经执行的操作。
+
+协作会把任务和必要的回复节选送入所选会话，Agent 可能使用云端服务。请勿分享密钥。各 Agent 沿用自己的工具权限，任务完成表示已收到回复，实际改动和测试应以执行证据为准。只读接入可提供分析和建议。
+
+MCP 工具为 `va_team_list`、`va_team_start`、`va_team_status`、`va_team_cancel`。从发起方已绑定的会话内调用时，讨论或分工使用 `--collect`（MCP 用 `collect: true`），由当前会话自己汇总，避免再次占用同一个会话。此时不使用 `--first`。CLI 设置开关可用 `va --profile 银月 config set desktop '{"teamEnabled":true}'`。
+
 ### 绑定并打开本地会话
 
 在加载了 [va-desktop Skill](skills/va-desktop/SKILL.md) 的任一本机 Codex 会话里说「绑定VA」，Codex 会调用 `va chat-bind-current --json`。VA 自动找到当前会话的 ID 和工作目录，必要时启动应用。各本地 Agent 通过 CLI 或 MCP 发起绑定时，当前轮的绑定确认只在聊天里显示，下一轮起按原设置展示或朗读。MCP 客户端可用 `va_config_run` 的 `chat-bind-current` 并传入 `parameters.id`。
@@ -384,7 +430,9 @@ MCP 客户端可用 `va_config_set` 的 `agent` 配置组传入 `{"mode":"local"
 
 Windows 在「设置 → 语音 → 语音识别」选择 Windows 系统识别或 SenseVoice，以及识别语言。所选语言用于 Agent 麦克风和豆包字幕，切换后重新开启监听。使用系统识别时按需安装 Windows 对应语言的语音识别组件，并在麦克风隐私设置中允许桌面应用访问。使用 SenseVoice 时先运行 `va config run voice-recognition-status --json` 检查识别环境。监听状态会显示实际识别语言。[Windows 语音识别与 SenseVoice](WIN.md#可选的-sensevoice-中文字幕)
 
-VA 在本机转写麦克风声音，将识别完成的文字自动发到当前绑定的会话。开启「自动朗读回复」后，看到「VA 正在说话，可以直接开口打断」时，直接说话即可停掉当前回复的朗读和剩余语音，角色正在做的动作会继续。VA 使用回声消除来减少把自身朗读识别成输入的情况。设备无法启用回声消除时，朗读结束后会恢复监听。
+在「智能体接入 → 本地 Agent → 向 Agent 说话」勾选「叫角色名字后才发送」，再点「开始监听」。说「小雪，帮我看看测试结果」，Agent 只收到「帮我看看测试结果」。也可以只叫「小雪」，看到「请说指令」后在 8 秒内补充一句。发送后重新等待名字。修改名字或开关后需重新开始监听。
+
+名字唤醒使用本机语音识别结果匹配句首的角色名。监听期间麦克风保持工作，未匹配的话不会发给 Agent。CLI 可用 `va --profile 小雪 config set voice '{"wakeByName":true}'` 设置，开启监听仍是独立操作。默认关闭名字唤醒时，VA 将识别完成的文字自动发到当前绑定的会话。开启「自动朗读回复」后，看到「VA 正在说话，可以直接开口打断」时，直接说话即可停掉当前回复的朗读和剩余语音，角色正在做的动作会继续。VA 使用回声消除来减少把自身朗读识别成输入的情况。设备无法启用回声消除时，朗读结束后会恢复监听。
 
 macOS 的可插话模式检测到约 720 毫秒的连续静音时，会请求本机识别器提前输出最终转写。运行 `va config run agent-voice-status --json`，或用 MCP 的 `va_config_run` 调用 `agent-voice-status`，可查看当前设备是否可以插话（`canInterrupt`）以及是否正在处理插话（`interrupting`）。
 

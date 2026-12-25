@@ -257,6 +257,46 @@ Open **Settings → Agent Integration** (设置 → 智能体接入) or run `va 
 - **Doubao Client** connects to the signed-in desktop app for messages, on-device call captions, and lip sync. [Doubao setup](#doubao-desktop-client)
 - **AstrBot and OpenClaw** display replies from a bound channel next to the avatar. [Plugin setup](#openclaw-and-astrbot)
 
+### Multiple avatars and agent activity
+
+Open **Settings → Desktop Avatar → Multiple avatars**, enter a profile ID such as `luna`, and click **Create or open**. Choose a model and link a different agent session in the new window. Each avatar runs in a separate process and keeps its own position, model selection, prompt, actions, voice settings and sessions. Downloaded model files and speech runtimes are shared. Close avatars individually and reopen them from the list.
+
+The original profile is `default`. Other profiles use `VA Desktop/profiles/role-<id>/` under the application data directory. IDs are independent of display names and use lowercase English letters. Use distinct names and sessions, and enable name wake-up on each listening avatar.
+
+```bash
+va --profile luna start
+va --profile luna settings
+va --profile luna status --json
+va --profile luna act wave
+va config run profile-list --json
+va --profile luna quit
+```
+
+VA shows work stages beside the avatar name when Codex, Claude Code, DeepSeek Harness or OMP writes a recognized event. Click a badge with an arrow to open its session. **Needs input** depends on the client logging a request. Review and approve it in the original client. Other agents can show start and finish states for requests sent through VA. Activity gestures yield to speech and explicit actions. Turn this off in **Desktop Avatar → Appearance and controls**.
+
+Start one MCP server per profile with `va --profile luna mcp`. Use `va_config_run` for `profile-list`, `profile-open` and `profile-close`. The last two accept `{"id":"luna"}`. If you already use the DeepSeek desktop plugin, sync the role again and restart DeepSeek Harness for profile-aware prompts.
+
+### Avatar collaboration
+
+Under **Agent Integration → Local Agent**, link each avatar to a different session and enable **Allow this avatar to send and receive team tasks** on each one. It is off by default. Refresh the team to check availability. For a shared project, select the same working directory for each agent.
+
+Try “Ask Luna what could go wrong”, “Discuss with Luna, Ray: how should we test login?” or “Assign review to Luna, testing to Ray” via `va chat` or the agent microphone. Use distinct wake names when several avatars are listening. For precise control, choose one task at a time.
+
+```bash
+va team list --json
+va team send luna "What could go wrong with login?"
+va team discuss "How should we test login?" luna ray
+va team assign "Login" luna "Review the changes" ray "Check test coverage" --first "Inspect the implementation"
+va team status --json
+va team cancel <task-id>
+```
+
+A direct message goes to one avatar. In a discussion each avatar sees excerpts from earlier replies. Assignments run in parallel after the optional lead step. The initiator summarizes discussion and assignment results. Use up to six teammates. Each command returns a task ID immediately. Check progress and individual replies under **Avatar collaboration** or with `va team status <task-id>`. Avatars with narration enabled take turns speaking.
+
+Tasks and report excerpts enter the selected sessions, which may use cloud services. Avoid secrets. Agent permissions stay unchanged. A completed step means a reply arrived. Check the evidence for edits and tests, especially on read-only connections. Canceling cannot undo completed actions. VA keeps up to 20 tasks in memory until collaboration is disabled, the session changes or the app exits. Agent chat histories remain separate.
+
+Use `va_team_list`, `va_team_start`, `va_team_status` and `va_team_cancel` via MCP. When calling from the initiator's bound session, use `--collect` or `collect: true` for assignments and discussions, omit `--first` and summarize the results in that session. This avoids reopening an active conversation. To opt in via CLI, use `va --profile luna config set desktop '{"teamEnabled":true}'`.
+
 ### Bind and Open a Local Session
 
 In Codex, load the [va-desktop skill](skills/va-desktop/SKILL.md) and ask to bind VA, or run `va chat-bind-current --json`. VA discovers the current session ID and working directory and launches the app if necessary. For MCP, use `va_config_run` with the `chat-bind-current` operation and provide the current session ID as `parameters.id` when needed. The binding confirmation stays in the chat. Subsequent replies follow the display and narration settings.
@@ -324,7 +364,9 @@ Link a session and use **Talk to your agent → Start listening**. On Mac, use *
 
 On Windows, choose the system recognizer or SenseVoice and a language in **Settings → Voice → Speech Recognition**. This language applies to the agent microphone and Doubao captions. Restart listening after changing it. For system recognition, install the corresponding Windows speech component and allow desktop app access to the microphone. For SenseVoice, check readiness with `va config run voice-recognition-status --json`. Settings shows the active recognition language. [Windows recognition and SenseVoice setup (Chinese)](WIN.md#可选的-sensevoice-中文字幕)
 
-VA sends each finalized transcript to the current session. With reply narration enabled and echo cancellation available, speak during a reply to stop its narration while the avatar continues its current action. If echo cancellation is unavailable, listening resumes after narration ends.
+To require a name, open **Agent Integration → Local Agent → Talk to your agent**, select **Require the avatar name before sending**, and start listening. Say “Luna, run the tests” or say “Luna” and give one instruction within eight seconds. VA strips the name before sending and returns to waiting after one command. Restart listening after changing the name or the switch.
+
+The microphone stays active while listening. VA matches the name at the beginning of locally transcribed speech and discards unmatched speech before sending. Set the option with `va --profile luna config set voice '{"wakeByName":true}'`. This does not start recording. With the default setting, VA sends each finalized transcript to the current session. With reply narration enabled and echo cancellation available, speak during a reply to stop its narration while the avatar continues its current action. If echo cancellation is unavailable, listening resumes after narration ends.
 
 On macOS, when voice interruption is available, VA requests a final transcript after detecting roughly 720 ms of continuous silence. The `agent-voice-status` command reports whether interruption is available (`canInterrupt`) and whether one is in progress (`interrupting`). Listening is off by default. Stop it from Settings, the VA menu, or the CLI. Quitting VA or changing the selected agent or binding stops the listener.
 

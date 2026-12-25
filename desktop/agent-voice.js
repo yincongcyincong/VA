@@ -1,3 +1,4 @@
+import { matchWakeName } from './wake-name.js';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
@@ -6,6 +7,12 @@ export function createAgentVoice({
   interruptionTimeout = 8000, echoTail = 5000,
 }) {
   let target;
+  let wakeName;
+  let wakeTimer;
+  function resetWake() {
+    clearTimeout(wakeTimer);
+    wakeTimer = undefined;
+  }
   let recognitionLanguage;
   let child;
   let captureId = 0;
@@ -26,6 +33,13 @@ export function createAgentVoice({
   function update(change) {
     view = { ...view, ...change, enabled: Boolean(target),
       ...(capture && { canInterrupt: Boolean(pcm?.ready), interrupting: Boolean(interrupted) }) };
+    if (wakeName) {
+      view.wakeName = wakeName;
+      view.awaitingCommand = Boolean(wakeTimer);
+    } else {
+      delete view.wakeName;
+      delete view.awaitingCommand;
+    }
     onState(view);
     return view;
   }
@@ -48,6 +62,8 @@ export function createAgentVoice({
 
   function stop(problem = '') {
     target = undefined;
+    resetWake();
+    wakeName = undefined;
     clearTimeout(interrupted);
     interrupted = undefined;
     pendingInput = undefined;
@@ -90,6 +106,8 @@ export function createAgentVoice({
   const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
   function listeningMessage() {
+    if (wakeTimer) return '已唤醒，请在 8 秒内说出指令。';
+    if (wakeName) return '正在本机等待角色名唤醒。';
     return playing && pcm?.ready ? 'VA 正在说话，可以直接开口打断。' :
       pcm?.message || '正在监听麦克风，说完后会自动发送。';
   }
@@ -103,15 +121,36 @@ export function createAgentVoice({
   function transcript(event) {
     const final = event.type === 'user-input';
     if ((!final && event.type !== 'user-partial') || typeof event.text !== 'string') return;
-    const text = event.text.trim().slice(0, 2000).toWellFormed();
+    let text = event.text.trim().slice(0, 2000).toWellFormed();
     if (!text) return;
-    if (!pcm?.ready) {
-      if (final && !pcm && !sending) void forward(text);
+    if (pcm && !pcm.ready) return;
+    const words = normalize(text);
+    if (pcm?.ready && (!words || ((playing || Date.now() < echoUntil) && spoken.includes(words)))) return;
+    if (wakeName) {
+      const command = matchWakeName(text, wakeName);
+      if (!words || (command === undefined && !wakeTimer)) {
+        if (final && !pcm) { release(); resume(); }
+        return;
+      }
+      if (command !== undefined) text = command;
+      if (!text && final) {
+        resetWake();
+        wakeTimer = setTimeout(() => {
+          resetWake();
+          update({ message: listeningMessage() });
+        }, 8000);
+        wakeTimer.unref();
+        if (!pcm) { release(); resume(); }
+        if (playing && !interrupted) interrupt();
+        finishInterruption({ message: listeningMessage(), text: '', problem: '' });
+        return;
+      }
+      if (final) resetWake();
+    }
+    if (!pcm) {
+      if (final && !sending) void forward(text);
       return;
     }
-    const words = normalize(text);
-    if (!words) return;
-    if ((playing || Date.now() < echoUntil) && spoken.includes(words)) return;
     if (playing || interrupted) {
       if (!final && words.length < (/\p{Script=Han}/u.test(words) ? 2 : 3)) return;
       if (interrupted) interrupted.refresh();
@@ -193,7 +232,7 @@ export function createAgentVoice({
         return;
       }
       if (event?.type === 'loading' || (event?.type === 'ready' && !pcm)) {
-        update({ message: event.type === 'ready' && fallbackNote ? `${event.message} ${fallbackNote}` : event.message });
+        update({ message: event.type === 'ready' && wakeName ? listeningMessage() : event.type === 'ready' && fallbackNote ? `${event.message} ${fallbackNote}` : event.message });
       }
       if (event) transcript(event);
     });
@@ -201,9 +240,10 @@ export function createAgentVoice({
 
   return {
     state: () => view,
-    start(session, { language } = {}) {
+    start(session, { language, wakeName: name } = {}) {
       if (!target) {
         target = session;
+        wakeName = name;
         recognitionLanguage = language;
         useCapture = Boolean(capture);
         fallbackNote = '';

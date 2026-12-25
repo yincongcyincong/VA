@@ -72,6 +72,8 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   const { tools } = await client.listTools();
   assert.ok(tools.some(tool => tool.name === 'va_actions' && tool.annotations?.readOnlyHint));
   assert.ok(tools.some(tool => tool.name === 'va_observe'));
+  for (const name of ['va_team_list', 'va_team_status', 'va_team_start', 'va_team_cancel'])
+    assert.ok(tools.some(tool => tool.name === name));
   assert.ok(tools.some(tool => tool.name === 'va_doctor' && tool.annotations?.readOnlyHint));
   assert.ok(tools.some(tool => tool.name === 'va_camera' && tool.inputSchema.properties.question));
   const selfie = tools.find(tool => tool.name === 'va_selfie').inputSchema.properties;
@@ -95,6 +97,7 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   assert.equal(JSON.parse(badSection.content[0].text).code, 'CONFIG_COMMAND');
   for (const [name, args] of [
     ['va_config_set', { section: 'desktop', patch: { scale: 1 } }],
+    ['va_team_start', { mode: 'assign', message: 'plan', members: [{ id: 'test' }] }],
     ['va_config_run', { operation: 'chat-open-session', parameters: { ref: '' } }],
     ['va_config_run', { operation: 'model-preview', parameters: { id: 'va-cover', path: '/tmp/avatar.vrm' } }],
     ['va_config_run', { operation: 'chat-bind-current', parameters: { id: 'another-project' } }],

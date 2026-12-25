@@ -226,3 +226,20 @@ test('Windows native helper explains missing recognizers before opening a microp
     assert.match(events.at(-1).message, /安装语音识别组件/);
     assert.ok(!events.some(event => event.type === 'ready'));
   });
+
+test('Windows system and SenseVoice pass name wake settings to the shared recognition gate', async t => {
+  for (const engine of ['system', 'sensevoice']) {
+    const sent = [];
+    let child;
+    const voice = createWindowsAgentVoice({ captureBinary: 'capture.exe', senseVoiceScript: 'worker.py',
+      send: async text => sent.push(text), onState() {},
+      launch() {
+        child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stdin: new PassThrough(), kill() {} });
+        return child;
+      } });
+    t.after(() => { voice.stop(); child.stdout.end(); });
+    voice.start({ sessionId: 'bound' }, { wakeName: 'Luna', engine, python: 'python.exe', modelDirectory: 'model' });
+    child.stdout.write(JSON.stringify({ type: 'user-input', text: 'Hey Luna, check my code' }) + '\n');
+    assert.deepEqual(sent, ['check my code']);
+  }
+});

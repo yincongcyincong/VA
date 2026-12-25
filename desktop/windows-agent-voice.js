@@ -104,6 +104,6 @@ export function createWindowsAgentVoice({
     if (!controller.state().enabled) recognition = windowsRecognition(settings);
     if (recognition.engine === 'sensevoice' && (!recognition.python || !recognition.modelDirectory))
       throw new ControlError('ASR_SETUP', '请在「语音 → 语音识别」配置 SenseVoice。');
-    return controller.start(target);
+    return controller.start(target, { wakeName: settings?.wakeName });
   } };
 }

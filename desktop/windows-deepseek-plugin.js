@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createConnection, createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -7,9 +7,16 @@ import { setTimeout as delay } from 'node:timers/promises';
 export const name = 'va-windows-bridge';
 export const inject = ['sessionController'];
 
-export async function requestWindowsVA(command, { signal, endpoint = process.env.APPDATA &&
-  join(process.env.APPDATA, 'VA Desktop', 'control.endpoint') } = {}) {
-  if (!endpoint || signal?.aborted) return;
+export async function requestWindowsVA(command, { signal, endpoint } = {}) {
+  if (signal?.aborted) return;
+  if (!endpoint) {
+    if (!process.env.APPDATA) return;
+    const folder = join(process.env.APPDATA, 'VA Desktop');
+    const entries = await readdir(folder).catch(() => []);
+    const paths = entries.filter(file => /^control(?:-[a-f0-9]{24})?\.endpoint$/.test(file));
+    const replies = await Promise.all(paths.map(file => requestWindowsVA(command, { signal, endpoint: join(folder, file) })));
+    return replies.find(reply => reply?.prompt);
+  }
   const id = await readFile(endpoint, 'utf8').catch(() => '');
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(id) || signal?.aborted) return;
   return new Promise(resolve => {

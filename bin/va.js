@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { listActions } from '../lib/catalog.js';
-import { ControlError, request } from '../lib/control.js';
+import { ControlError, request, profileId } from '../lib/control.js';
 import { startDesktop, takeSelfie } from '../lib/start.js';
 import { cameraQuestion } from '../lib/camera.js';
 import { configCatalog, maxConfigBytes, parseConfigCommand } from '../lib/configuration.js';
@@ -13,6 +13,11 @@ import { diagnoseDesktop } from '../lib/doctor.js';
 
 const usage = `VA · 桌面角色
 
+  va --profile <角色编号> <命令>           操作独立角色，例如 va --profile 小雪 start
+  va team list | status [任务ID] | cancel <任务ID>
+  va team send <角色> <消息>
+  va team discuss <话题> <角色>... [--collect]
+  va team assign <目标> <角色> <分工>... [--first <主角色任务> | --collect]
   va start                              启动或显示角色
   va status [--json]                    查看桌面状态
   va doctor [--json]                    检查 Agent 接入、语音和最近交互
@@ -52,6 +57,7 @@ const usage = `VA · 桌面角色
 所有普通命令都支持 --json。`;
 
 const argv = process.argv.slice(2);
+const named = argv[0] === '--profile' ? argv.splice(0, 2) : null;
 const delimiter = argv.indexOf('--');
 const global = argv.splice(0, delimiter === -1 ? argv.length : delimiter);
 const [command, ...args] = [...global.filter(value => value !== '--json'), ...argv];
@@ -70,6 +76,33 @@ function count(positionals, length) {
 }
 
 const normalizeName = name => name.normalize('NFKC').trim().toLowerCase();
+
+function collaboration() {
+  const { positionals, values } = options({ first: { type: 'string' }, collect: { type: 'boolean' } });
+  const [mode, ...items] = positionals;
+  let target = 'team-start';
+  let value;
+  if (values.first !== undefined && mode !== 'assign' || values.collect && !['assign', 'discuss'].includes(mode))
+    invalid('请检查协作选项。');
+  if (['list', 'status', 'cancel'].includes(mode)) {
+    target = 'team-' + mode;
+    if (mode !== 'status' || items.length) count(items, mode === 'list' ? 0 : 1);
+    if (items.length) value = { id: items[0] };
+  } else if (mode === 'send') {
+    count(items, 2);
+    value = { mode, members: [{ id: items[0] }], message: items[1] };
+  } else if (mode === 'discuss' || mode === 'assign') {
+    const [message, ...pairs] = items;
+    const members = [];
+    if (mode === 'assign' && pairs.length % 2) invalid('请为每个角色指定分工。');
+    for (let i = 0; i < pairs.length; i++) {
+      const id = pairs[i];
+      members.push(mode === 'assign' ? { id, task: pairs[++i] } : { id });
+    }
+    value = { mode, message, members, leadTask: values.first, collect: values.collect };
+  } else invalid('用法：va team list、send、discuss、assign、status 或 cancel。');
+  return request({ type: 'configuration', ...parseConfigCommand({ operation: 'run', target, value }) });
+}
 
 async function configuration() {
   const { positionals, values } = options({ file: { type: 'string' }, stdin: { type: 'boolean' } });
@@ -152,6 +185,8 @@ async function performFromCli() {
 }
 
 async function execute() {
+  if (named) process.env.VA_PROFILE = profileId(named[1] ?? '');
+  if (command === 'team') return collaboration();
   if (command === 'config') return configuration();
   if (command === 'chat-bind-current') {
     const { positionals, values: { provider = 'codex', id } } = options({ provider: { type: 'string' }, id: { type: 'string' } });

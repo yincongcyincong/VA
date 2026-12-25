@@ -1,7 +1,7 @@
 import { app, BrowserWindow, Menu, Tray, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, nativeImage, net,
   protocol, screen, shell, systemPreferences } from 'electron';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -13,7 +13,10 @@ import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoRep
   localizeRolePrompt, replyPerformance, requestedPerformance, requestsSelfie } from './character-performance.js';
 import { createReplyPresenter } from './reply-presenter.js';
 import { createInteractionStatus } from './interaction-status.js';
-import { ControlError, startControl } from '../lib/control.js';
+import { createProfiles, initialPosition, profileDirectory, profilePrompt } from './profiles.js';
+import { createTeam, parseTeamMessage, teamInstructions } from './team.js';
+import { speechTurn } from './team-speech.js';
+import { ControlError, startControl, profileId, request as requestProfile } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
 import { mergeConfigEntries, parseConfigCommand, referenceVoicePreview, systemCaptionLanguages } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
@@ -32,6 +35,7 @@ import { createCameraCapture } from './camera.js';
 import { cameraQuestion } from '../lib/camera.js';
 import { botRoute, checkBotRoute, configureIntegration, externalModes, integrationMode, integrationSnapshot, screenMode } from './integration.js';
 import { createLocalAgent } from './local-agent.js';
+import { createActivities } from './agent-activity.js';
 import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
@@ -106,17 +110,23 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
 }]);
 app.setName('VA');
-app.setPath('userData', join(app.getPath('appData'), 'VA Desktop'));
+const profile = profileId();
+const baseDirectory = join(app.getPath('appData'), 'VA Desktop');
+const dataDirectory = profileDirectory(baseDirectory, profile);
+mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
+app.setPath('userData', dataDirectory);
+const manageProfile = createProfiles({ base: baseDirectory, desktopRoot: root, current: profile });
+const override = key => profile === 'default' && process.env[key];
 const settingsPath = join(app.getPath('userData'), 'settings.json');
-const characterPath = resolve(process.env.VA_CHARACTER_CONFIG || join(app.getPath('userData'), 'character.json'));
-const performancePath = resolve(process.env.VA_PERFORMANCE_CONFIG || join(app.getPath('userData'), 'performance.json'));
-const agentPath = resolve(process.env.VA_AGENT_CONFIG || join(app.getPath('userData'), 'agent.json'));
-const voicePath = resolve(process.env.VA_VOICE_CONFIG || join(app.getPath('userData'), 'voice.json'));
+const characterPath = resolve(override('VA_CHARACTER_CONFIG') || join(app.getPath('userData'), 'character.json'));
+const performancePath = resolve(override('VA_PERFORMANCE_CONFIG') || join(app.getPath('userData'), 'performance.json'));
+const agentPath = resolve(override('VA_AGENT_CONFIG') || join(app.getPath('userData'), 'agent.json'));
+const voicePath = resolve(override('VA_VOICE_CONFIG') || join(app.getPath('userData'), 'voice.json'));
 const localVoices = new Map(['gpt-sovits', ...(mac && process.arch === 'arm64' ? ['cosyvoice2'] : [])]
   .map(provider => [provider, createLocalReferenceVoice(provider,
-    join(app.getPath('userData'), `${provider}-runtime`),
+    join(baseDirectory, `${provider}-runtime`),
     join(app.isPackaged ? process.resourcesPath : join(root, 'native'), `${provider}-tts.py`))]));
-const zipVoiceDirectory = join(app.getPath('userData'), 'zipvoice-tts');
+const zipVoiceDirectory = join(baseDirectory, 'zipvoice-tts');
 const zipVoiceDefaults = {
   python: join(zipVoiceDirectory, '.venv', ...(mac ? ['bin', 'python'] : ['Scripts', 'python.exe'])),
   modelDirectory: join(zipVoiceDirectory, 'sherpa-onnx-zipvoice-distill-int8-zh-en-emilia'),
@@ -237,9 +247,12 @@ const calls = new Map();
 async function getCharacter(promptLanguage = desktopSettings.language) {
   const character = await readCharacter(characterPath, defaultCharacter);
   if (characterName !== character.name) {
+    if (agentVoice?.state().wakeName) stopAgentVoice();
+    else agentVoiceRevision++;
     characterName = character.name;
     if (window && !window.isDestroyed()) {
       window.setTitle(characterName + ' · VA');
+      tray?.setToolTip('VA · ' + characterName);
       window.webContents.send('va:character-name-changed', characterName);
     }
     updateTray();
@@ -356,6 +369,7 @@ async function getVoiceConfig() {
       const result = storedModelVoice(profile);
       return result === undefined ? [] : [[key, result]];
     })),
+    wakeByName: stored?.wakeByName === true,
     ...(mac && { agentMicLanguage: macAgentMicLanguages.includes(stored?.agentMicLanguage) ? stored.agentMicLanguage : macAgentMicLanguages[0] }),
     ...(windows ? { recognition: windowsRecognition(stored?.recognition ?? null, (await getAgentConfig()).doubaoClient) } : {}),
     ...(windows ? { musicDetection: windowsMusicConfig(stored?.musicDetection, {
@@ -475,7 +489,7 @@ function modelVoiceSnapshot(config, model = selectedModel.voiceTarget) {
 }
 
 function voiceSnapshot(config) {
-  return { ...publicVoice(config), ...(mac && { agentMicLanguage: config.agentMicLanguage }), modelVoice: modelVoiceSnapshot(config) };
+  return { ...publicVoice(config), wakeByName: config.wakeByName, ...(mac && { agentMicLanguage: config.agentMicLanguage }), modelVoice: modelVoiceSnapshot(config) };
 }
 
 function syncVoiceRuntime(config) {
@@ -650,6 +664,7 @@ ipcMain.on('va:ready', (event, value) => {
   if (firstLoad) logger.write(state.state === 'ready' ? 'info' : 'warn', 'avatar.initialized', {
     ready: state.state === 'ready', format: selectedModel.format, textureWarning: state.textureWarning === true,
   });
+  displayActivity();
   if (firstLoad && state.state === 'error' && !launchHidden) openSettings();
   updateTray();
   syncAmbientIdle();
@@ -1163,11 +1178,14 @@ async function requireZipVoice(config) {
 }
 
 async function configureVoice(change) {
+  if (Object.hasOwn(change, 'wakeByName') && typeof change.wakeByName !== 'boolean') {
+    throw new ControlError('VOICE_CONFIG', ui('无效的声音设置请求。'));
+  }
   const setsMicLanguage = Object.hasOwn(change, 'agentMicLanguage');
   if (setsMicLanguage && (!mac || !macAgentMicLanguages.includes(change.agentMicLanguage))) {
     throw new ControlError('VOICE_CONFIG', ui('请选择支持的麦克风识别语言。'));
   }
-  let micLanguageChanged = false;
+  let micInputChanged = false;
   if (windows && change.musicDetection) {
     await queueSettingsEdit(async () => {
       desktopSettings.musicDance = false;
@@ -1182,9 +1200,13 @@ async function configureVoice(change) {
   }
   if (Object.hasOwn(change, 'systemVoice')) await requireSystemVoice(change.systemVoice);
   const config = await editVoice(async config => {
+    if (change.wakeByName !== undefined && change.wakeByName !== config.wakeByName) {
+      config.wakeByName = change.wakeByName;
+      micInputChanged = true;
+    }
     if (setsMicLanguage && change.agentMicLanguage !== config.agentMicLanguage) {
       config.agentMicLanguage = change.agentMicLanguage;
-      micLanguageChanged = true;
+      micInputChanged = true;
     }
     if (windows && change.musicDetection) config.musicDetection = windowsMusicConfig({ ...config.musicDetection, ...change.musicDetection });
     if (windows && change.recognition) config.recognition = windowsRecognition({ ...config.recognition, ...change.recognition });
@@ -1226,7 +1248,7 @@ async function configureVoice(change) {
       await prepareReferenceVoice(config.provider, config[config.provider]);
     }
   });
-  if (micLanguageChanged) stopAgentVoice();
+  if (micInputChanged) stopAgentVoice();
   return voiceSnapshot(config);
 }
 
@@ -1329,6 +1351,8 @@ function status() {
   const describe = job => job ? { id: job.id, action: job.action, hasSpeech: Boolean(job.speech), source: job.source } : null;
   return {
     version: 2,
+    profile,
+    agentActivity: activitySnapshot(),
     multiSessionBinding: true,
     sessionBindingPolicy: true,
     deepSeekCurrentBinding: true,
@@ -1337,6 +1361,7 @@ function status() {
     clickThrough,
     scale,
     avatarHeight: window.getBounds().height,
+    avatarBounds: window.getBounds(),
     controlsVisible: controlsWindow?.isVisible() ?? false,
     screenWatch,
     musicDance,
@@ -1497,6 +1522,11 @@ async function perform(command, {
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
     if (segments.some(segment => segment.spokenText)) {
       if (trace) interactions.record(trace, 'synthesizing');
+      if (desktopSettings.teamEnabled) {
+        job.turn = new AbortController();
+        job.releaseSpeech = await speechTurn(join(baseDirectory, 'speech-queue'), job.turn.signal);
+        job.turn.signal.throwIfAborted();
+      }
       voicePlayback = true;
       agentVoice?.setPlayback(true, segments.map(segment => segment.spokenText || '').join(' '));
     }
@@ -1532,7 +1562,8 @@ async function perform(command, {
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
     const message = error.message.replace(/^Error invoking remote method 'va:speech': Error: /, '');
     throw new ControlError(error.code, message);
-  }).finally(() => {
+  }).finally(async () => {
+    if (job.releaseSpeech) await job.releaseSpeech().catch(reportAutomaticError);
     if (activeMotion === job) activeMotion = undefined;
     if (activeSpeech === job) activeSpeech = undefined;
     if (job.caption) syncBubble();
@@ -1556,6 +1587,7 @@ async function stopPerformance({ motion = true, speech = true } = {}) {
   const jobs = [motion && activeMotion, speech && activeSpeech].filter(Boolean);
   for (const job of jobs) {
     job.canceled = true;
+    job.turn?.abort();
     job.synthesis?.abort();
   }
   try {
@@ -1743,6 +1775,59 @@ function drainAutomatic() {
   scheduleIdleMotion();
 }
 
+const team = createTeam({
+  profile, enabled: () => desktopSettings.teamEnabled && currentMode === 'local' && Boolean(localAgent),
+  language: () => desktopSettings.language,
+  busy: () => localAgent.busy,
+  getTarget: () => localAgent.voiceTarget(true),
+  send: (message, voiceTarget, teamTurn) => localAgent.send(message, { voiceTarget, teamTurn }),
+  cancel: turn => localAgent.cancelTeam(turn),
+  list: async () => (await manageProfile('team-list')).profiles,
+  request: requestProfile,
+  notify(task) {
+    settingsWindow?.webContents.send('va:team', task);
+    if (task?.state === 'failed' || task?.state === 'partial')
+      queueSpeech(ui('部分协作未完成，请在智能体接入中查看详情。'), 'local-agent', false);
+  },
+});
+
+const activities = createActivities(() => displayActivity(true));
+const agentLabels = { codex: 'Codex', claude: 'Claude', deepseekharness: 'DeepSeek', omp: 'OMP', antigravity: 'Antigravity' };
+let activityMotionTimer;
+
+function activitySnapshot() {
+  const item = activities.current();
+  if (!item || currentMode !== 'local' || !desktopSettings.showAgentActivity) return null;
+  return { phase: item.phase, provider: item.provider, label: ui(item.label),
+    agent: agentLabels[item.provider] ?? 'Agent', canOpen: Boolean(item.ref),
+    hint: ui('打开对应会话') };
+}
+
+function displayActivity(animate = false) {
+  clearTimeout(activityMotionTimer);
+  if (!window || window.isDestroyed()) return;
+  const activity = activitySnapshot();
+  const awake = agentVoice?.state().awaitingCommand;
+  window.webContents.send('va:activity', awake
+    ? { phase: 'awake', agent: '●', label: ui('请说指令'), canOpen: false }
+    : activity);
+  if (!animate || !activity) return;
+  activityMotionTimer = setTimeout(() => {
+    if (!canPlayIdleMotion()) return;
+    const action = activities.current()?.action;
+    const definition = performanceCatalog.actions[action];
+    if (!definition || !actionSupported(definition, state.media)) return;
+    void renderer({ type: 'idle-motion', plan: performancePlan(action) }).catch(reportAutomaticError);
+  }, 350);
+  activityMotionTimer.unref();
+}
+
+ipcMain.on('va:open-activity', event => {
+  if (!authorized(event) || agentVoice?.state().awaitingCommand || !activitySnapshot()?.canOpen) return;
+  const { ref } = activities.current();
+  void openAgentSession(ref).catch(() => openSettings('agent'));
+});
+
 function canPlayIdleMotion() {
   return !changingModel && !activeMotion && !activeSpeech && !petting && !voiceDanceTimer &&
     state.state === 'ready' && window && !window.isDestroyed() && window.isVisible();
@@ -1914,6 +1999,7 @@ function activateIntegration(mode, { refreshLocal = false, targetChanged = false
     if (modeChanged) {
       logger.write('info', 'integration.changed', { previous: currentMode, mode });
       currentMode = mode;
+      activities.clear();
       captionStartRevision++;
       captionPromptStatus = '';
       doubaoClient.unbind();
@@ -1931,6 +2017,7 @@ function activateIntegration(mode, { refreshLocal = false, targetChanged = false
       screenRevision++;
       let stop;
       if (modeChanged || targetChanged) {
+        team.reset();
         if (modeChanged) queuedReplies.length = 0;
         const retainedDances = modeChanged ? [] : inputDances.filter(item => item.scope);
         clearInputDances();
@@ -2092,6 +2179,7 @@ async function unbindAgentSession(ref) {
   requireMode('local');
   stopAgentVoice();
   await localAgent.unbindSession(ref);
+  team.reset();
   interactions.reset();
   return chatStatus();
 }
@@ -2101,6 +2189,7 @@ async function clearAgentSessions(value) {
   const { value: selection } = parseConfigCommand({ operation: 'run', target: 'chat-clear-sessions', value });
   stopAgentVoice();
   const result = await localAgent.clearSessions(selection);
+  team.reset();
   screenRevision++;
   syncSenses();
   return result;
@@ -2189,6 +2278,12 @@ function stopAgentVoice() {
   return agentVoice?.stop();
 }
 
+function wakeSettings(config) {
+  if (!config.wakeByName) return {};
+  if (!/[\p{L}\p{N}]/u.test(characterName)) throw new ControlError('VOICE_CONFIG', ui('请先设置包含文字的角色名称。'));
+  return { wakeName: characterName };
+}
+
 async function startAgentVoice() {
   if (windows) {
     requireMode('local');
@@ -2196,10 +2291,11 @@ async function startAgentVoice() {
     const revision = ++agentVoiceRevision;
     const target = await localAgent.voiceTarget();
     if (revision !== agentVoiceRevision || currentMode !== 'local') return agentVoice.state();
-    const recognition = (await getVoiceConfig()).recognition;
+    const config = await getVoiceConfig();
+    const { recognition } = config;
     await requireWindowsRecognition(recognition, windowsRecognitionResources());
     if (revision !== agentVoiceRevision || currentMode !== 'local') return agentVoice.state();
-    return agentVoice.start(target, recognition);
+    return agentVoice.start(target, { ...recognition, ...wakeSettings(config) });
   }
   requireMode('local');
   if (agentVoice.state().enabled) return agentVoice.state();
@@ -2208,12 +2304,12 @@ async function startAgentVoice() {
   }
   const revision = ++agentVoiceRevision;
   const target = await localAgent.voiceTarget();
-  const { agentMicLanguage } = await getVoiceConfig();
+  const config = await getVoiceConfig();
   if (!await systemPreferences.askForMediaAccess('microphone')) {
     throw new ControlError('MICROPHONE_PERMISSION', '请在 macOS「隐私与安全性 → 麦克风」允许 VA 使用麦克风。');
   }
   if (revision !== agentVoiceRevision || currentMode !== 'local') return agentVoice.state();
-  return agentVoice.start(target, { language: agentMicLanguage });
+  return agentVoice.start(target, { language: config.agentMicLanguage, ...wakeSettings(config) });
 }
 
 async function sendChat(message, speak, voiceTarget) {
@@ -2222,6 +2318,17 @@ async function sendChat(message, speak, voiceTarget) {
   const trace = interactions.begin(mode, voiceTarget ? 'microphone' : 'text', voiceTarget ? 'recognized' : 'sending');
   const onDispatch = () => interactions.record(trace, 'waiting');
   try {
+    if (mode === 'local' && desktopSettings.teamEnabled && typeof message === 'string') {
+      const spec = parseTeamMessage(message, characterName);
+      if (spec) {
+        requireChatInput();
+        interactions.record(trace, 'waiting');
+        return await team.start(spec, voiceTarget, state => {
+          const failed = state === 'failed' || state === 'partial';
+          interactions.record(trace, failed ? 'failed' : state, failed ? 'TEAM_INCOMPLETE' : undefined);
+        });
+      }
+    }
     const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch });
     if (result.handled) interactions.record(trace, 'action');
     logger.write('info', 'chat.completed', { mode, durationMs: Date.now() - startedAt });
@@ -2271,7 +2378,9 @@ async function sendDoubaoClient(message, sync, { trace, onDispatch } = {}) {
 }
 
 async function conversationPrompt(style, promptLanguage = desktopSettings.language) {
-  return chatPerformancePrompt(await getCharacter(promptLanguage), performanceSnapshot(), '', style, promptLanguage);
+  const role = profilePrompt(chatPerformancePrompt(await getCharacter(promptLanguage), performanceSnapshot(), '', style, promptLanguage), profile, promptLanguage);
+  return desktopSettings.teamEnabled && currentMode === 'local' && !team.active && style !== 'voice'
+    ? role + teamInstructions(profile, promptLanguage) : role;
 }
 
 async function deepSeekContext(sessionId) {
@@ -2374,6 +2483,23 @@ function configureActions(change) {
   return performanceEdits;
 }
 
+function roleOperation(target, value) {
+  const { x, y, width } = window.getBounds();
+  return manageProfile(target, value, { position: { x: x - Math.round(width * 0.82), y }, language: desktopSettings.language });
+}
+
+ipcMain.handle('va:profile', (event, target, value) => {
+  if (!settingsAuthorized(event) || !['profile-list', 'profile-open', 'profile-close'].includes(target))
+    throw new Error('无效的设置请求。');
+  return roleOperation(target, value);
+});
+
+ipcMain.handle('va:team', (event, target, value) => {
+  if (!settingsAuthorized(event) || !['team-list', 'team-status', 'team-cancel'].includes(target))
+    throw new Error('无效的设置请求。');
+  return handleConfiguration({ operation: 'run', target, value });
+});
+
 async function handleConfiguration(command) {
   const { operation, target, value } = parseConfigCommand(command);
   if (operation === 'get') {
@@ -2414,6 +2540,16 @@ async function handleConfiguration(command) {
     }
   }
   switch (target) {
+    case 'team-list': {
+      const { profiles } = await manageProfile(target);
+      return { current: profile, members: profiles.map(({ id, name, team }) => ({
+        id, name, provider: team?.provider, ready: Boolean(team?.ready), busy: Boolean(team?.busy),
+      })) };
+    }
+    case 'team-start': return team.start(value);
+    case 'team-status': return team.status(value?.id);
+    case 'team-cancel': return team.stop(value.id);
+    case 'profile-list': case 'profile-open': case 'profile-close': return roleOperation(target, value);
     case 'model-library': return { models: await modelLibrary.list() };
     case 'model-import': return modelLibrary.importPack(resolve(launchDirectory, value.path), path => changeModel(path, true));
     case 'model-check': return { model: await changeModel(resolve(launchDirectory, value.path), true) };
@@ -2472,7 +2608,11 @@ async function handle(command) {
     throw new ControlError('INVALID_REQUEST', '缺少 VA 命令。');
   }
   switch (command.type) {
-    case 'status': return status();
+    case 'status': return command.team === true
+      ? { character: characterName, team: await team.peer().catch(() => ({ ready: false })) }
+      : status();
+    case 'team-turn': return team.receive(command);
+    case 'team-abort': return team.stopTurn(command.turn, command.from);
     case 'configuration': return handleConfiguration(command);
     case 'actions':
       if (command.reload === true) await reloadPerformance();
@@ -2754,7 +2894,7 @@ async function changeModel(path, checkOnly = false) {
 }
 
 function settingsSnapshot() {
-  return { ...desktopSettings, model: modelSnapshot(), characterName,
+  return { ...desktopSettings, profile, model: modelSnapshot(), characterName,
     rolePrompt: localizeRolePrompt(rolePrompt, desktopSettings.language), minScale, maxScale,
     screenTarget: screenMode(currentMode), integrationMode: currentMode,
     nativeSenses: !windows, platform: process.platform, senses: senses?.status(),
@@ -2804,6 +2944,7 @@ async function applySettings(change) {
       }
       await writeSettings({ ...desktopSettings, ...patch });
       Object.assign(desktopSettings, patch);
+      if (previous.teamEnabled && !desktopSettings.teamEnabled) team.reset();
     } catch (error) {
       if (previousBounds && !window.isDestroyed()) {
         try { setAvatarBounds(previousBounds); }
@@ -2818,6 +2959,8 @@ async function applySettings(change) {
     }
 
     if (previous.theme !== desktopSettings.theme) syncBubble();
+    if (previous.showAgentActivity !== desktopSettings.showAgentActivity || previous.language !== desktopSettings.language)
+      displayActivity();
     if (Object.hasOwn(patch, 'clickThrough')) syncMousePassthrough();
     if (previous.language !== desktopSettings.language) {
       settingsWindow?.setTitle(ui('VA 设置'));
@@ -3154,8 +3297,20 @@ function createControls() {
   controlsWindow.loadURL(controlsURL).catch(console.error);
 }
 
-function createWindow() {
-  const { x, y, width, height } = avatarBounds(desktopSettings.windowPosition);
+async function createWindow() {
+  let initial;
+  if (!desktopSettings.windowPosition && process.env.VA_INITIAL_POSITION) {
+    try {
+      const pos = JSON.parse(process.env.VA_INITIAL_POSITION);
+      if (Number.isSafeInteger(pos.x) && Number.isSafeInteger(pos.y)) initial = { x: pos.x, y: pos.y };
+    } catch {}
+  }
+  if (!desktopSettings.windowPosition && profile !== 'default') {
+    const bounds = avatarBounds(initial);
+    const { profiles } = await manageProfile('profile-list').catch(() => ({ profiles: [] }));
+    initial = initialPosition(screen.getDisplayMatching(bounds).workArea, bounds, profiles.flatMap(p => p.bounds ?? []));
+  }
+  const { x, y, width, height } = avatarBounds(desktopSettings.windowPosition ?? initial);
   desktopSettings.windowPosition = { x, y };
   window = new BrowserWindow({
     title: characterName + ' · VA',
@@ -3257,6 +3412,9 @@ if (!app.requestSingleInstanceLock()) {
       }
       return;
     }
+    team.reset();
+    activities.clear();
+    activeSpeech?.turn?.abort();
     speechPrefetch?.abort();
     for (const runtime of localVoices.values()) runtime.stop();
     logger.write('info', 'app.stop');
@@ -3372,6 +3530,7 @@ if (!app.requestSingleInstanceLock()) {
     await mkdir(app.getPath('userData'), { recursive: true });
     await reloadPerformance().catch(reportAutomaticError);
     defaultCharacter = JSON.parse(await readFile(join(root, 'config/character.json'), 'utf8'));
+    if (profile !== 'default') defaultCharacter.name = profile;
     defaultVoice = JSON.parse(await readFile(join(root, 'config/voice.json'), 'utf8'));
     const defaultAgent = JSON.parse(await readFile(join(root, 'config/agent.json'), 'utf8'));
     getAgentConfig = () => readConfig(agentPath, defaultAgent, 'MODEL_CONFIG', 'agent.json');
@@ -3388,6 +3547,8 @@ if (!app.requestSingleInstanceLock()) {
     const savedSettings = await readSettings(settingsPath);
     const { modelPath: savedModelPath, rolePrompt: savedRolePrompt, screenSource, settingsView: savedSettingsView, ...preferences } = savedSettings;
     desktopSettings = preferences;
+    if (!existsSync(settingsPath) && ['en', 'zh-CN'].includes(process.env.VA_INITIAL_LANGUAGE))
+      desktopSettings.language = process.env.VA_INITIAL_LANGUAGE;
     if (savedSettingsView) settingsView = savedSettingsView;
     modelPath = restoreModelPath(savedModelPath, root);
     const localAha = await findLocalAha();
@@ -3395,7 +3556,7 @@ if (!app.requestSingleInstanceLock()) {
     const cover = await bindModel(coverModelPath, true);
     defaultModelPath = cover.path;
     builtInModels.add(cover.path);
-    remoteModels = createRemoteModels(join(app.getPath('userData'), 'catalog-models'), {
+    remoteModels = createRemoteModels(join(baseDirectory, 'catalog-models'), {
       request: (url, options) => net.fetch(url, options),
     });
     modelLibrary = createModelLibrary(join(app.getPath('userData'), 'ai-girls.json'), {
@@ -3446,12 +3607,17 @@ if (!app.requestSingleInstanceLock()) {
       prepareReply: (reply, signal) => { void prepareReplySpeech(reply, signal).catch(() => {}); },
       presentReply: (reply, readAloud, effect, scope, trace) =>
         currentMode === 'local' && showReply(reply, 'local-agent', readAloud, { ...effect, scope }, trace),
-      onReplySessionsRemoved: removed => { if (currentMode === 'local') discardLocalAgentReplies(removed); },
+      onActivity: (phase, session) => { if (currentMode === 'local') activities.accept(phase, session); },
+      onReplySessionsRemoved: removed => {
+        activities.remove(removed);
+        if (currentMode === 'local') discardLocalAgentReplies(removed);
+      },
       onReplyError: error => logger.write('warn', 'agent.reply_monitor_failed', { code: errorCode(error) }),
       onChange: () => settingsWindow?.webContents.send('va:chat-refresh'),
     });
     await localAgent.monitorReplies(currentMode === 'local');
     let interruptionActive = false;
+    let awaitingCommand = false;
     agentVoice = (windows ? createWindowsAgentVoice : createAgentVoice)({
       ...(windows ? { captureBinary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions.exe'),
         senseVoiceScript: app.isPackaged ? join(process.resourcesPath, 'windows-sensevoice.py') : join(root, 'native/windows-sensevoice.py') } : {}),
@@ -3469,6 +3635,10 @@ if (!app.requestSingleInstanceLock()) {
       send: (text, target) => sendChat(text, undefined, target),
       onState: value => {
         settingsWindow?.webContents.send('va:agent-voice', value);
+        if (awaitingCommand !== Boolean(value.awaitingCommand)) {
+          awaitingCommand = Boolean(value.awaitingCommand);
+          displayActivity();
+        }
         updateTray();
         const wasInterrupted = interruptionActive;
         interruptionActive = value.interrupting === true;
@@ -3512,7 +3682,7 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     await app.dock?.hide();
-    createWindow();
+    await createWindow();
     createBubble();
     createControls();
     const portrait = nativeImage.createFromPath(appIconPath);
@@ -3524,8 +3694,8 @@ if (!app.requestSingleInstanceLock()) {
       });
     }
     tray = new Tray(icon);
-    if (windows) tray.setToolTip('VA · ' + characterName);
-    shortcutRegistered = globalShortcut.register('Control+Alt+V', openSettings);
+    tray.setToolTip('VA · ' + characterName);
+    shortcutRegistered = profile === 'default' && globalShortcut.register('Control+Alt+V', openSettings);
     updateTray();
     server = await startControl(async command => {
       try {
