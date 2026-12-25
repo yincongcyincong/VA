@@ -1,0 +1,65 @@
+Makefile
+  s_ac84a3d905fcc1::t_ef5f7bb0b03e92 40,48-51
+desktop/agent-settings.js
+  s_ac84a3d905fcc1::t_a6d029feda2d0f 67-68
+desktop/chat.js
+  s_ac84a3d905fcc1::t_73db6c547d3580 290,353-355
+desktop/local-agent.js
+  s_ac84a3d905fcc1::t_737916506026eb 46,50-51,613,626,631
+desktop/session-replies.js
+  s_ac84a3d905fcc1::t_00b11d5e88e28d 354
+native/Presence.swift
+  s_ac84a3d905fcc1::t_fdc34e66b771e2 1-70
+scripts/build.js
+  s_ac84a3d905fcc1::t_97986892df81c9 9,38-39,45
+scripts/windows-helpers.js
+  s_ac84a3d905fcc1::t_ffb00a56f6c9e1 29-38
+skills/va-desktop/SKILL.md
+  s_ac84a3d905fcc1::t_0b2a405aaa1504 20
+README.md
+  s_ac84a3d905fcc1::t_e50648a9580c2c 275
+README.zh-CN.md
+  s_ac84a3d905fcc1::t_bcb9e71f2d7fd5 383
+desktop/announcements.js
+  s_ac84a3d905fcc1::t_fdad93a69818db 12-14,19-20,24,28,33-48,50-54,56-60,65,75,77-78,87,93-96
+desktop/character-performance.js
+  s_ac84a3d905fcc1::t_5978b46a43269d 74,96,109-110
+desktop/config.js
+  s_ac84a3d905fcc1::t_02252ff1c05abc 13-14,24-28
+desktop/main.js
+  s_ac84a3d905fcc1::t_93901a6435d81c 40,1798-1805,1807-1809,1839-1841,2408-2409
+desktop/messages-en.js
+  s_ac84a3d905fcc1::t_95d7ed8691a1f7 199-208
+desktop/presence.js
+  s_ac84a3d905fcc1::t_c6212bf7d734b3 1-58
+desktop/settings.html
+  s_ac84a3d905fcc1::t_974429b33ff4b4 73-77,350-355
+desktop/settings.js
+  s_ac84a3d905fcc1::t_14e6cf51925545 273-274,281,391-393
+lib/configuration.js
+  s_ac84a3d905fcc1::t_957b60bb7d1e7f 33,40
+native/WindowsPresence.cs
+  s_ac84a3d905fcc1::t_9667e6040fb34c 1-82
+test/agent-team.test.js
+  s_ac84a3d905fcc1::t_0be213b97fad50 54-55
+test/announcements.test.js
+  s_ac84a3d905fcc1::t_a98ca8a489f17b 4,6,9,11-12,19,28,31,36,39,44,49,51,57,61,64,68,72,78,82,85-191
+test/performance.test.js
+  s_ac84a3d905fcc1::t_dc295ba7e9cca0 181-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "fe48a0dd65b0a23758836310c35e00a0964073a8",
+  "prompts": {},
+  "sessions": {
+    "s_ac84a3d905fcc1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f9785f1-7392-4ecb-b71a-5569956feede",
+        "model": "unknown"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
