@@ -77,7 +77,7 @@ export function launchWindowsAgentVoice({ launch = spawn, probe = false, languag
 }
 
 export function createWindowsAgentVoice({
-  send, onState, launch = spawn, resumeDelay, senseVoiceScript, captureBinary, capture, interrupt,
+  send, onState, launch = spawn, resumeDelay, senseVoiceScript, captureBinary, capture, interrupt, peerSpeaking, hasPendingSpeech,
 } = {}) {
   let recognition = windowsRecognition();
   const controller = createAgentVoice({
@@ -89,7 +89,7 @@ export function createWindowsAgentVoice({
         }
         throw error;
       }
-    }, onState, resumeDelay, capture, interrupt,
+    }, onState, resumeDelay, capture, interrupt, peerSpeaking, hasPendingSpeech,
     launch: (_binary, [input], options) => {
       const pcm = input === '--agent-pcm';
       if (recognition.engine === 'sensevoice') {

@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 
 export function createAgentVoice({
   binary, send, onState, launch = spawn, resumeDelay = 450, capture, interrupt,
-  interruptionTimeout = 8000, echoTail = 5000,
+  interruptionTimeout = 8000, echoTail = 5000, peerSpeaking, hasPendingSpeech,
 }) {
   let target;
   let wakeName;
@@ -15,12 +15,15 @@ export function createAgentVoice({
   }
   let recognitionLanguage;
   let child;
+  let continuous = false;
   let captureId = 0;
   let pcm;
   let useCapture = Boolean(capture);
   let fallbackNote = '';
-  let sending = false;
+  let sending;
   let playing = false;
+  let peerPaused = false;
+  let peerMonitor;
   let spoken = '';
   let echoUntil = 0;
   let interrupted;
@@ -33,6 +36,7 @@ export function createAgentVoice({
   function update(change) {
     view = { ...view, ...change, enabled: Boolean(target),
       ...(capture && { canInterrupt: Boolean(pcm?.ready), interrupting: Boolean(interrupted) }) };
+    if (peerPaused) view.message = '其他角色正在说话，已暂停监听。';
     if (wakeName) {
       view.wakeName = wakeName;
       view.awaitingCommand = Boolean(wakeTimer);
@@ -49,6 +53,7 @@ export function createAgentVoice({
     retry = undefined;
     const current = child;
     child = undefined;
+    continuous = false;
     if (pcm) {
       const { id } = pcm;
       pcm = undefined;
@@ -62,6 +67,9 @@ export function createAgentVoice({
 
   function stop(problem = '') {
     target = undefined;
+    clearInterval(peerMonitor);
+    peerMonitor = undefined;
+    peerPaused = false;
     resetWake();
     wakeName = undefined;
     clearTimeout(interrupted);
@@ -72,7 +80,7 @@ export function createAgentVoice({
   }
 
   function resume() {
-    if (!target || child || sending || playing || retry) return;
+    if (!target || child || sending || peerPaused || (playing && !useCapture) || retry) return;
     retry = setTimeout(() => {
       retry = undefined;
       listen();
@@ -83,11 +91,11 @@ export function createAgentVoice({
   async function forward(text) {
     const recipient = target;
     recognitionRestarts = 0;
-    sending = true;
+    sending = new AbortController();
     if (!pcm?.ready) release();
     update({ text, message: '正在发送给本地 Agent…', problem: '' });
     try {
-      await send(text, recipient);
+      await send(text, recipient, sending.signal);
       if (target === recipient && !interrupted) update({ message: pcm?.ready
         ? listeningMessage() : '已发送。等待角色回复结束。' });
     } catch (error) {
@@ -95,7 +103,7 @@ export function createAgentVoice({
       if (['AGENT_SESSION_CHANGED', 'AGENT_SESSION_ARCHIVED', 'INTEGRATION_MODE', 'DEEPSEEK_RESTART'].includes(error.code)) stop(error.message);
       else update({ problem: error.message });
     } finally {
-      sending = false;
+      sending = undefined;
       const next = pendingInput;
       pendingInput = undefined;
       if (next && next.target === target) void forward(next.text);
@@ -118,18 +126,43 @@ export function createAgentVoice({
     update(change);
   }
 
+  function discardSpeech() {
+    sending?.abort();
+    interrupt?.();
+  }
+
+  function checkPeer() {
+    const paused = Boolean(target && peerSpeaking?.());
+    if (paused !== peerPaused) {
+      peerPaused = paused;
+      if (paused) {
+        resetWake();
+        release();
+        finishInterruption({ text: '' });
+      } else {
+        update({ message: playing && !useCapture ? 'VA 正在说话，语音输入已暂停。' : '正在恢复麦克风监听…' });
+        resume();
+      }
+    }
+    return paused;
+  }
+
   function transcript(event) {
     const final = event.type === 'user-input';
     if ((!final && event.type !== 'user-partial') || typeof event.text !== 'string') return;
     let text = event.text.trim().slice(0, 2000).toWellFormed();
     if (!text) return;
     if (pcm && !pcm.ready) return;
+    if (checkPeer()) return;
     const words = normalize(text);
     if (pcm?.ready && (!words || ((playing || Date.now() < echoUntil) && spoken.includes(words)))) return;
     if (wakeName) {
       const command = matchWakeName(text, wakeName);
       if (!words || (command === undefined && !wakeTimer)) {
-        if (final && !pcm) { release(); resume(); }
+        if (final && words && !sending && !playing && !interrupted) {
+          update({ text: '', message: '句首未识别到角色名，未发送。正在等待唤醒。' });
+        }
+        if (final && !pcm && !continuous) { release(); resume(); }
         return;
       }
       if (command !== undefined) text = command;
@@ -140,25 +173,28 @@ export function createAgentVoice({
           update({ message: listeningMessage() });
         }, 8000);
         wakeTimer.unref();
-        if (!pcm) { release(); resume(); }
-        if (playing && !interrupted) interrupt();
+        if (!pcm && !continuous) { release(); resume(); }
+        if (!interrupted && (playing || sending || hasPendingSpeech?.())) discardSpeech();
         finishInterruption({ message: listeningMessage(), text: '', problem: '' });
         return;
       }
       if (final) resetWake();
     }
     if (!pcm) {
-      if (final && !sending) void forward(text);
+      if (final && !sending) {
+        if (hasPendingSpeech?.()) discardSpeech();
+        void forward(text);
+      }
       return;
     }
-    if (playing || interrupted) {
+    if (playing || interrupted || sending || hasPendingSpeech?.()) {
       if (!final && words.length < (/\p{Script=Han}/u.test(words) ? 2 : 3)) return;
       if (interrupted) interrupted.refresh();
       else {
         interrupted = setTimeout(() => finishInterruption({ message: listeningMessage() }), interruptionTimeout);
         interrupted.unref();
-        update({ message: '已暂停朗读，正在听你说…', problem: '' });
-        interrupt();
+        update({ message: '已停止上一轮朗读，正在听你说…', problem: '' });
+        discardSpeech();
       }
       if (!final) return;
       if (sending) {
@@ -197,7 +233,7 @@ export function createAgentVoice({
   }
 
   function listen() {
-    if (!target || child || sending || (playing && !useCapture)) return;
+    if (!target || child || sending || (playing && !useCapture) || peerPaused || checkPeer()) return;
     const current = launch(binary, [useCapture ? '--agent-pcm' : '--agent-microphone',
       ...(recognitionLanguage ? ['--language', recognitionLanguage] : [])],
       { stdio: ['pipe', 'pipe', 'ignore'] });
@@ -232,6 +268,7 @@ export function createAgentVoice({
         return;
       }
       if (event?.type === 'loading' || (event?.type === 'ready' && !pcm)) {
+        if (event.type === 'ready') continuous = event.continuous === true;
         update({ message: event.type === 'ready' && wakeName ? listeningMessage() : event.type === 'ready' && fallbackNote ? `${event.message} ${fallbackNote}` : event.message });
       }
       if (event) transcript(event);
@@ -249,6 +286,10 @@ export function createAgentVoice({
         fallbackNote = '';
         recognitionRestarts = 0;
         update({ text: '', message: '等待麦克风就绪…', problem: '' });
+        if (peerSpeaking) {
+          peerMonitor = setInterval(checkPeer, 100);
+          peerMonitor.unref();
+        }
         listen();
       }
       return view;
@@ -276,6 +317,7 @@ export function createAgentVoice({
           if (pcm.ready) update({ message: listeningMessage() });
           return;
         }
+        if (useCapture) return resume();
         release();
         update({ message: 'VA 正在说话，语音输入已暂停。' });
       }

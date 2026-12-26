@@ -519,7 +519,7 @@ func listenForUserInput(locale: Locale, agentMode: Bool = false) async {
     do {
         try await analyzer.start(inputSequence: input)
         try engine.start()
-        emit(["type": agentMode ? "ready" : "mic-status",
+        emit(["type": agentMode ? "ready" : "mic-status", "continuous": agentMode,
               "message": agentMode ? "正在监听麦克风，说完后会自动发送。" : "正在本机识别你说的动作请求。"])
         for try await result in transcriber.results where result.isFinal {
             let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)

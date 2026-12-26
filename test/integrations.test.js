@@ -613,6 +613,13 @@ test('voice input uses the original local Agent binding and refuses to send to a
   await assert.rejects(agent.voiceTarget(), { code: 'AGENT_SESSION' });
   await agent.bind(first);
   const voiceTarget = await agent.voiceTarget();
+  const previous = new AbortController();
+  const stale = await agent.send('语音输入', { voiceTarget, narrationSignal: previous.signal,
+    onDispatch: () => previous.abort() });
+  assert.equal(stale.reply, '语音输入');
+  assert.equal(stale.bubbleQueued, false);
+  assert.equal(stale.spoken, false);
+  assert.deepEqual(displayed, []);
   const reply = await agent.send('语音输入', { voiceTarget });
   assert.equal(reply.sessionId, first);
   assert.deepEqual(displayed, [['语音输入', true]]);

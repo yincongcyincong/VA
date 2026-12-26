@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createTeam, parseTeamMessage } from '../desktop/team.js';
-import { speechTurn } from '../desktop/team-speech.js';
+import { markSpeaking, peerSpeaking, speechTurn } from '../desktop/team-speech.js';
 import { ControlError } from '../lib/control.js';
 
 const direct = { mode: 'send', members: [{ id: '银月' }], message: '你好' };
@@ -147,6 +147,22 @@ test('cancel targets only pending turns and prevents follow-up discussion', asyn
   assert.equal((await finish()).state, 'canceled');
   assert.deepEqual(aborted, [commands[0].turn]);
   assert.equal(calls.length, 1);
+});
+
+test('only another live speaker suppresses microphone input, stale playback markers are removed', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'va-speakers-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  assert.equal(peerSpeaking(directory), false);
+  await writeFile(join(directory, 'playing'), String(process.ppid));
+  assert.equal(peerSpeaking(directory), true);
+  await writeFile(join(directory, 'playing'), '99999999');
+  assert.equal(peerSpeaking(directory), false);
+  const release = await speechTurn(directory, new AbortController().signal);
+  const clear = markSpeaking(directory);
+  assert.equal(peerSpeaking(directory), false);
+  await clear();
+  await release();
+  assert.deepEqual(await readdir(directory), []);
 });
 
 test('speech tickets serialize concurrent speakers, skip dead processes and clean up aborted waiters', async t => {

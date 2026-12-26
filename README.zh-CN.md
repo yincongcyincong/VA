@@ -351,7 +351,7 @@ va team status --json
 va team cancel <任务ID>
 ```
 
-每次只选一条发起任务，最多指定 6 位队友。命令返回任务 ID 后即可继续操作。在发起方的「多角色协作」查看进度、展开回复或停止任务，或用 `va team status <任务ID>` 查询。开启「朗读回复」的协作角色排队发声。关闭协作、换绑或退出会清空 VA 内存中的任务记录（最多 20 条），不会删除各自的 Agent 聊天记录。停止协作无法撤销已经执行的操作。
+每次只选一条发起任务，最多指定 6 位队友。命令返回任务 ID 后即可继续操作。在发起方的「多角色协作」查看进度、展开回复或停止任务，或用 `va team status <任务ID>` 查询。同一台电脑上的 VA 角色会排队朗读，即使关闭协作也会等当前角色读完整条回复，长回复的各段之间不会插入其他角色。动作和纯字幕无需等待。一个角色朗读时，其他角色会暂停 Agent 麦克风并丢弃这段时间的识别结果，朗读结束后自动恢复监听。开启名字唤醒也遵守这条规则。关闭协作、换绑或退出会清空 VA 内存中的任务记录（最多 20 条），不会删除各自的 Agent 聊天记录。停止协作无法撤销已经执行的操作。
 
 协作会把任务和必要的回复节选送入所选会话，Agent 可能使用云端服务。请勿分享密钥。各 Agent 沿用自己的工具权限，任务完成表示已收到回复，实际改动和测试应以执行证据为准。只读接入可提供分析和建议。
 
@@ -432,7 +432,7 @@ Windows 在「设置 → 语音 → 语音识别」选择 Windows 系统识别�
 
 在「智能体接入 → 本地 Agent → 向 Agent 说话」勾选「叫角色名字后才发送」，再点「开始监听」。说「小雪，帮我看看测试结果」，Agent 只收到「帮我看看测试结果」。也可以只叫「小雪」，看到「请说指令」后在 8 秒内补充一句。发送后重新等待名字。修改名字或开关后需重新开始监听。
 
-名字唤醒使用本机语音识别结果匹配句首的角色名。监听期间麦克风保持工作，未匹配的话不会发给 Agent。CLI 可用 `va --profile 小雪 config set voice '{"wakeByName":true}'` 设置，开启监听仍是独立操作。默认关闭名字唤醒时，VA 将识别完成的文字自动发到当前绑定的会话。开启「自动朗读回复」后，看到「VA 正在说话，可以直接开口打断」时，直接说话即可停掉当前回复的朗读和剩余语音，角色正在做的动作会继续。VA 使用回声消除来减少把自身朗读识别成输入的情况。设备无法启用回声消除时，朗读结束后会恢复监听。
+名字唤醒在本机匹配句首的角色名。可以直接说「小蝶，帮我看看今天的天气」，也可以先叫「小蝶」，在 8 秒内再说指令。两个字及以上的中文名允许一个字被识别成同音同调的字，例如「小碟」。多角色同时监听时，请选读音不同的名字。未匹配的话不会发给 Agent。其他角色朗读时，请等它说完、监听恢复后再叫名字。CLI 可用 `va --profile 小雪 config set voice '{"wakeByName":true}'` 设置，开启监听仍是独立操作。默认关闭名字唤醒时，VA 将识别完成的文字自动发到当前绑定的会话。开启「自动朗读回复」后，看到「VA 正在说话，可以直接开口打断」时，插话会停止当前角色的朗读，丢弃剩余分句和排队语音。上一轮语音提问的回复即使稍后才返回，也不会补读。Agent 已经开始的任务和角色动作会继续。VA 使用回声消除来减少把自身朗读识别成输入的情况。设备无法启用回声消除时，朗读结束后会恢复监听。
 
 macOS 的可插话模式检测到约 720 毫秒的连续静音时，会请求本机识别器提前输出最终转写。运行 `va config run agent-voice-status --json`，或用 MCP 的 `va_config_run` 调用 `agent-voice-status`，可查看当前设备是否可以插话（`canInterrupt`）以及是否正在处理插话（`interrupting`）。
 
@@ -624,7 +624,7 @@ va config set voice '{"provider":"zipvoice","zipvoice":{"referenceAudio":"/path/
 
 运行目录是 macOS 的 `~/Library/Application Support/VA Desktop/gpt-sovits-runtime` 或 Windows 的 `%APPDATA%\VA Desktop\gpt-sovits-runtime`。将兼容的 Python 环境置于 `.venv`，[GPT-SoVITS 源码](https://github.com/RVC-Boss/GPT-SoVITS/tree/6d51ffceafbf240145619af4c92408a6e54b7924)置于 `source`，保留 v2 默认配置。在 `source/GPT_SoVITS/pretrained_models` 下准备 `gsv-v2final-pretrained`、`chinese-hubert-base`、`chinese-roberta-wwm-ext-large` 和 `fast_langdetect/lid.176.bin`，在 `source/GPT_SoVITS/text/G2PWModel` 准备多音字模型，英文发音数据置于 `nltk_data`。安装包不包含这些模型。开发环境可运行 `node scripts/benchmark-local-voices.mjs` 静音测试三种本地语音。
 
-Apple 芯片 Mac 可使用已安装的本机 MLX 环境。保留 CosyVoice2 默认地址，VA 检查到本机 50000 端口空闲时，会在选中音色或试听时启动独立 Python 进程，通过标准输入输出通信，不开放新端口。启动时预加载模型，按录音内容和原文在内存中缓存最近两份参考特征。短句整段生成，长句分块推理，生成速度较慢时增加播放缓冲。切换到其他语音、退出 VA 或空闲五分钟后释放本机进程。
+Apple 芯片 Mac 可使用已安装的本机 MLX 环境。保留 CosyVoice2 默认地址，VA 检查到本机 50000 端口空闲时，会在选中音色或试听时启动独立 Python 进程，通过标准输入输出通信，不开放新端口。启动时预加载模型，按录音内容和原文在内存中缓存最近两份参考特征。MLX 缓存上限为 4 GiB，模型权重和推理时正在使用的内存单独计算。短句整段生成，长句分块推理，生成速度较慢时增加播放缓冲。切换到其他语音、退出 VA 或空闲五分钟后释放本机进程。
 
 本机运行目录为 `~/Library/Application Support/VA Desktop/cosyvoice2-runtime`。需已有 `.venv/bin/python`（兼容 MLX 的 Python 3.12 环境）、`model`、`hf` 及与模型匹配的 `inference-overlay`、`vendor`、`pure-deps`。VA 不会自动下载模型。已有服务占用默认端口、设置自定义地址或缺少本机运行环境时，沿用 HTTP 接入。
 

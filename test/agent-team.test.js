@@ -59,6 +59,17 @@ test('activity and wake options are validated by the CLI and MCP config schema',
   }
 });
 
+test('a single Mandarin homophone can wake a multi-character name, but a different name or tone cannot', () => {
+  for (const prefix of ['小蝶', '小碟', '晓蝶', '小 叠', '你好，小谍']) {
+    assert.equal(matchWakeName(prefix + '，帮我看看今天的天气', '小蝶'), '帮我看看今天的天气');
+  }
+  for (const prefix of ['小杰', '小爹', '小年', '晓碟', '刚才小蝶', '小']) {
+    assert.equal(matchWakeName(prefix + '，帮我看看今天的天气', '小蝶'), undefined);
+  }
+  assert.equal(matchWakeName('碟，查天气', '蝶'), undefined);
+  assert.equal(matchWakeName('小碟', '小蝶'), '');
+});
+
 test('wake names match prefixes, ignore punctuation and reject incidental mentions', () => {
   assert.equal(matchWakeName('嘿，星 神！请看这里', '星神'), '请看这里');
   assert.equal(matchWakeName('Hey, C o d e x, run tests', 'Codex'), 'run tests');

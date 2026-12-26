@@ -77,6 +77,51 @@ test('barge-in filters echoed text, stops on a partial and only sends the final 
   assert.deepEqual(capture.stop.mock.calls[0].arguments, [id]);
 });
 
+test('a new utterance discards queued audio even before playback, after the wake gate', async t => {
+  const interrupt = t.mock.fn();
+  const sent = [];
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt, hasPendingSpeech: () => true,
+  });
+  voice.start({ sessionId: 'local' }, { wakeName: '小蝶' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await Promise.resolve();
+  mic.emitLine({ type: 'user-input', text: '无关对话' });
+  assert.equal(interrupt.mock.callCount(), 0);
+  mic.emitLine({ type: 'user-partial', text: '小蝶，等等' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  mic.emitLine({ type: 'user-input', text: '小蝶，等等，换个问题' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, ['等等,换个问题']);
+});
+
+test('voice turns supersede pending narration while serializing sends to the same session', async t => {
+  const first = Promise.withResolvers();
+  const sends = [];
+  const { voice, children } = fixture(t, (text, target, signal) => {
+    sends.push({ text, target, signal });
+    if (sends.length === 1) return first.promise;
+  }, { capture: { start: async () => true, stop() {} }, interrupt() {} });
+  const session = { sessionId: 'bound' };
+  voice.start(session);
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await Promise.resolve();
+  mic.emitLine({ type: 'user-input', text: '第一题' });
+  assert.equal(sends[0].signal.aborted, false);
+  mic.emitLine({ type: 'user-partial', text: '换题' });
+  assert.equal(sends[0].signal.aborted, true);
+  mic.emitLine({ type: 'user-input', text: '换题' });
+  mic.emitLine({ type: 'user-input', text: '换成最后一题' });
+  assert.equal(sends.length, 1);
+  first.resolve();
+  await setTimeout(0);
+  assert.deepEqual(sends.map(x => x.text), ['第一题', '换成最后一题']);
+  assert.equal(sends[1].target, session);
+  assert.equal(sends[1].signal.aborted, false);
+});
+
 test('a selected microphone language is passed to both macOS capture paths', async t => {
   const capture = { start: async () => false, stop() {} };
   const { voice, children } = fixture(t, async () => {}, { capture });
@@ -361,6 +406,106 @@ test('name gate ignores unrelated speech during playback and consumes a standalo
   say('星神');
   voice.stop();
   assert.equal(voice.state().wakeName, undefined);
+});
+
+test('continuous turn-taking keeps the same microphone between a name and an immediate command', async t => {
+  const sent = [];
+  const { voice, children } = fixture(t, async text => sent.push(text));
+  voice.start({ sessionId: 'bound' }, { wakeName: '小蝶' });
+  const [mic] = children;
+  const say = text => mic.emitLine({ type: 'user-input', text });
+  mic.emitLine({ type: 'ready', continuous: true });
+  say('小杰，查天气');
+  assert.match(voice.state().message, /未发送/);
+  assert.equal(voice.state().text, '');
+  say('小碟，');
+  assert.equal(voice.state().awaitingCommand, true);
+  assert.equal(mic.kill.mock.callCount(), 0);
+  say('帮我看看今天的天气');
+  say('无关的话');
+  assert.deepEqual(sent, ['帮我看看今天的天气']);
+  assert.equal(voice.state().awaitingCommand, false);
+  assert.equal(mic.kill.mock.callCount(), 1);
+});
+
+test('starting during peer speech waits for quiet and stopping cancels automatic resume', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  let peer = true;
+  const { voice, children } = fixture(t, assert.fail, { peerSpeaking: () => peer });
+  voice.start({ sessionId: 'local' });
+  assert.equal(voice.state().enabled, true);
+  assert.match(voice.state().message, /其他角色/);
+  assert.equal(children.length, 0);
+  peer = false;
+  t.mock.timers.tick(100);
+  t.mock.timers.tick(1);
+  assert.equal(children.length, 1);
+  peer = true;
+  children[0].emitLine({ type: 'user-input', text: '其他角色的回复' });
+  assert.equal(children[0].kill.mock.callCount(), 1);
+  voice.stop();
+  peer = false;
+  t.mock.timers.tick(1000);
+  assert.equal(children.length, 1);
+  assert.equal(voice.state().enabled, false);
+});
+
+for (const wakeName of [undefined, '小蝶']) {
+  test('peer playback invalidates delayed transcripts before our turn, wake name: ' + wakeName, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    let peer = false;
+    const interrupt = t.mock.fn(), sent = [];
+    const capture = { start: async () => true, stop: t.mock.fn() };
+    const { voice, children } = fixture(t, async text => sent.push(text), {
+      peerSpeaking: () => peer, capture, interrupt, resumeDelay: 450,
+    });
+    voice.start({ sessionId: 'local' }, { wakeName });
+    const [old] = children;
+    old.emitLine({ type: 'ready' });
+    await Promise.resolve();
+    if (wakeName) old.emitLine({ type: 'user-input', text: wakeName });
+    peer = true;
+    t.mock.timers.tick(100);
+    assert.equal(old.kill.mock.callCount(), 1);
+    assert.equal(capture.stop.mock.calls[0].arguments[0], 1);
+    assert.ok(!voice.state().awaitingCommand);
+    assert.equal(voice.state().canInterrupt, false);
+    peer = false;
+    voice.setPlayback(true, '我也有一句回复');
+    t.mock.timers.tick(100);
+    t.mock.timers.tick(350);
+    assert.equal(children.length, 1);
+    t.mock.timers.tick(100);
+    children[1].emitLine({ type: 'ready' });
+    await Promise.resolve();
+    t.mock.timers.tick(300);
+    old.emitLine({ type: 'user-partial', text: '小蝶，听我说' });
+    old.emitLine({ type: 'user-input', text: '小蝶，听我说' });
+    old.emit('close');
+    assert.equal(interrupt.mock.callCount(), 0);
+    assert.deepEqual(sent, []);
+    assert.equal(voice.state().canInterrupt, true);
+    children[1].emitLine({ type: 'user-input', text: wakeName ? '小蝶，新的问题' : '新的问题' });
+    assert.equal(interrupt.mock.callCount(), 1);
+    assert.deepEqual(sent, ['新的问题']);
+  });
+}
+
+test('one breath name and request is sent once without the name', async t => {
+  const sent = [];
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt() {},
+  });
+  voice.start({ sessionId: 'bound' }, { wakeName: '小蝶' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  mic.emitLine({ type: 'user-partial', text: '小蝶，帮我' });
+  mic.emitLine({ type: 'user-input', text: '小碟，帮我看看今天的天气' });
+  await setTimeout(0);
+  mic.emitLine({ type: 'user-input', text: '旁边的对话' });
+  assert.deepEqual(sent, ['帮我看看今天的天气']);
+  assert.equal(voice.state().awaitingCommand, false);
 });
 
 test('fallback one-shot recognition restarts after ignored speech and a standalone name', async t => {

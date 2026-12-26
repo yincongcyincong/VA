@@ -694,8 +694,9 @@ async function prepare() {
       record({ type: 'event_msg', payload: { type, turn_id, last_agent_message } });
     await writeFile(transcript, record({ type: 'session_meta', payload: { id: codexId, cwd: profile } })
       + turn('task_started', 'bind-turn'));
+    await setDesktop({ quietInMeetings: false, quietWhileFocused: false, mergeAnnouncements: false });
     await command({ type: 'configuration', operation: 'set', target: 'agent', value: {
-      localAgent: { speakReplies: true },
+      localAgent: { speakReplies: true, replyNarration: 'full' },
     } });
     const binding = await command({ type: 'configuration', operation: 'run', target: 'chat-bind-current', value: { id: codexId } });
     assert.equal(binding.sessionId, codexId);

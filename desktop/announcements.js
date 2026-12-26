@@ -72,6 +72,7 @@ export function createAnnouncer({ presence, label, format, deliver, options = ()
   }
 
   return {
+    hasPending: () => pending.length > 0 || inFlight.size > 0,
     reply(effect, { provider, scope, replyNarration }) {
       if (!canQueue()) return false;
       const line = replyNarration === 'full' ? effect.speech : format.reply(label(provider), replySummary(effect.speech));

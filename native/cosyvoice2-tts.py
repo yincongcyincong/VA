@@ -24,7 +24,7 @@ def load(root):
     import numpy as np
     from mlx_audio.tts.utils import load_model
 
-    mx.set_cache_limit(128 * 1024 * 1024)
+    mx.set_cache_limit(4 * 1024**3)
     model = load_model(root / 'model', lazy=False)
     model._ensure_model_loaded()
     mx.eval(model.parameters())

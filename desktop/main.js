@@ -15,7 +15,7 @@ import { createReplyPresenter } from './reply-presenter.js';
 import { createInteractionStatus } from './interaction-status.js';
 import { createProfiles, initialPosition, profileDirectory, profilePrompt } from './profiles.js';
 import { createTeam, parseTeamMessage, teamInstructions } from './team.js';
-import { speechTurn } from './team-speech.js';
+import { speechTurn, peerSpeaking, markSpeaking } from './team-speech.js';
 import { ControlError, startControl, profileId, request as requestProfile } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
 import { mergeConfigEntries, parseConfigCommand, referenceVoicePreview, systemCaptionLanguages } from '../lib/configuration.js';
@@ -115,6 +115,7 @@ app.setName('VA');
 const profile = profileId();
 const baseDirectory = join(app.getPath('appData'), 'VA Desktop');
 const dataDirectory = profileDirectory(baseDirectory, profile);
+const speechDirectory = join(baseDirectory, 'speech-queue');
 mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
 app.setPath('userData', dataDirectory);
 const manageProfile = createProfiles({ base: baseDirectory, desktopRoot: root, current: profile });
@@ -587,7 +588,7 @@ async function prepareReplySpeech(reply, signal) {
 }
 
 async function synthesize(text, job, sendPcm) {
-  let streamed = false;
+  let pcmBytes = 0;
   const controller = job.prefetch ?? new AbortController();
   const { signal } = controller;
   job.synthesis = controller;
@@ -619,20 +620,20 @@ async function synthesize(text, job, sendPcm) {
         const onPcm = sendPcm && ((pcm, sampleRate) => {
           signal.throwIfAborted();
           sendPcm(pcm, sampleRate);
-          streamed = true;
+          pcmBytes += pcm.byteLength;
         });
         const { audio, cached } = await speechCache.get(text, [provider, settings, rate, volume, local], signal,
           receive => local
             ? runtime.speak(text, settings.reference, signal, { ...prosody, onPcm: receive })
             : referenceSpeech(provider, text, settings, signal, { ...prosody, onPcm: receive }), job.prefetch, onPcm);
         if (job.prefetch) return;
-        logger.write('info', 'speech.ready', { provider, cached });
+        logger.write('info', 'speech.ready', { id: job.id, provider, cached, pcmBytes });
         if (windows) publishWindowsVoiceWarning(undefined, config);
-        return streamed ? { streamed } : transferAudio(audio);
+        return pcmBytes ? { streamed: true, pcmBytes } : transferAudio(audio);
       }
     } catch (error) {
       signal.throwIfAborted();
-      if (streamed) return { streamed, warning: error.message };
+      if (pcmBytes) return { streamed: true, pcmBytes, warning: error.message };
       if (preview || job.prefetch) throw error;
       warning = error.message + ' 本次改用系统声音。';
       if (windows) publishWindowsVoiceWarning(warning, config);
@@ -685,11 +686,19 @@ ipcMain.on('va:open-settings', event => {
 });
 ipcMain.on('va:stop-speaking', event => {
   if (!controlsAuthorized(event)) return;
-  for (const item of queuedReplies) item.lines.length = 0;
+  discardSpeech();
+});
+
+function discardSpeech() {
+  announcer.clear();
+  for (const item of queuedReplies) {
+    if (item.lines.length && item.trace) interactions.record(item.trace, 'canceled', 'CANCELED');
+    item.lines = [];
+  }
   queuedReplies = queuedReplies.filter(item => item.effect);
   queuedSpeech = undefined;
   void stopPerformance({ motion: false }).catch(reportAutomaticError).finally(drainAutomatic);
-});
+}
 ipcMain.on('va:agent-audio', (event, id, bytes) => {
   if (!authorized(event) || !(bytes instanceof ArrayBuffer) || bytes.byteLength !== 1280) return;
   agentVoice?.acceptAudio(id, Buffer.from(bytes));
@@ -722,6 +731,10 @@ ipcMain.on('va:reply-playing', (event, id) => {
     if (!activeSpeech.played) logger.write('info', 'speech.first_playback', {
       id, durationMs: Date.now() - activeSpeech.startedAt,
     });
+    if (!activeSpeech.played && activeSpeech.releaseSpeech) {
+      try { activeSpeech.clearSpeaker = markSpeaking(speechDirectory); }
+      catch (error) { reportAutomaticError(error); }
+    }
     activeSpeech.played = true;
     if (activeSpeech.trace) interactions.record(activeSpeech.trace, 'speaking');
   }
@@ -1470,7 +1483,7 @@ function windowsMotionProfiles() {
 }
 
 async function perform(command, {
-  selfie = false, source = 'manual', readAloud = true, speechPrepared = false, scope, getVoice, replyStatus,
+  selfie = false, source = 'manual', readAloud = true, scope, getVoice, replyLines, trace,
 } = {}) {
   const { action = selfie ? 'pose' : 'idle', expression = selfie && command.action === undefined ? 'smile' : undefined,
     speech = '', wait = true } = command;
@@ -1496,7 +1509,6 @@ async function perform(command, {
     }
   }
   const style = plan.animation?.speechStyle ?? desktopSettings.speakingStyle;
-  const trace = replyStatus?.item.trace;
   const job = { id: ++nextId, action, speech: line, source, style, scope, trace, startedAt: Date.now(),
     getVoice: line ? getVoice ?? pinVoice(activeVoiceKey()) : undefined };
   if (line) activeSpeech = job;
@@ -1517,36 +1529,32 @@ async function perform(command, {
         syncBubble();
       }
     }
-    const dialogue = readAloud && line ? (speechPrepared ? line : displayDialogue(line)) : '';
-    const provider = dialogue.length >= 20 && source !== 'voice-preview'
+    const lines = replyLines ?? (line ? [line] : []);
+    const dialogues = lines.map(text => readAloud ? (replyLines ? text : displayDialogue(text)) : '');
+    const provider = dialogues.some(text => text.length >= 20) && source !== 'voice-preview'
       ? await Promise.resolve(job.getVoice()).then(config => config.provider, () => undefined) : undefined;
-    const segments = line ? speechSegments(line, dialogue, provider) : [];
+    const pages = lines.map((text, i) => ({ text, segments: speechSegments(text, dialogues[i], provider) }));
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
-    if (segments.some(segment => segment.spokenText)) {
+    const spoken = pages.flatMap(page => page.segments.map(segment => segment.spokenText)).filter(Boolean);
+    if (spoken.length) {
       if (trace) interactions.record(trace, 'synthesizing');
-      if (desktopSettings.teamEnabled) {
-        job.turn = new AbortController();
-        job.releaseSpeech = await speechTurn(join(baseDirectory, 'speech-queue'), job.turn.signal);
-        job.turn.signal.throwIfAborted();
-      }
+      job.turn = new AbortController();
+      job.releaseSpeech = await speechTurn(speechDirectory, job.turn.signal);
+      job.turn.signal.throwIfAborted();
       voicePlayback = true;
-      agentVoice?.setPlayback(true, segments.map(segment => segment.spokenText || '').join(' '));
+      agentVoice?.setPlayback(true, spoken.join(' '));
+    } else if (trace) interactions.record(trace, 'subtitle');
+    const timeout = ['local-agent', 'bot-chat'].includes(source) ? 120_000 : 80_000;
+    const data = line ? {} : await renderer({ type: 'perform', plan, selfie }, timeout);
+    for (const { text, segments } of pages) {
+      if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
+      const result = await renderer({ type: 'speak', id: job.id, face: plan.face, speech: text,
+        segments, speakingStyle: style }, timeout);
+      data.voiceWarning ||= result.voiceWarning;
     }
-    const automatedReply = ['local-agent', 'bot-chat'].includes(source);
-    if (trace && !voicePlayback) interactions.record(trace, 'subtitle');
-    const request = line
-      ? { type: 'speak', id: job.id, face: plan.face, speech: line, segments, speakingStyle: style }
-      : { type: 'perform', plan, selfie };
-    const data = await renderer(request,
-      automatedReply ? 120_000 : 80_000);
     if (job.canceled) throw new ControlError('CANCELED', '表演已停止。');
-    if (trace) {
-      replyStatus.item.voiceWarning ||= Boolean(data.voiceWarning);
-      if (replyStatus.finalLine || data.voiceWarning) {
-        const warning = replyStatus.item.voiceWarning;
-        interactions.record(trace, warning ? 'voiceWarning' : 'completed', warning ? 'VOICE_OUTPUT' : undefined);
-      }
-    }
+    if (trace) interactions.record(trace, data.voiceWarning ? 'voiceWarning' : 'completed',
+      data.voiceWarning ? 'VOICE_OUTPUT' : undefined);
     logger.write('info', 'performance.completed', { ...context, durationMs: Date.now() - startedAt });
     return {
       id: job.id, action, speech: line, completed: true,
@@ -1565,6 +1573,7 @@ async function perform(command, {
     const message = error.message.replace(/^Error invoking remote method 'va:speech': Error: /, '');
     throw new ControlError(error.code, message);
   }).finally(async () => {
+    if (job.clearSpeaker) await job.clearSpeaker().catch(reportAutomaticError);
     if (job.releaseSpeech) await job.releaseSpeech().catch(reportAutomaticError);
     if (activeMotion === job) activeMotion = undefined;
     if (activeSpeech === job) activeSpeech = undefined;
@@ -1661,13 +1670,6 @@ function clearInputDances() {
   lastVoicePerformance = undefined;
 }
 
-function clearSpeechContinuation() {
-  for (const item of queuedReplies) {
-    if (item.continuation) item.lines.length = 0;
-  }
-  queuedReplies = queuedReplies.filter(item => item.effect || item.lines.length);
-}
-
 function discardLocalAgentReplies(removed) {
   queuedReplies = queuedReplies.filter(item => !removed.has(item.scope));
   inputDances = inputDances.filter(item => !removed.has(item.scope));
@@ -1753,11 +1755,9 @@ function drainAutomaticSpeech() {
   const item = queuedReplies.find(item => item.lines.length);
   if (item) {
     const { lines, source, readAloud, scope, trace } = item;
-    const speech = lines.shift();
-    item.continuation = true;
-    item.getVoice ??= pinVoice(activeVoiceKey());
-    void perform({ speech, expression: 'smile' }, { source, readAloud, speechPrepared: true, scope,
-      getVoice: item.getVoice, replyStatus: { item, finalLine: !lines.length } }).catch(error => {
+    item.lines = [];
+    void perform({ speech: lines[0], expression: 'smile' }, { source, readAloud, scope,
+      replyLines: lines, trace }).catch(error => {
       if (trace) interactions.record(trace, error.code === 'CANCELED' ? 'canceled' : 'failed', errorCode(error));
       reportAutomaticError(error);
     });
@@ -2339,7 +2339,7 @@ async function startAgentVoice() {
   return agentVoice.start(target, { language: config.agentMicLanguage, ...wakeSettings(config) });
 }
 
-async function sendChat(message, speak, voiceTarget) {
+async function sendChat(message, speak, voiceTarget, narrationSignal) {
   const mode = currentMode;
   const startedAt = Date.now();
   const trace = interactions.begin(mode, voiceTarget ? 'microphone' : 'text', voiceTarget ? 'recognized' : 'sending');
@@ -2356,7 +2356,8 @@ async function sendChat(message, speak, voiceTarget) {
         });
       }
     }
-    const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch });
+    const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch, narrationSignal });
+    if (narrationSignal?.aborted) interactions.record(trace, 'canceled', 'CANCELED');
     if (result.handled) interactions.record(trace, 'action');
     logger.write('info', 'chat.completed', { mode, durationMs: Date.now() - startedAt });
     return result;
@@ -2745,7 +2746,6 @@ async function handle(command) {
         { selfie: true, source: command.bot === true ? 'bot-action' : 'manual' });
     case 'stop':
       clearInputDances();
-      clearSpeechContinuation();
       if (activeMotion?.source === 'music') musicPaused = true;
       await stopPerformance();
       if (queuedReplies.length) drainAutomatic();
@@ -2900,7 +2900,6 @@ async function changeModel(path, checkOnly = false) {
     staged = false;
     assets.delete(selectedModel.id);
     selectedModel = next;
-    clearSpeechContinuation();
     state = { state: 'ready', ...info };
     modelPath = path;
     modelWarning = undefined;
@@ -3654,6 +3653,7 @@ if (!app.requestSingleInstanceLock()) {
     let interruptionActive = false;
     let awaitingCommand = false;
     agentVoice = (windows ? createWindowsAgentVoice : createAgentVoice)({
+      peerSpeaking: () => peerSpeaking(speechDirectory),
       ...(windows ? { captureBinary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions.exe'),
         senseVoiceScript: app.isPackaged ? join(process.resourcesPath, 'windows-sensevoice.py') : join(root, 'native/windows-sensevoice.py') } : {}),
       binary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions'),
@@ -3663,11 +3663,10 @@ if (!app.requestSingleInstanceLock()) {
           if (window && !window.isDestroyed()) window.webContents.send('va:agent-audio-stop', captureId);
         },
       },
-      interrupt: () => {
-        clearSpeechContinuation();
-        void stopPerformance({ motion: false }).catch(reportAutomaticError).finally(drainAutomatic);
-      },
-      send: (text, target) => sendChat(text, undefined, target),
+      hasPendingSpeech: () => Boolean(activeSpeech || speechPrefetch || queuedSpeech ||
+        queuedReplies.some(item => item.lines.length) || announcer.hasPending()),
+      interrupt: discardSpeech,
+      send: (text, target, narrationSignal) => sendChat(text, undefined, target, narrationSignal),
       onState: value => {
         settingsWindow?.webContents.send('va:agent-voice', value);
         if (awaitingCommand !== Boolean(value.awaitingCommand)) {

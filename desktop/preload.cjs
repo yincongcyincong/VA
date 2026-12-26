@@ -3,10 +3,33 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('va', {
   speech: async (id, text, onPcm) => {
     if (!onPcm) return ipcRenderer.invoke('va:speech', id, text);
-    const receive = (_event, job, pcm, rate) => { if (job === id) onPcm(pcm, rate); };
+    let received = 0;
+    let expected;
+    let finish;
+    let timer;
+    const receive = (_event, job, pcm, rate) => {
+      if (job !== id) return;
+      onPcm(pcm, rate);
+      received += pcm.byteLength;
+      if (finish && received >= expected) finish();
+    };
     ipcRenderer.on('va:speech-pcm', receive);
-    try { return await ipcRenderer.invoke('va:speech', id, text, true); }
-    finally { ipcRenderer.removeListener('va:speech-pcm', receive); }
+    try {
+      const response = await ipcRenderer.invoke('va:speech', id, text, true);
+      if (!response.streamed) return response;
+      expected = response.pcmBytes;
+      if (received < expected) {
+        await new Promise((resolve, reject) => {
+          finish = resolve;
+          timer = setTimeout(() => reject(new Error('等待语音数据超时。')), 5000);
+        });
+      }
+      if (received !== expected) throw new Error('语音数据长度不一致。');
+      return response;
+    } finally {
+      clearTimeout(timer);
+      ipcRenderer.removeListener('va:speech-pcm', receive);
+    }
   },
   replyPlaying: id => ipcRenderer.send('va:reply-playing', id),
   initialView: () => ipcRenderer.invoke('va:initial-view'),

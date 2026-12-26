@@ -227,6 +227,33 @@ test('Windows native helper explains missing recognizers before opening a microp
     assert.ok(!events.some(event => event.type === 'ready'));
   });
 
+test('Windows system and SenseVoice drop peer speech even when it includes the wake name', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  for (const engine of ['system', 'sensevoice']) {
+    const sent = [], children = [];
+    let peer = false;
+    const voice = createWindowsAgentVoice({ captureBinary: 'capture.exe', senseVoiceScript: 'worker.py',
+      peerSpeaking: () => peer, send: async text => sent.push(text), onState() {},
+      launch() {
+        const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stdin: new PassThrough(), kill: t.mock.fn() });
+        children.push(child);
+        return child;
+      } });
+    t.after(() => { voice.stop(); for (const child of children) child.stdout.end(); });
+    voice.start({ sessionId: 'bound' }, { wakeName: 'Luna', engine, python: 'python.exe', modelDirectory: 'model' });
+    peer = true;
+    t.mock.timers.tick(100);
+    assert.equal(children[0].kill.mock.callCount(), 1);
+    peer = false;
+    t.mock.timers.tick(100);
+    t.mock.timers.tick(450);
+    children[0].stdout.write(JSON.stringify({ type: 'user-input', text: 'Luna, feedback' }) + '\n');
+    children[1].stdout.write(JSON.stringify({ type: 'user-input', text: 'Luna, hello' }) + '\n');
+    assert.deepEqual(sent, ['hello']);
+    voice.stop();
+  }
+});
+
 test('Windows system and SenseVoice pass name wake settings to the shared recognition gate', async t => {
   for (const engine of ['system', 'sensevoice']) {
     const sent = [];
@@ -241,5 +268,10 @@ test('Windows system and SenseVoice pass name wake settings to the shared recogn
     voice.start({ sessionId: 'bound' }, { wakeName: 'Luna', engine, python: 'python.exe', modelDirectory: 'model' });
     child.stdout.write(JSON.stringify({ type: 'user-input', text: 'Hey Luna, check my code' }) + '\n');
     assert.deepEqual(sent, ['check my code']);
+    await setTimeout(0);
+    voice.stop();
+    voice.start({ sessionId: 'bound' }, { wakeName: '小蝶', engine, python: 'python.exe', modelDirectory: 'model' });
+    child.stdout.write(JSON.stringify({ type: 'user-input', text: '小碟，帮我看看今天的天气' }) + '\n');
+    assert.deepEqual(sent, ['check my code', '帮我看看今天的天气']);
   }
 });

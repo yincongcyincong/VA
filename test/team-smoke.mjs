@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { EventEmitter, once } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { appendFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -12,6 +13,8 @@ import { promisify } from 'node:util';
 import electron from 'electron';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { createAgentVoice } from '../desktop/agent-voice.js';
+import { peerSpeaking } from '../desktop/team-speech.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/profile-app.mjs', import.meta.url));
 const cli = fileURLToPath(new URL('../bin/va.js', import.meta.url));
@@ -61,10 +64,45 @@ test('two Electron profiles keep separate native sessions, work stages and reply
     roles.push({ profile, id, status, run, append: data => appendFile(path, JSON.stringify(data) + '\n') });
   }
   const [a,b] = roles;
+  const queue = join(base, 'VA Desktop', 'speech-queue');
+  const microphones = [], heard = [];
+  const listener = createAgentVoice({
+    peerSpeaking: () => peerSpeaking(queue), onState() {}, send: async text => heard.push(text),
+    launch() {
+      const mic = Object.assign(new EventEmitter(), {
+        stdin: new PassThrough(), stdout: new PassThrough(), kill: t.mock.fn(),
+      });
+      microphones.push(mic);
+      return mic;
+    },
+  });
+  t.after(() => listener.stop());
+  listener.start({ sessionId: 'listener' }, { wakeName: '小蝶' });
+  await Promise.all([a.run('say', '第一位角色正在朗读。'), b.run('say', '第二位角色正在朗读。')]);
+  await until(async () => !(await a.status()).speechPerformance && !(await b.status()).speechPerformance);
+  const events = (await readFile(join(base, 'logs', 'va.log'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+  const spoken = events.filter(e => e.event === 'speech.first_playback' ||
+    (e.event === 'performance.completed' && e.source === 'manual'));
+  assert.deepEqual(spoken.map(e => e.event), ['speech.first_playback', 'performance.completed',
+    'speech.first_playback', 'performance.completed']);
+  assert.equal(spoken[0].pid, spoken[1].pid);
+  assert.notEqual(spoken[1].pid, spoken[2].pid);
+  assert.equal(spoken[2].pid, spoken[3].pid);
+  assert.deepEqual(await readdir(queue), []);
+  assert.equal(microphones[0].kill.mock.callCount(), 1);
+  await until(() => microphones.length > 1 && !microphones.at(-1).kill.mock.callCount());
+  for (const mic of microphones.slice(0, -1)) {
+    mic.stdout.write(JSON.stringify({ type: 'user-input', text: '小蝶，其他角色的回音' }) + '\n');
+  }
+  microphones.at(-1).stdout.write(JSON.stringify({ type: 'user-input', text: '小蝶，新的问题' }) + '\n');
+  assert.deepEqual(heard, ['新的问题']);
+  listener.stop();
   assert.match((await a.run('prompt')).prompt, new RegExp('va --profile ' + a.profile + ' act wave'));
   await a.run('config', 'set', 'voice', '{"wakeByName":true}');
   assert.equal((await b.run('config', 'get', 'voice')).wakeByName, false);
-  assert.equal((await a.run('config', 'run', 'profile-list')).profiles.filter(p => p.running).length, 2);
+  const profiles = (await a.run('config', 'run', 'profile-list')).profiles;
+  assert.deepEqual(profiles.filter(p => p.running && p.id !== 'default').map(p => p.id).sort(),
+    roles.map(role => role.profile).sort());
   await a.append({type: 'event_msg', payload: {type: 'user_message'}});
   await a.append({type: 'response_item', payload: {type: 'function_call', name: 'exec_command', arguments: '{"cmd":"npm test"}'}});
   await b.append({type:'user', message: {role:'user',content:'demo'}});

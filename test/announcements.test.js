@@ -112,12 +112,16 @@ test('clearing during a presence check drops the batch', async () => {
     label: () => 'Codex', format: { reply: (agent, summary) => summary, waiting: () => '' },
     deliver: item => delivered.push(item), timeout: callback => { flush = callback; return {}; }, cancel: () => {},
   });
+  assert.equal(instance.hasPending(), false);
   instance.reply({ speech: '测试通过。' }, { provider: 'codex', scope: 'codex:a' });
+  assert.equal(instance.hasPending(), true);
   const done = flush();
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(instance.hasPending(), true);
   instance.clear();
   release({});
   await done;
+  assert.equal(instance.hasPending(), false);
   assert.deepEqual(delivered, []);
 });
 

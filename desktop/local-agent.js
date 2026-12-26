@@ -1018,9 +1018,10 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         if (readAloud && prepareReply && ['codex', 'deepseekharness'].includes(agent.provider)) {
           let prepared = false;
           input.prepareReply = text => {
-            if (prepared || signal.aborted || typeof text !== 'string' || !text.trim()) return;
+            if (prepared || signal.aborted || options.narrationSignal?.aborted || typeof text !== 'string' || !text.trim()) return;
             prepared = true;
-            prepareReply(parseReply(text.slice(0, maxReply)).speech, signal);
+            prepareReply(parseReply(text.slice(0, maxReply)).speech,
+              options.narrationSignal ? AbortSignal.any([signal, options.narrationSignal]) : signal);
           };
         }
         pendingReply = sessionId ? replySessionKey(agent.provider, sessionId) : undefined;
@@ -1056,8 +1057,9 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         const alreadySpoken = readAloud && reply && await pendingManualSpeech.get(speechKey(reply));
         signal.throwIfAborted();
         const scope = replySessionKey(agent.provider, result.sessionId);
-        const bubbleQueued = presentReply(reply, readAloud && !alreadySpoken, effect, scope, ...(options.trace ? [options.trace] : []));
-        if (bubbleQueued && raw && replyMonitorEnabled) {
+        const superseded = options.narrationSignal?.aborted;
+        const bubbleQueued = !superseded && presentReply(reply, readAloud && !alreadySpoken, effect, scope, ...(options.trace ? [options.trace] : []));
+        if ((bubbleQueued || superseded) && raw && replyMonitorEnabled) {
           forwardedReplies = [...forwardedReplies.slice(-9), { scope, text: fullReply, until: Date.now() + 15_000 }];
         }
         return { provider: agent.provider, reply, sessionId: result.sessionId, bubbleQueued,
