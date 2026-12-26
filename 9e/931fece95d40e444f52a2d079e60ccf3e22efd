@@ -1,0 +1,43 @@
+test/agent-voice.test.js
+  s_81f0acf3dd8e52::t_deaf75a62c2b02 80-124,431-432,434,436-438,440-450,453-493
+test/windows-agent-voice.test.js
+  s_81f0acf3dd8e52::t_7965aba9cd75f8 230-256
+desktop/team-speech.js
+  s_81f0acf3dd8e52::t_31820da214f6b7 2,17-18,20
+desktop/windows-agent-voice.js
+  s_81f0acf3dd8e52::t_7dffa92d1b8206 80,92
+test/team-smoke.mjs
+  s_81f0acf3dd8e52::t_cfeee47099df0e 4-5,16-17,67-80,91-99
+desktop/agent-voice.js
+  s_81f0acf3dd8e52::t_792ac053fb80c6 7,23,25-26,39,70-72,83,94,98,106,129-149,156,177,184-187,190,196-197,236,289-292,320
+desktop/messages-en.js
+  s_81f0acf3dd8e52::t_361dad6baf74ff 549,555
+desktop/local-agent.js
+  s_81f0acf3dd8e52::t_76f5e06f57e39c 1021,1023-1024,1060-1062
+desktop/main.js
+  s_81f0acf3dd8e52::t_b948a3fcc43797 689-697,701,2342,2359-2360,3666-3669
+desktop/announcements.js
+  s_81f0acf3dd8e52::t_135e66f150aa09 75
+native/cosyvoice2-tts.py
+  s_81f0acf3dd8e52::t_99fc90f4a1f1f3 27
+test/integrations.test.js
+  s_81f0acf3dd8e52::t_9accfec8cef6a7 616-622
+test/announcements.test.js
+  s_81f0acf3dd8e52::t_39088740ebe8a4 115,117,120,124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9e931fece95d40e444f52a2d079e60ccf3e22efd",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
