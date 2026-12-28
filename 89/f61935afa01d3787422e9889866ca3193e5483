@@ -1,0 +1,37 @@
+README.md
+  s_81f0acf3dd8e52::t_42a90868f9822b 195
+desktop/model-library.js
+  s_81f0acf3dd8e52::t_60df7261b32b8f 2-3,13-15,45,68,75-77,82,85-92
+desktop/model-gallery.js
+  s_81f0acf3dd8e52::t_77ec2e0a9da2b9 58-61
+README.zh-CN.md
+  s_81f0acf3dd8e52::t_99a054d0e0c12a 234
+desktop/main.js
+  s_81f0acf3dd8e52::t_8ce819a01e4569 899,2827,3591
+desktop/config.js
+  s_81f0acf3dd8e52::t_324c7d598209fc 119-129
+test/models.test.js
+  s_81f0acf3dd8e52::t_0e3bfd51f33126 127-128,147-148,153,187,270-297
+test/windows-idle.test.js
+  s_81f0acf3dd8e52::t_a2c435397651ed 46
+test/performance.test.js
+  s_81f0acf3dd8e52::t_c7baf58bb43b94 45
+lib/configuration.js
+  s_81f0acf3dd8e52::t_494ec08ded2060 104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "89f61935afa01d3787422e9889866ca3193e5483",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
