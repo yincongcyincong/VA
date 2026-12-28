@@ -54,20 +54,6 @@
         </details>
       </div>
       <div class="card settings-grid">
-        <div class="section-head">
-          <h2>多角色同屏</h2>
-          <button type="button" id="profile-refresh">刷新列表</button>
-        </div>
-        <p id="profile-current"></p>
-        <form class="row" id="profile-form">
-          <label>角色编号 <input id="profile-id" maxlength="24" autocomplete="off" required placeholder="例如 小雪"></label>
-          <button type="submit" class="primary">创建或打开</button>
-        </form>
-        <p>各角色独立保存模型、音色、位置与会话。打开后在新窗口选择模型并绑定 Agent，退出后可从这里再次打开。</p>
-        <div id="profile-list" class="settings-grid"></div>
-        <p id="profile-feedback" class="feedback" role="status"></p>
-      </div>
-      <div class="card settings-grid">
         <h2>外观与操作</h2>
         <label class="toggle"><input type="checkbox" id="show-activity">在角色名旁显示 Agent 工作状态和动作</label>
         <label class="toggle"><input type="checkbox" id="quiet-meetings">其他应用使用麦克风或会议软件在前台时不出声</label>
@@ -99,6 +85,20 @@
           <p id="role-prompt-status" class="feedback" role="status"></p>
         </div>
       </form>
+      <div class="card settings-grid">
+        <div class="section-head">
+          <h2>多角色同屏</h2>
+          <button type="button" id="profile-refresh">刷新列表</button>
+        </div>
+        <p id="profile-current"></p>
+        <form class="row" id="profile-form">
+          <label>角色编号 <input id="profile-id" maxlength="24" autocomplete="off" required placeholder="例如 小雪"></label>
+          <button type="submit" class="primary">创建或打开</button>
+        </form>
+        <p>各角色独立保存模型、音色、位置与会话。打开后在新窗口选择模型并绑定 Agent，退出后可从这里再次打开。</p>
+        <div id="profile-list" class="settings-grid"></div>
+        <p id="profile-feedback" class="feedback" role="status"></p>
+      </div>
     </section>
 
     <section id="panel-models" class="panel" role="tabpanel" aria-labelledby="tab-models" hidden>

@@ -83,9 +83,6 @@ const bubbleURL = 'va-app://desktop/bubble.html';
 const settingsURL = 'va-app://desktop/settings.html';
 const controlsURL = 'va-app://desktop/controls.html';
 const coverModelPath = join(root, 'assets', 'models', 'VA Cover.vrm');
-const builtInModels = new Set([coverModelPath]);
-const ahaPack = '星穹铁道-阿哈_by_崩坏：星穹铁道_df69373aacbea0a160459be2ce0eb56e';
-const ahaFile = '星穹铁道-阿哈2.pmx';
 let defaultModelPath = coverModelPath;
 const mime = {
   ...modelMime,
@@ -899,7 +896,7 @@ async function openModelPreview(selection) {
 ipcMain.handle('va:model-library', async (event, operation, value) => {
   if (!settingsAuthorized(event)) throw new Error('无效的模型库请求。');
   switch (operation) {
-    case 'list': return modelLibrary.list();
+    case 'list': return modelLibrary.list({ includeSearchOnly: true });
     case 'provider': {
       if (!Object.hasOwn(modelSources, value)) throw new ControlError('MODEL_LINK', '请选择模型来源。');
       return shell.openExternal(modelSources[value]);
@@ -2827,7 +2824,7 @@ function publicModel({ url, format, name, builtIn, path }) {
 }
 
 function isBuiltInModel(path) {
-  return builtInModels.has(path) || Boolean(remoteModels?.entryForPath(path));
+  return path === coverModelPath || path === defaultModelPath || Boolean(remoteModels?.entryForPath(path));
 }
 
 async function identifyVoiceTarget(binding) {
@@ -2843,16 +2840,6 @@ async function resolveVoiceTarget(selection) {
     return { target: { id: entry.id }, name: entry.label, path: entry.path };
   }
   return identifyVoiceTarget(await bindModel(resolve(launchDirectory, selection.path)));
-}
-
-async function findLocalAha() {
-  const directories = [process.env.AVATAR_DIR, ...['documents', 'downloads']
-    .map(location => join(app.getPath(location), ahaPack))];
-  for (const directory of directories) {
-    if (!directory) continue;
-    const model = await bindModel(resolve(directory, ahaFile), true).catch(() => undefined);
-    if (model) return model;
-  }
 }
 
 function modelSnapshot(binding = selectedModel, report = state) {
@@ -3595,16 +3582,13 @@ if (!app.requestSingleInstanceLock()) {
       desktopSettings.language = process.env.VA_INITIAL_LANGUAGE;
     if (savedSettingsView) settingsView = savedSettingsView;
     modelPath = restoreModelPath(savedModelPath, root);
-    const localAha = await findLocalAha();
-    if (localAha) builtInModels.add(localAha.path);
     const cover = await bindModel(coverModelPath, true);
     defaultModelPath = cover.path;
-    builtInModels.add(cover.path);
     remoteModels = createRemoteModels(join(baseDirectory, 'catalog-models'), {
       request: (url, options) => net.fetch(url, options),
     });
     modelLibrary = createModelLibrary(join(app.getPath('userData'), 'ai-girls.json'), {
-      remoteModels, localAha, coverModel: cover.path,
+      remoteModels, coverModel: cover.path,
     });
     if (modelPath) {
       selectedModel = await bindModel(modelPath, isBuiltInModel(modelPath))

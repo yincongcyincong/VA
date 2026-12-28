@@ -55,9 +55,10 @@ function searchName(value) {
 
 function renderList() {
   const query = searchName(search.value);
-  const models = query ? entries.filter(model => searchName(model.label).includes(query) ||
-    (model.builtIn && searchName(translate('en', model.label)).includes(query))) : entries;
-  empty.hidden = Boolean(query) || entries.some(model => model.remote || !model.builtIn);
+  const models = entries.filter(model => query
+    ? searchName(model.label).includes(query) || (model.builtIn && searchName(translate('en', model.label)).includes(query))
+    : !model.searchOnly);
+  empty.hidden = Boolean(query) || models.some(model => model.remote || !model.builtIn);
   noResults.hidden = !query || models.length > 0;
   list.replaceChildren();
   for (const model of models) {

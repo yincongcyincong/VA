@@ -306,7 +306,6 @@ export const english = {
   '交替抬膝': 'Alternating knee lifts',
   '前后点步': 'Forward and back taps',
   '左右观察': 'Look around',
-  '伸懒腰': 'Stretch',
   '放松站姿': 'Relaxed stance',
   '挥手': 'Wave',
   '点头': 'Nod',

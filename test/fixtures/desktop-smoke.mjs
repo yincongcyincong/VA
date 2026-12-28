@@ -214,7 +214,7 @@ async function prepare() {
       clearTimeout(firstIdle.timer);
       await firstIdle.callback();
       assert.equal(playedIdleMotions.length, 1);
-      assert.match(playedIdleMotions[0], /^idle-(look|stretch|shift)$/);
+      assert.match(playedIdleMotions[0], /^idle-(look|shift)$/);
       const happy = await command({ type: 'perform', action: 'happy' });
       assert.equal((await command({ type: 'status' })).performance?.id, happy.id);
       await command({ type: 'stop' });

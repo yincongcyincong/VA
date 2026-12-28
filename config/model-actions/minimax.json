@@ -167,40 +167,6 @@
         }
       }
     },
-    "idle-stretch": {
-      "windows": {
-        "hands": {
-          "arms": {
-            "right": {
-              "endFingers": [
-                0,
-                1,
-                0
-              ],
-              "endPalm": [
-                0,
-                0,
-                1
-              ],
-              "wristWeight": 0
-            },
-            "left": {
-              "endFingers": [
-                0,
-                1,
-                0
-              ],
-              "endPalm": [
-                0,
-                0,
-                1
-              ],
-              "wristWeight": 0
-            }
-          }
-        }
-      }
-    },
     "dance": {
       "windows": {
         "feet": {

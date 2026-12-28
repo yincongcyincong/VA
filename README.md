@@ -163,7 +163,7 @@ va stop
 | Emotion | `happy`, `angry`, `sad` |
 | Interaction | `laugh`, `pet`, `kiss` |
 | Pose | `pose`, `pose-heart`, `pose-hero` |
-| Idle | `idle`, `idle-look`, `idle-stretch` |
+| Idle | `idle`, `idle-look`, `idle-shift` |
 
 Ask the bound agent to dance, choose a dance in the menu, or call an action by ID. Requests with no specific dance rotate through supported routines. `va act dance` plays the classic routine. Side step and arm swing, alternating knee lifts, and forward and back taps use the model's thigh, knee, and ankle bones to keep the supporting foot planted. Switch to `va view full` to see the footwork.
 
@@ -192,7 +192,7 @@ Choose a theme under **Desktop Avatar → Theme** (桌面角色 → 界面主题
 
 Import PMX, VRM, GLB, glTF, FBX, or OBJ in Settings or with `va model "/path/to/character.vrm"`. Keep external textures, `.bin`, and `.mtl` files next to the model with their relative paths intact. Run `va model-check "/path/to/character.glb" --json` to inspect visible geometry, bones, morph targets, and animation clips. VA checks rendering before switching models and reports missing textures.
 
-Use **Settings → Model Library** (设置 → 模型库) to search, preview, and apply avatars. VA ships with the default Cover Avatar. Select **Download and preview** or **Download and use** to get an optional avatar from [VA Models](https://github.com/yincongcyincong/VA-models). Once downloaded it is available offline. You can also use **Preview Local File** (预览本机文件…) for your own models.
+**Settings → Model Library** shows the Cover Avatar and ten standard AI Girls by default. VA ships with the Cover Avatar. Choose **Download and preview** or **Download and use** to get an AI Girl from [VA Models](https://github.com/yincongcyincong/VA-models) for offline use. Search by name to find other catalog avatars and imported packs, or use **Preview Local File** to open a model on your computer.
 
 ![Model Library with a 3D preview, search, and import controls](docs/screenshots/model-library.png)
 

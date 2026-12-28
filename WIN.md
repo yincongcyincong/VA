@@ -4,7 +4,7 @@
 
 - **Windows 便携包只内置 VA 封面角色**。在模型库中选择 AI 娘等可选角色时，VA 会从 [VA-models](https://github.com/yincongcyincong/VA-models) 下载模型，校验后缓存在本机。腿部绑定姿态、鞋底与衣物蒙皮、封面贴图、DeepSeek 脸部和口腔材质的修正写在两端共用的 VRM 中。[模型与署名](assets/models/ATTRIBUTION.md)
 - **DeepSeek 其他形象**可在模型库中下载泳装和珍珠白蕾丝混元 V3。保留原头、头发、表情、口腔、鲸尾和可活动的手部。[V3 预览与制作参数](https://github.com/yincongcyincong/VA-models/tree/main/assets/optional-models/deepseek-hunyuan-v3)
-- **站姿和舞蹈**使用可配置的动作参数。默认待机双臂向两侧自然下垂。伸懒腰会抬起双臂，双脚保持落地。全部 10 种内置舞蹈（含 `dance`）使用双腿交替落脚，转身逐步换脚，停止或播完后过渡回待机。适用范围取决于模型的腿部骨骼。
+- **站姿和舞蹈**使用可配置的动作参数。默认待机双臂向两侧自然下垂。空闲时会左右观察或放松站姿。全部 10 种内置舞蹈（含 `dance`）使用双腿交替落脚，转身逐步换脚，停止或播完后过渡回待机。适用范围取决于模型的腿部骨骼。
 - **按模型调参**时只改 `config/model-actions/` 中对应角色的文件。Windows 的手部目标、脚步轨迹和屈膝约束写在 `windows`，额外步幅倍率写在 `windowsStride`。本机调整仍可通过设置、CLI 或 MCP 写入 `performance.json`，Windows 专属参数使用 `actions.<编号>.parameters`。[角色配置索引](config/model-actions/index.json) · [完整动作参数](docs/agent-custom-actions.md#windows-完整动作参数)
 
 ## 系统音频字幕与识别语言

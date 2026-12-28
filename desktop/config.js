@@ -116,7 +116,17 @@ export function settingsWriter(path) {
 
 export async function readConfig(path, defaults, code, name) {
   try {
-    return JSON.parse(await readFile(path, 'utf8'));
+    const config = JSON.parse(await readFile(path, 'utf8'));
+    if (code === 'PERFORMANCE_CONFIG' && config?.actions) {
+      delete config.actions['idle-stretch'];
+      for (const [id, action] of Object.entries(config.actions)) {
+        if (action?.motion !== 'idle-stretch') continue;
+        if (action.clip || action.bones || action.timeline) action.motion = 'idle';
+        else delete config.actions[id];
+      }
+    }
+    if (code === 'CHARACTER_CONFIG' && config?.dialogue) delete config.dialogue['idle-stretch'];
+    return config;
   } catch (error) {
     if (error.code === 'ENOENT') {
       await writeFile(path, JSON.stringify(defaults, null, 2) + '\n', { mode: 0o600, flag: 'wx' })

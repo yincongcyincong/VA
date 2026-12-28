@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { readCharacter, readSettings, restoreAvatarPosition, settingsWriter } from '../desktop/config.js';
 import { bindModel, modelResource, restoreModelPath } from '../desktop/model-files.js';
@@ -125,7 +124,8 @@ test('3D model gallery searches built-in and imported names', async () => {
     },
   };
   const models = [
-    { label: '星神', builtIn: true, size: 20 },
+    { label: '杜兵警员', searchOnly: true, size: 20 },
+    { label: '银月', searchOnly: true, builtIn: true, remote: true, size: 20 },
     { label: 'Gemini', builtIn: true, size: 20 },
     { label: 'Claude', size: 20 },
     { label: 'VA 封面角色', builtIn: true, size: 20 },
@@ -144,12 +144,13 @@ test('3D model gallery searches built-in and imported names', async () => {
     return elements.get('gallery-list').children.map(item => item.children[0].textContent);
   };
   assert.deepEqual(filter(' ＧＥＭＩＮＩ '), ['Gemini']);
-  assert.deepEqual(filter('星'), ['星神']);
+  assert.deepEqual(filter('杜兵'), ['杜兵警员']);
+  assert.deepEqual(filter('银月'), ['银月']);
   assert.deepEqual(filter('clau'), ['Claude']);
   assert.deepEqual(filter('cover avatar'), ['VA 封面角色']);
   assert.deepEqual(filter('无此模型'), []);
   assert.equal(elements.get('gallery-no-results').hidden, false);
-  assert.deepEqual(filter(''), ['星神', 'Gemini', 'Claude', 'VA 封面角色']);
+  assert.deepEqual(filter(''), ['Gemini', 'Claude', 'VA 封面角色']);
 });
 
 test('settings normalize old intervals and legacy character names', async t => {
@@ -183,8 +184,7 @@ test('an avatar can retain negative desktop coordinates and recover from an unav
   assert.equal((await readSettings(settings)).windowPosition, undefined);
 });
 
-test('the bundled cover is a rigged VRM and wins the default model selection', async t => {
-  const folder = await temporary(t);
+test('the bundled cover is a rigged VRM', async () => {
   const coverModel = new URL('../assets/models/VA Cover.vrm', import.meta.url);
   const bytes = await readFile(coverModel);
   const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
@@ -266,9 +266,33 @@ test('the bundled cover is a rigged VRM and wins the default model selection', a
     const accessor = json.accessors[target.POSITION];
     assert.ok(accessor.max.some((value, axis) => value > accessor.min[axis]), preset);
   }
-  const localAha = { path: join(folder, '星神.pmx') };
-  await writeFile(localAha.path, 'PMX fixture');
-  const library = createModelLibrary(join(folder, 'library.json'), { coverModel: fileURLToPath(coverModel), localAha });
-  assert.deepEqual((await library.list()).map(({ id, isDefault }) => [id, Boolean(isDefault)]),
-    [['va-cover', true], ['aha-default', false]]);
+});
+
+test('default gallery lists only the cover and ten standard AI girls while retaining explicit selections', async t => {
+  const folder = await temporary(t);
+  const coverModel = join(folder, 'cover.vrm');
+  await writeFile(coverModel, 'glTF cover');
+  const legacy = join(folder, '星穹铁道-阿哈2.pmx');
+  await writeFile(legacy, 'PMX fixture');
+  const remoteModels = createRemoteModels(join(folder, 'downloads'), { request: () => assert.fail('unexpected download') });
+  const library = createModelLibrary(join(folder, 'library.json'), { coverModel, remoteModels });
+  const expected = ['VA 封面角色', 'DeepSeek', 'Claude', 'GPT', 'Gemini', 'GLM', 'Grok', 'Qwen', 'Kimi', 'MiniMax', '豆包'];
+  assert.deepEqual((await library.list()).map(model => model.label), expected);
+  for (const id of ['01_杜兵警员_V1', '02_Claude_V3', '08_Claude_V2']) {
+    await mkdir(join(folder, id));
+    await writeFile(join(folder, id, 'model.vrm'), 'glTF fixture');
+  }
+  await library.importPack(folder, async () => ({ checked: true }));
+  const defaults = await library.list();
+  assert.deepEqual(defaults.map(model => model.label), expected);
+  assert.equal(defaults.find(model => model.label === 'Claude').remote, undefined);
+  assert.equal(defaults.find(model => model.label === 'Claude').id, '02_Claude_V3');
+  assert.ok(defaults[0].isDefault);
+  const search = await library.list({ includeSearchOnly: true });
+  assert.deepEqual(search.filter(model => !model.searchOnly), defaults);
+  assert.ok(search.every(model => !('path' in model)));
+  assert.ok(search.find(model => model.label === '杜兵警员').searchOnly);
+  assert.ok(search.find(model => model.id === 'paul').searchOnly);
+  assert.equal((await library.preview('01_杜兵警员_V1')).label, '杜兵警员');
+  assert.equal((await library.identify(legacy)).id, 'aha-default');
 });

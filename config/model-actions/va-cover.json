@@ -356,13 +356,6 @@
           }
         }
       }
-    },
-    "idle-stretch": {
-      "windows": {
-        "feet": {
-          "enabled": true
-        }
-      }
     }
   }
 }

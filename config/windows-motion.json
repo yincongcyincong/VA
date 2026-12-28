@@ -42,7 +42,7 @@
     },
     "rotations": {
       "torso": [
-        "breathing + bow * 0.52 + gestureLean * .35 + .22 * sad + .06 * pet - .085 * stretch",
+        "breathing + bow * 0.52 + gestureLean * .35 + .22 * sad + .06 * pet",
         ".09 * look",
         "sway * 0.06 - .12 * hero + .08 * relax"
       ],
@@ -52,19 +52,19 @@
         "-0.14 * sway - 0.11 * pose - gestureTilt * .45 - .04 * relax"
       ],
       "head": [
-        "0.06 + .22 * nod + bow * 0.18 - laugh * 0.075 + chuckle * 0.025 + pulse * 0.08 + pet * 0.12 + gesturePitch + .10 * happyNod + .22 * angry + .31 * sad + .1 * kiss - .08 * stretch",
+        "0.06 + .22 * nod + bow * 0.18 - laugh * 0.075 + chuckle * 0.025 + pulse * 0.08 + pet * 0.12 + gesturePitch + .10 * happyNod + .22 * angry + .31 * sad + .1 * kiss",
         "breathing * 1.6 - sway * 0.16 + pose * 0.14 + .36 * look - .32 * hero",
         "wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * .17 + gestureTilt + .16 * kiss + .14 * heart - .18 * hero - .07 * relax + .05 * happy"
       ],
       "rightArm": [
-        "-0.06 - armForward - wave * 0.22 + sway * 0.35 - 0.24 * pose - gestureHand * .53 - .64 * heart - .22 * stretch - 1.5 * thinking",
+        "-0.06 - armForward - wave * 0.22 + sway * 0.35 - 0.24 * pose - gestureHand * .53 - .64 * heart - 1.5 * thinking",
         "-wave * 0.22 - .3 * kiss - .22 * heart",
-        "0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gestureHand * .57 - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - .76 * stretch - 2 * thinking"
+        "0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gestureHand * .57 - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - 2 * thinking"
       ],
       "rightElbow": [
         0.03,
         "0.08 + .08 * standing",
-        "-wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gestureHand * 1.22 - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - .56 * stretch - 4.2 * thinking - .35 * happy"
+        "-wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gestureHand * 1.22 - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - 4.2 * thinking - .35 * happy"
       ],
       "rightWrist": [
         0,
@@ -72,14 +72,14 @@
         "wave * sin(time * 8.5) * 0.24 - pulse * 0.24 + .46 * throwKiss + .43 * heart"
       ],
       "leftArm": [
-        "-0.07 - armForward - sway * 0.35 - gestureOppositeHand * .46 - .64 * heart - .22 * stretch",
+        "-0.07 - armForward - sway * 0.35 - gestureOppositeHand * .46 - .64 * heart",
         ".22 * heart",
-        "-0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gestureOppositeHand * .6 + .10 * happy - .18 * angry + .37 * heart + .76 * stretch"
+        "-0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gestureOppositeHand * .6 + .10 * happy - .18 * angry + .37 * heart"
       ],
       "leftElbow": [
         "-pet * 0.4",
         "-0.05 - .08 * standing - laugh * 0.50",
-        "laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gestureOppositeHand + 1.42 * heart + .56 * stretch + .22 * happy"
+        "laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gestureOppositeHand + 1.42 * heart + .22 * happy"
       ],
       "leftWrist": [
         0,
@@ -230,216 +230,6 @@
       },
       "relaxedArms": {
         "angle": 0.65
-      }
-    },
-    "idle-stretch": {
-      "seconds": 3.6,
-      "signals": {
-        "stretch": "smooth((progress - .15) / .28) * (1 - smooth((progress - .67) / .31))",
-        "stretchLean": "sin(pi * progress) * stretch",
-        "standing": 1,
-        "armOpening": 0
-      },
-      "envelope": {
-        "fadeIn": 0.78,
-        "fadeOut": 1
-      },
-      "rotations": {
-        "torso": [
-          "breathing - .070 * stretch",
-          0,
-          ".018 * stretchLean"
-        ],
-        "chest": [
-          "-breathing * .6 - .090 * stretch",
-          0,
-          "-.028 * stretchLean"
-        ],
-        "head": [
-          ".06 - .10 * stretch",
-          "breathing * 1.6",
-          "-.016 * stretchLean"
-        ],
-        "rightArm": [
-          0,
-          0,
-          ".921 - rightBindDrop"
-        ],
-        "leftArm": [
-          0,
-          0,
-          "-.921 + leftBindDrop"
-        ],
-        "rightElbow": [
-          0,
-          0,
-          0
-        ],
-        "leftElbow": [
-          0,
-          0,
-          0
-        ],
-        "rightWrist": [
-          0,
-          0,
-          0
-        ],
-        "leftWrist": [
-          0,
-          0,
-          0
-        ]
-      },
-      "relaxedArms": {
-        "angle": 0.65
-      },
-      "hands": {
-        "kind": "reach",
-        "frequency": 0,
-        "release": [
-          0.12,
-          0.28
-        ],
-        "curl": 0,
-        "curlStep": 0,
-        "arms": {
-          "right": {
-            "anchor": "shoulder",
-            "target": [
-              -0.42,
-              0.3,
-              0.08
-            ],
-            "elbow": [
-              -1,
-              0.12,
-              -0.2
-            ],
-            "fingers": [
-              0.1,
-              1,
-              0
-            ],
-            "palm": [
-              0,
-              0,
-              1
-            ],
-            "endAnchor": "shoulder",
-            "endTarget": [
-              -0.02,
-              0.97,
-              -0.015
-            ],
-            "endFingers": [
-              1,
-              0.15,
-              0
-            ],
-            "endPalm": [
-              0,
-              1,
-              0.12
-            ]
-          },
-          "left": {
-            "anchor": "shoulder",
-            "target": [
-              0.42,
-              0.3,
-              0.08
-            ],
-            "elbow": [
-              1,
-              0.12,
-              -0.2
-            ],
-            "fingers": [
-              -0.1,
-              1,
-              0
-            ],
-            "palm": [
-              0,
-              0,
-              1
-            ],
-            "endAnchor": "shoulder",
-            "endTarget": [
-              0.02,
-              0.97,
-              -0.015
-            ],
-            "endFingers": [
-              -1,
-              0.15,
-              0
-            ],
-            "endPalm": [
-              0,
-              1,
-              0.12
-            ]
-          }
-        },
-        "return": [
-          0.68,
-          0.2
-        ]
-      },
-      "feet": {
-        "enabled": false,
-        "mode": "steps",
-        "beats": 2,
-        "lift": 0,
-        "stride": 0,
-        "track": {
-          "right": [
-            [
-              0,
-              0,
-              0
-            ],
-            [
-              0,
-              0,
-              0
-            ]
-          ],
-          "left": [
-            [
-              0,
-              0,
-              0
-            ],
-            [
-              0,
-              0,
-              0
-            ]
-          ]
-        },
-        "turn": 0,
-        "stepPitch": 0,
-        "balanceHeight": 0.04,
-        "balanceWeight": 0.45,
-        "weightShift": 0,
-        "advance": 0,
-        "sink": 0.006,
-        "sinkPulse": 0.012,
-        "bounce": 0,
-        "kneeDirection": [
-          0,
-          0,
-          1
-        ],
-        "maxKneeBend": 28,
-        "reach": 0.9999,
-        "footPitchLimit": 35,
-        "footYawLimit": 80,
-        "stance": 0.11,
-        "modelStride": {}
       }
     },
     "idle-shift": {

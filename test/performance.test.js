@@ -7,7 +7,10 @@ import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoRep
   localizeRolePrompt, replyPerformance, requestedPerformance, requestsSelfie } from '../desktop/character-performance.js';
 import { danceMotion } from '../desktop/dance-motion.js';
 import { createFootwork } from '../desktop/footwork.js';
-import { handTiming } from '../desktop/hand-gestures.js';
+import { readConfig } from '../desktop/config.js';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { compileAnimation } from '../desktop/motion-rig.js';
 import { actionDialogue, compilePerformance, describePerformance, mergePerformanceActions, performanceDefaults,
   resolvePerformanceAction } from '../desktop/performance-config.js';
@@ -25,26 +28,35 @@ test('built-in catalog exposes nine dance actions and three choices in other cat
     assert.equal(Object.values(catalog.actions).filter(action => action.category === category && !action.alternate).length, 3);
   }
   assert.deepEqual(Object.entries(catalog.actions).filter(([, action]) => action.category === 'idle' && action.seconds > 0)
-    .map(([id]) => id), ['idle-look', 'idle-stretch', 'idle-shift']);
+    .map(([id]) => id), ['idle-look', 'idle-shift']);
   assert.equal(catalog.actions.dance.alternate, true);
   assert.ok(catalog.supportedExpressions.includes('smile'));
 });
 
-test('imported DeepSeek outfits raise and lower their hands using the matching stretch preset', () => {
-  const action = compilePerformance({}).actions['idle-stretch'];
-  for (const outfit of ['Swimwear', 'Pearl-Lace']) {
-    for (const suffix of ['', ' Draft']) {
-      const modelKey = 'DeepSeek - ' + outfit + ' Hunyuan V3' + suffix;
-      const { animation, seconds } = resolvePerformanceAction(action, { modelKey });
-      assert.deepEqual(animation, resolvePerformanceAction(action, { modelKey: 'builtin:' + modelKey }).animation);
-      const blend = progress => handTiming(animation.hand, seconds * progress, seconds).release;
-      assert.equal(blend(0), 0);
-      assert.equal(blend(.5), 1);
-      assert.ok(blend(.8) > 0 && blend(.8) < .5);
-      assert.equal(blend(1), 0);
-    }
-  }
-  assert.equal(resolvePerformanceAction(action, { modelKey: 'DeepSeek' }).animation.hand, undefined);
+test('old profiles cannot restore the retired stretch or break other actions', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'va-idle-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const file = join(folder, 'performance.json');
+  const old = JSON.stringify({ actions: {
+    'idle-stretch': { label: '伸懒腰', category: 'idle', seconds: 3.6, motion: 'idle-stretch' },
+    'old-alias': { label: '旧动作', seconds: 3, motion: 'idle-stretch' },
+    'custom-pose': { label: '自定义', seconds: 2, motion: 'idle-stretch', bones: { head: [0, 5, 0] } },
+    wave: { seconds: 4 },
+    angry: { animation: { body: { bones: { head: ['.22 * angry - .08 * stretch', 0, 0] } } } },
+  } });
+  await writeFile(file, old);
+  const saved = await readConfig(file, performanceDefaults, 'PERFORMANCE_CONFIG', 'performance.json');
+  const catalog = compilePerformance(saved);
+  assert.ok(!Object.hasOwn(saved.actions, 'idle-stretch'));
+  assert.ok(!Object.hasOwn(catalog.actions, 'idle-stretch'));
+  assert.ok(!Object.hasOwn(catalog.actions, 'old-alias'));
+  assert.deepEqual(catalog.actions['custom-pose'].bones.head, [0, 5, 0]);
+  assert.equal(catalog.actions.wave.seconds, 4);
+  assert.equal(await readFile(file, 'utf8'), old);
+  const character = join(folder, 'character.json');
+  await writeFile(character, JSON.stringify({ dialogue: { 'idle-stretch': ['旧台词'], wave: ['你好'] } }));
+  const { dialogue } = await readConfig(character, {}, 'CHARACTER_CONFIG', 'character.json');
+  assert.deepEqual(dialogue, { wave: ['你好'] });
 });
 
 test('custom actions retain dialogue and require model clips and bones', () => {
@@ -119,7 +131,7 @@ test('a configured dance interpolates bone rotations and root motion and respect
 
 test('shipped motion profiles and configurable procedural curves share the same sampler', () => {
   const defaultCatalog = compilePerformance({});
-  assert.equal(Object.keys(defaultCatalog.actions).length, 29);
+  assert.equal(Object.keys(defaultCatalog.actions).length, 28);
   assert.ok(Object.values(defaultCatalog.actions).every(action => action.animation && action.motion));
   const patch = {
     'dance-side': { animation: { dance: { pose: { x: 'strength * 0.2' } } } },

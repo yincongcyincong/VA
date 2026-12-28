@@ -29,20 +29,6 @@
         }
       }
     },
-    "idle-stretch": {
-      "label": "伸懒腰",
-      "category": "idle",
-      "seconds": 3.6,
-      "motion": "idle-stretch",
-      "expression": "neutral",
-      "animation": {
-        "requires": ["leftArm", "rightArm"],
-        "armOpening": 1,
-        "signals": {
-          "stretch": "strength"
-        }
-      }
-    },
     "idle-shift": {
       "label": "放松站姿",
       "category": "idle",
@@ -1058,14 +1044,14 @@
   },
   "body": {
     "bones": {
-      "torso": ["breathing + bow * 0.52 + gesture_lean * .35 + .22 * sad + .06 * pet - .085 * stretch", ".09 * look", "sway * 0.06 - .12 * hero + .08 * relax"],
+      "torso": ["breathing + bow * 0.52 + gesture_lean * .35 + .22 * sad + .06 * pet", ".09 * look", "sway * 0.06 - .12 * hero + .08 * relax"],
       "chest": ["-breathing * 0.6 + chuckle * 0.020 + .055 * relax - .024 * happy", "wave * 0.10 + sway * 0.24 + gesture_hand * .13", "-0.14 * sway - 0.11 * pose - gesture_tilt * .45 - .04 * relax"],
-      "head": ["0.06 + .22 * nod + bow * 0.18 - laugh * 0.075 + chuckle * 0.025 + pulse * 0.08 + pet * 0.12 + gesture_pitch + .10 * happyNod + .22 * angry + .31 * sad + .1 * kiss - .08 * stretch", "breathing * 1.6 - sway * 0.16 + pose * 0.14 + .36 * look - .32 * hero", "wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * .17 + gesture_tilt + .16 * kiss + .14 * heart - .18 * hero - .07 * relax + .05 * happy"],
-      "rightArm": ["-0.06 - armForward - wave * 0.22 + sway * 0.35 - 0.24 * pose - gesture_hand * .53 - .64 * heart - .22 * stretch - 1.5 * thinking", "-wave * 0.22 - .3 * kiss - .22 * heart", "0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gesture_hand * .57 - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - .76 * stretch - 2 * thinking"],
-      "rightElbow": [0.03, "0.08 + .08 * standing", "-wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gesture_hand * 1.22 - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - .56 * stretch - 4.2 * thinking - .35 * happy"],
+      "head": ["0.06 + .22 * nod + bow * 0.18 - laugh * 0.075 + chuckle * 0.025 + pulse * 0.08 + pet * 0.12 + gesture_pitch + .10 * happyNod + .22 * angry + .31 * sad + .1 * kiss", "breathing * 1.6 - sway * 0.16 + pose * 0.14 + .36 * look - .32 * hero", "wave * 0.08 + sway * 0.12 + pose * 0.16 + pet * .17 + gesture_tilt + .16 * kiss + .14 * heart - .18 * hero - .07 * relax + .05 * happy"],
+      "rightArm": ["-0.06 - armForward - wave * 0.22 + sway * 0.35 - 0.24 * pose - gesture_hand * .53 - .64 * heart - 1.5 * thinking", "-wave * 0.22 - .3 * kiss - .22 * heart", "0.42 + armRest - rightBindDrop - wave * 0.69 - rightLift * 0.72 - sway * 0.51 - pose * 0.65 - gesture_hand * .57 - .18 * happy + .22 * angry - .6 * kiss - .48 * throwKiss - .37 * heart + .36 * hero - 2 * thinking"],
+      "rightElbow": [0.03, "0.08 + .08 * standing", "-wave * 1.53 - rightLift * 0.72 - pose * 1.48 - gesture_hand * 1.22 - 1.72 * kiss + 1.14 * throwKiss - .62 * angry - 1.42 * heart - 1.16 * hero - 4.2 * thinking - .35 * happy"],
       "rightWrist": [0, "wave * 0.32 + pose * 0.4 + gesture_hand * .38", "wave * swing * 0.24 - pulse * 0.24 + .46 * throwKiss + .43 * heart"],
-      "leftArm": ["-0.07 - armForward - sway * 0.35 - gesture_oppositeHand * .46 - .64 * heart - .22 * stretch", ".22 * heart", "-0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gesture_oppositeHand * .6 + .10 * happy - .18 * angry + .37 * heart + .76 * stretch"],
-      "leftElbow": ["-pet * 0.4", "-0.05 - .08 * standing - laugh * 0.50", "laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gesture_oppositeHand + 1.42 * heart + .56 * stretch + .22 * happy"],
+      "leftArm": ["-0.07 - armForward - sway * 0.35 - gesture_oppositeHand * .46 - .64 * heart", ".22 * heart", "-0.42 - armRest + leftBindDrop - .18 * wave + laugh * 0.12 + leftLift * 0.72 - sway * 0.51 + gesture_oppositeHand * .6 + .10 * happy - .18 * angry + .37 * heart"],
+      "leftElbow": ["-pet * 0.4", "-0.05 - .08 * standing - laugh * 0.50", "laugh * 0.20 + leftLift * 0.72 + pet * 0.4 + gesture_oppositeHand + 1.42 * heart + .22 * happy"],
       "leftWrist": [0, 0, "pulse * 0.24 - .43 * heart"],
       "rightLeg": ["-rightStep * 0.24", 0, "sway * 0.12"],
       "leftLeg": ["-leftStep * 0.24", 0, "sway * 0.12"],

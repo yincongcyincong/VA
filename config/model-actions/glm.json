@@ -22,30 +22,6 @@
         }
       }
     },
-    "idle-stretch": {
-      "windows": {
-        "feet": {
-          "enabled": false,
-          "stride": 0.3,
-          "lift": 0.06,
-          "sink": 0.003,
-          "sinkPulse": 0.001,
-          "bounce": 0.003,
-          "weightShift": 0.012,
-          "advance": 0.12,
-          "maxKneeBend": 100,
-          "stepPitch": 0,
-          "footYawLimit": 25
-        },
-        "offsets": {
-          "hips": [
-            0,
-            0,
-            0
-          ]
-        }
-      }
-    },
     "dance": {
       "windows": {
         "feet": {

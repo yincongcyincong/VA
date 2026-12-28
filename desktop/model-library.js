@@ -1,5 +1,6 @@
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
+import catalog from '../config/model-catalog.json' with { type: 'json' };
 import { ControlError } from '../lib/control.js';
 import { settingsWriter } from './config.js';
 import { modelRepository } from './remote-models.js';
@@ -9,7 +10,9 @@ export const modelSources = {
   aplaybox: 'https://www.aplaybox.com/',
   vroid: 'https://hub.vroid.com/en',
 };
-const localAhaName = '星神';
+const aiGirlNames = new Set(catalog.models
+  .filter(model => model.file.startsWith('assets/models/ai-girls/'))
+  .map(model => model.label));
 export const coverName = 'VA 封面角色';
 
 const packEntry = /^\d{2}_(.+)_V\d+$/u;
@@ -39,7 +42,7 @@ export function modelPage(value) {
   throw new ControlError('MODEL_LINK', '请粘贴模之屋或 VRoid Hub 的 HTTPS 模型详情链接。');
 }
 
-export function createModelLibrary(manifest, { remoteModels, coverModel, localAha }) {
+export function createModelLibrary(manifest, { remoteModels, coverModel }) {
   const save = settingsWriter(manifest);
   let importing = false;
 
@@ -62,26 +65,31 @@ export function createModelLibrary(manifest, { remoteModels, coverModel, localAh
   }
 
   async function availableEntries() {
-    const [imported, pack, aha, cover] = await Promise.all([
+    const [imported, pack, cover] = await Promise.all([
       currentEntries(), remoteModels?.list() ?? [],
-      localAha && lstat(localAha.path).catch(() => undefined),
       coverModel && lstat(coverModel).catch(() => undefined),
     ]);
     const entries = [];
     if (cover?.isFile()) entries.push({ path: coverModel, id: 'va-cover', label: coverName, format: 'VRM',
       size: cover.size, builtIn: true, isDefault: true, rigged: true, mouthSync: true });
-    if (aha?.isFile()) entries.push({ path: localAha.path, id: 'aha-default', label: localAhaName, format: 'PMX',
-      size: aha.size, builtIn: true, rigged: true, mouthSync: true });
-    const importedIds = new Set(imported.map(model => model.id));
-    return entries.concat(pack.filter(model => !importedIds.has(model.id)), imported);
+    const byId = new Map(pack.map(model => [model.id, model]));
+    for (const model of imported) byId.set(model.id, model);
+    return [...entries, ...byId.values()];
   }
 
   return {
     async identify(path) {
+      if (basename(path) === '星穹铁道-阿哈2.pmx') return { id: 'aha-default', label: '星神', path };
       return remoteModels?.entryForPath(path) ?? (await availableEntries()).find(model => model.path === path);
     },
-    async list() {
-      return (await availableEntries()).map(({ path, ...model }) => model);
+    async list({ includeSearchOnly = false } = {}) {
+      const remaining = new Set(aiGirlNames);
+      const models = [];
+      for (const { path, ...model } of await availableEntries()) {
+        if (model.isDefault || remaining.delete(model.label)) models.push(model);
+        else if (includeSearchOnly) models.push({ ...model, searchOnly: true });
+      }
+      return models;
     },
     async preview(id) {
       const entries = await availableEntries();
