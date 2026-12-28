@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import * as zlib from 'node:zlib';
 import { createLocalAgent } from '../desktop/local-agent.js';
 import { createSessionReplies } from '../desktop/session-replies.js';
+import { voiceMessage } from '../desktop/voice-routing.js';
 import { replyPerformance } from '../desktop/character-performance.js';
 import { splitReplySpeech } from '../desktop/speech.js';
 import { readCodexSession } from '../lib/current-codex.js';
@@ -161,7 +162,7 @@ test('binding the current Codex turn skips only its confirmation, including when
   ].sort());
 });
 
-test('explicit bindings suppress only the in-flight confirmation for any monitored Agent', async t => {
+test('all monitored Agents mute binding confirmations and routed voice turns but keep ordinary replies', async t => {
   const root = await mkdtemp(join(tmpdir(), 'va-quiet-native-bind-'));
   const delivered = [];
   const monitor = createSessionReplies({
@@ -211,8 +212,14 @@ test('explicit bindings suppress only the in-flight confirmation for any monitor
     await monitor.muteBindingTurn(provider, id);
     await append(user('绑定没有产生回复后的新提问'), final(4, '继续朗读'));
     await waitForCount(before + 3);
+    const spoken = voiceMessage('sheep', '羚羚羊', '你好', 'zh-CN');
+    await append(user(provider === 'deepseekharness' ? '角色设定\n用户消息：\n' + spoken : spoken), ...metadata);
+    await setTimeout(30);
+    await append(final(5, '已经由羚羚羊直接回答'), user('普通文字消息'), final(6, '普通文字回复'));
+    await waitForCount(before + 4);
     assert.deepEqual(delivered.slice(before), [
       [provider, '绑定前的普通回复'], [provider, '正常朗读'], [provider, '继续朗读'],
+      [provider, '普通文字回复'],
     ]);
   }
 });

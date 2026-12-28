@@ -554,8 +554,8 @@ function renderVoicePanel() {
 function updateWakeGuide() {
   const wake = document.getElementById('wake-by-name').checked;
   setText(document.getElementById('wake-guide'), wake
-    ? '监听时说「{0}，帮我看看」，或只叫名字，8 秒内再说一句。只发送指令。多角色同时监听时请各自启用，使用不同的名字。'
-    : '开启后，VA 会监听麦克风，将识别完成的文字发给当前绑定的会话。', lastName);
+    ? '说「{0}，帮我看看」，或先叫名字，8 秒内再说一句。共用同一会话的角色只需开一个麦克风，叫谁就由谁回答。'
+    : '共用同一会话时，只需开一个麦克风。句首点名由对应角色回答，没点名则由监听的角色回答。', lastName);
 }
 
 function renderVoice(settings) {

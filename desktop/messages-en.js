@@ -27,8 +27,11 @@ export const english = {
   '退出角色': 'Close avatar',
   '在角色名旁显示 Agent 工作状态和动作': 'Show agent activity beside the avatar name and react with gestures',
   '叫角色名字后才发送': 'Require the avatar name before sending',
-  '监听时说「{0}，帮我看看」，或只叫名字，8 秒内再说一句。只发送指令。多角色同时监听时请各自启用，使用不同的名字。':
-    'Say “{0}, help me with this” or call the name first and speak within 8 seconds. Only the command is sent. Use distinct names and enable this for every listening avatar.',
+  '说「{0}，帮我看看」，或先叫名字，8 秒内再说一句。共用同一会话的角色只需开一个麦克风，叫谁就由谁回答。':
+    'Say “{0}, help me with this” or call a name and speak within 8 seconds. Avatars sharing a session need only one microphone. The named avatar answers.',
+  '点名的角色或会话已变更，本次未发送。': 'The avatar or session changed. Nothing was sent.',
+  '有多个角色名字相同或读音相近，请先区分角色名。': 'Several avatars match that name. Give them distinct names.',
+  '点名的角色没有绑定同一个会话，本次未发送。': 'That avatar is not linked to this session. Nothing was sent.',
   '已保存，请重新开始监听。': 'Saved. Start listening again.',
   '请先设置包含文字的角色名称。': 'Choose an avatar name with letters or numbers first.',
   '已唤醒，请在 8 秒内说出指令。': 'Ready. Speak within 8 seconds.',
@@ -221,8 +224,8 @@ export const english = {
   '首次同步后重启 DeepSeek Harness。之后会话会自动读取 VA 的角色设定和当前模型支持的动作。':
     'Restart DeepSeek Harness after the first sync. Future sessions read the avatar settings and supported actions from VA.',
   '向 Agent 说话': 'Talk to your agent',
-  '开启后，VA 会监听麦克风，将识别完成的文字发给当前绑定的会话。':
-    'VA transcribes microphone input and sends the completed text to the selected session.',
+  '共用同一会话时，只需开一个麦克风。句首点名由对应角色回答，没点名则由监听的角色回答。':
+    'One microphone serves all avatars sharing a session. Start with a name to choose who answers. Otherwise the listening avatar answers.',
   '开始监听': 'Start listening',
   '停止监听': 'Stop listening',
   '会话绑定记录': 'Linked session history',
@@ -612,6 +615,12 @@ export const english = {
   '- {0}（{1}） · va express {0}': '- {0} ({1}) · va express {0}',
   '你的 VA 桌面角色名是 {0}。这条身份说明优先于会话里的旧角色设定。平时用「我」自称，需要自报姓名时使用当前角色名。默认用「你」称呼用户，用户明确要求使用某个称呼时按其要求称呼。历史角色名和模型文件名只用于理解之前的内容。':
     'Your current VA desktop avatar name is {0}. This identity takes precedence over older avatar settings in this conversation. Refer to yourself as “I” and use the current avatar name when introducing yourself. Address the user as “you” unless they request another form of address. Previous names and model filenames are only background context.',
+  '同一个会话可以控制多个 VA 角色。每轮以 VA 本次指定的角色和编号为准，优先于默认身份、收音角色和上一轮的身份。没有指定时使用当前角色。':
+    'One session can control multiple VA avatars. The avatar and profile ID VA selects for this turn take precedence over the default identity, the avatar listening on the microphone and the previous speaker. If VA selects no one, use the current avatar.',
+  '保持各角色独立的人设、性格和说话风格。只让本轮指定的角色回答和做动作，其他角色保持安静。仅仅提到其他角色的名字不算邀请。':
+    'Keep each avatar’s persona, personality and speaking style distinct. Only the selected avatar should reply or act. Other avatars stay quiet. Mentioning another avatar by name does not invite it to participate.',
+  '只有用户明确要求多个角色互动时，才分别控制受邀角色。先核对每个角色的编号和可用动作，再分别操作。不要替其他角色编造回复，也不要复述 VA 的角色指令。':
+    'Only when the user explicitly asks multiple avatars to interact may you control the invited avatars separately. Check each profile ID and its supported actions first. Never invent replies for other avatars or repeat VA’s routing instructions.',
   '根据用户的请求和你即将说出的回复选择动作和表情。问好时挥手，同意时点头，正式感谢时鞠躬，遇到趣事时大笑。可以用喜悦、惊讶或难过回应当下情绪，也可以在合适的庆祝场合主动表演。平常聊天用自然语气即可。':
     'Choose an action or expression that fits the request and your reply. Wave to say hello, nod in agreement, bow to offer formal thanks, or laugh at something funny. Use expressions and celebratory actions when they suit the moment. Keep everyday conversation natural.',
   '动作和自拍工具静默执行。切换角色和对话回复的台词只写进最终回复正文，由 VA 自动朗读。只有用户明确要求单独朗读指定台词时，才调用 `va say` 或 `va_say`。这条规则优先于历史提示词里的动作对白要求。':

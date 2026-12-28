@@ -228,6 +228,25 @@ test('the role editor includes CLI examples and expands custom commands for the 
   assert.equal(prompt.split('当前模型可用动作').length, 2);
 });
 
+test('shared avatar rules accompany both prompt styles without overwriting saved personas', () => {
+  const catalog = describePerformance(compilePerformance({}), model);
+  const custom = { name: '小蝶', prompt: '{{name}}说话轻快，喜欢猜谜。' };
+  for (const style of ['text', 'voice']) {
+    const prompt = chatPerformancePrompt(custom, catalog, '', style);
+    assert.match(prompt, /同一个会话可以控制多个 VA 角色。每轮以 VA 本次指定的角色和编号为准/);
+    assert.match(prompt, /独立的人设、性格和说话风格/);
+    assert.match(prompt, /其他角色保持安静。仅仅提到其他角色的名字不算邀请/);
+    assert.match(prompt, /只有用户明确要求多个角色互动时，才分别控制受邀角色/);
+    assert.match(prompt, /小蝶说话轻快，喜欢猜谜/);
+    const next = chatPerformancePrompt({ name: 'Luna', prompt: createRolePrompt() }, catalog, '', style, 'en');
+    assert.match(next, /One session can control multiple VA avatars/);
+    assert.match(next, /Other avatars stay quiet/);
+    assert.match(next, /Only when the user explicitly asks multiple avatars to interact/);
+    assert.doesNotMatch(next, /小蝶|猜谜|\p{Script=Han}/u);
+  }
+  assert.equal(custom.prompt, '{{name}}说话轻快，喜欢猜谜。');
+});
+
 test('Doubao call prompts list the current model’s dances and expressions in natural language', () => {
   const catalog = describePerformance(compilePerformance({}), model);
   const character = { name: '雪雪', prompt: createRolePrompt('你是 {{name}}。', '执行 `some-shell-script`。') };

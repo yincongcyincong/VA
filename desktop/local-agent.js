@@ -1059,7 +1059,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         const scope = replySessionKey(agent.provider, result.sessionId);
         const superseded = options.narrationSignal?.aborted;
         const bubbleQueued = !superseded && presentReply(reply, readAloud && !alreadySpoken, effect, scope, ...(options.trace ? [options.trace] : []));
-        if ((bubbleQueued || superseded) && raw && replyMonitorEnabled) {
+        if (!options.sharedVoice && (bubbleQueued || superseded) && raw && replyMonitorEnabled) {
           forwardedReplies = [...forwardedReplies.slice(-9), { scope, text: fullReply, until: Date.now() + 15_000 }];
         }
         return { provider: agent.provider, reply, sessionId: result.sessionId, bubbleQueued,

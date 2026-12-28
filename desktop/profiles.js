@@ -24,7 +24,7 @@ export function initialPosition(area, bounds, occupied) {
 
 export function createProfiles({ base, desktopRoot, current, send = request, start = startDesktop }) {
   const opening = new Map();
-  async function list(team = false) {
+  async function list(team = false, voice = false) {
     const dirs = await readdir(join(base, 'profiles'), { withFileTypes: true }).catch(error => {
       if (error.code === 'ENOENT') return [];
       throw error;
@@ -36,10 +36,10 @@ export function createProfiles({ base, desktopRoot, current, send = request, sta
       try { if (profileId(id) === id && id !== 'default') ids.push(id); } catch { continue; }
     }
     const profiles = await Promise.all(ids.sort().map(async id => {
-      const status = await send({ type: 'status', ...(team && { team }) }, id).catch(error => {
+      const status = await send({ type: 'status', ...(team && { team }), ...(voice && { voice }) }, id).catch(error => {
         if (error.code !== 'NOT_RUNNING') throw error;
       });
-      return { id, ...(team && { team: status?.team }), running: Boolean(status), name: status?.character, activity: status?.agentActivity,
+      return { id, ...(team && { team: status?.team }), ...(voice && { voice: status?.voice }), running: Boolean(status), name: status?.character, activity: status?.agentActivity,
         bounds: status?.visible ? status.avatarBounds : undefined };
     }));
     return { current, profiles };
@@ -48,6 +48,7 @@ export function createProfiles({ base, desktopRoot, current, send = request, sta
   async function manage(operation, value, options) {
     if (operation === 'profile-list') return list();
     if (operation === 'team-list') return list(true);
+    if (operation === 'voice-list') return list(false, true);
     const id = profileId(value?.id ?? '');
     if (id === current) throw new ControlError('INVALID_PROFILE', '请使用另一角色编号。');
     if (operation === 'profile-close') return send({ type: 'quit' }, id);

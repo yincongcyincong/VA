@@ -40,6 +40,7 @@ import { createAnnouncer } from './announcements.js';
 import { createPresence } from './presence.js';
 import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
+import { createVoiceRouter, voiceMessage } from './voice-routing.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
 import { deepSeekNavigation } from './deepseek-navigation.js';
 import { createSystemVoiceCatalog, defaultSystemVoice, displayDialogue, pcmToWav, speechSegments, splitReplySpeech, systemSpeech } from './speech.js';
@@ -2305,6 +2306,17 @@ function stopAgentVoice() {
   return agentVoice?.stop();
 }
 
+const voiceRouter = createVoiceRouter({
+  profile, getName: () => characterName, state: () => agentVoice?.state(),
+  getTarget: async () => {
+    requireMode('local');
+    return localAgent.voiceTarget(true);
+  },
+  list: async () => (await manageProfile('voice-list')).profiles,
+  request: requestProfile,
+  send: (text, target, signal, shared) => sendChat(text, undefined, target, signal, shared),
+});
+
 function wakeSettings(config) {
   if (!config.wakeByName) return {};
   if (!/[\p{L}\p{N}]/u.test(characterName)) throw new ControlError('VOICE_CONFIG', ui('请先设置包含文字的角色名称。'));
@@ -2316,7 +2328,7 @@ async function startAgentVoice() {
     requireMode('local');
     if (agentVoice.state().enabled) return agentVoice.state();
     const revision = ++agentVoiceRevision;
-    const target = await localAgent.voiceTarget();
+    const target = await localAgent.voiceTarget(true);
     if (revision !== agentVoiceRevision || currentMode !== 'local') return agentVoice.state();
     const config = await getVoiceConfig();
     const { recognition } = config;
@@ -2330,7 +2342,7 @@ async function startAgentVoice() {
     throw new ControlError('VOICE_INPUT_UNAVAILABLE', '本机语音输入需要 macOS 26 或更新版本。');
   }
   const revision = ++agentVoiceRevision;
-  const target = await localAgent.voiceTarget();
+  const target = await localAgent.voiceTarget(true);
   const config = await getVoiceConfig();
   if (!await systemPreferences.askForMediaAccess('microphone')) {
     throw new ControlError('MICROPHONE_PERMISSION', '请在 macOS「隐私与安全性 → 麦克风」允许 VA 使用麦克风。');
@@ -2339,7 +2351,7 @@ async function startAgentVoice() {
   return agentVoice.start(target, { language: config.agentMicLanguage, ...wakeSettings(config) });
 }
 
-async function sendChat(message, speak, voiceTarget, narrationSignal) {
+async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoice = false) {
   const mode = currentMode;
   const startedAt = Date.now();
   const trace = interactions.begin(mode, voiceTarget ? 'microphone' : 'text', voiceTarget ? 'recognized' : 'sending');
@@ -2356,7 +2368,7 @@ async function sendChat(message, speak, voiceTarget, narrationSignal) {
         });
       }
     }
-    const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch, narrationSignal });
+    const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch, narrationSignal, sharedVoice });
     if (narrationSignal?.aborted) interactions.record(trace, 'canceled', 'CANCELED');
     if (result.handled) interactions.record(trace, 'action');
     logger.write('info', 'chat.completed', { mode, durationMs: Date.now() - startedAt });
@@ -2375,7 +2387,8 @@ async function dispatchChat(message, speak, voiceTarget, progress) {
     const requestedEffect = requestedPerformance(message, characterName, performanceSnapshot());
     ensureDanceRequest(requestedEffect);
     try {
-      return await localAgent.send(message, { speak, requestedEffect, voiceTarget, ...progress });
+      const input = progress.sharedVoice ? voiceMessage(profile, characterName, message, desktopSettings.language) : message;
+      return await localAgent.send(input, { speak, requestedEffect, voiceTarget, ...progress });
     } catch (error) {
       if (error.code !== 'AGENT_SESSION' || !requestedEffect || currentMode !== 'local') throw error;
       return queueInputPerformance(message);
@@ -2637,7 +2650,10 @@ async function handle(command) {
     throw new ControlError('INVALID_REQUEST', '缺少 VA 命令。');
   }
   switch (command.type) {
-    case 'status': return command.team === true
+    case 'voice-turn': return voiceRouter.receive(command);
+    case 'voice-cancel': return voiceRouter.cancel(command.turn);
+    case 'status': if (command.voice === true) return { character: characterName, voice: await voiceRouter.peer() };
+      return command.team === true
       ? { character: characterName, team: await team.peer().catch(() => ({ ready: false })) }
       : status();
     case 'team-turn': return team.receive(command);
@@ -3666,7 +3682,8 @@ if (!app.requestSingleInstanceLock()) {
       hasPendingSpeech: () => Boolean(activeSpeech || speechPrefetch || queuedSpeech ||
         queuedReplies.some(item => item.lines.length) || announcer.hasPending()),
       interrupt: discardSpeech,
-      send: (text, target, narrationSignal) => sendChat(text, undefined, target, narrationSignal),
+      resolveAddress: voiceRouter.resolve,
+      send: voiceRouter.forward,
       onState: value => {
         settingsWindow?.webContents.send('va:agent-voice', value);
         if (awaitingCommand !== Boolean(value.awaitingCommand)) {

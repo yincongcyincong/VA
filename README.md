@@ -261,7 +261,9 @@ Open **Settings → Agent Integration** (设置 → 智能体接入) or run `va 
 
 Open **Settings → Desktop Avatar → Multiple avatars**, enter a profile ID such as `luna`, and click **Create or open**. Choose a model and link a different agent session in the new window. Each avatar runs in a separate process and keeps its own position, model selection, prompt, actions, voice settings and sessions. Downloaded model files and speech runtimes are shared. Close avatars individually and reopen them from the list.
 
-The original profile is `default`. Other profiles use `VA Desktop/profiles/role-<id>/` under the application data directory. IDs are independent of display names and use lowercase English letters. Use distinct names and sessions, and enable name wake-up on each listening avatar.
+The original profile is `default`. Other profiles use `VA Desktop/profiles/role-<id>/` under the application data directory. IDs are independent of display names and use lowercase English letters. Use names that sound distinct. For collaboration across agents, link each avatar to a different session.
+
+**Talk to one avatar in a shared session.** Link Luna and Ray to the same local agent session. Keep both running and enable only Luna’s microphone. Say “Ray, tell me a story” or say “Ray” and follow up within eight seconds. Only Ray answers, using Ray’s actions and voice if narration is enabled. With no name, Luna answers unless name wake-up is on, in which case VA ignores the request. This works with collaboration off and leaves text chat monitoring unchanged.
 
 ```bash
 va --profile luna start
@@ -353,6 +355,8 @@ In an MCP client, set the `agent` section with `va_config_set` and the patch `{"
 ### Avatar Prompt
 
 Edit the role, speaking style, and action instructions in **Settings → Desktop Avatar → Avatar Prompt** (设置 → 桌面角色 → 角色 Prompt). `{{actionCommands}}` expands into the commands supported by the current model and action configuration. The prompt is stored in `~/Library/Application Support/VA Desktop/settings.json` on macOS. Upgrading VA merges legacy persona and integration instructions into this field.
+
+VA adds shared-session rules when it builds the prompt and leaves your saved persona intact. The selected avatar keeps its own personality and speaking style. Ask Luna “What do you think of Ray?” and only Luna should answer. Ask “Luna and Ray, say hello together” and the agent may control both avatars.
 
 Use `va config set character '{"prompt":"Your prompt"}'` or MCP's `va_config_set` to edit it. Run `va prompt` for the local-agent version or `va prompt --voice` for the Doubao and bot-channel version. In a bound Doubao chat, **Sync Avatar Capabilities** sends an updated prompt. OpenClaw uses the plugin's `workspacePrompt` setting. [How prompts trigger actions (Chinese)](docs/agent-custom-actions.md#对话如何触发动作)
 

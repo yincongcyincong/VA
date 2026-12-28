@@ -3,15 +3,18 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 export function createAgentVoice({
-  binary, send, onState, launch = spawn, resumeDelay = 450, capture, interrupt,
+  binary, send, onState, launch = spawn, resumeDelay = 450, capture, interrupt, resolveAddress,
   interruptionTimeout = 8000, echoTail = 5000, peerSpeaking, hasPendingSpeech,
 }) {
   let target;
   let wakeName;
   let wakeTimer;
+  let wakeAddress;
+  let resolving = Promise.resolve();
   function resetWake() {
     clearTimeout(wakeTimer);
     wakeTimer = undefined;
+    wakeAddress = undefined;
   }
   let recognitionLanguage;
   let child;
@@ -37,7 +40,7 @@ export function createAgentVoice({
     view = { ...view, ...change, enabled: Boolean(target),
       ...(capture && { canInterrupt: Boolean(pcm?.ready), interrupting: Boolean(interrupted) }) };
     if (peerPaused) view.message = '其他角色正在说话，已暂停监听。';
-    if (wakeName) {
+    if (wakeName || wakeTimer) {
       view.wakeName = wakeName;
       view.awaitingCommand = Boolean(wakeTimer);
     } else {
@@ -88,14 +91,14 @@ export function createAgentVoice({
     retry.unref();
   }
 
-  async function forward(text) {
+  async function forward(text, address) {
     const recipient = target;
     recognitionRestarts = 0;
     sending = new AbortController();
     if (!pcm?.ready) release();
     update({ text, message: '正在发送给本地 Agent…', problem: '' });
     try {
-      await send(text, recipient, sending.signal);
+      await send(text, recipient, sending.signal, address);
       if (target === recipient && !interrupted) update({ message: pcm?.ready
         ? listeningMessage() : '已发送。等待角色回复结束。' });
     } catch (error) {
@@ -106,7 +109,7 @@ export function createAgentVoice({
       sending = undefined;
       const next = pendingInput;
       pendingInput = undefined;
-      if (next && next.target === target) void forward(next.text);
+      if (next && next.target === target) void forward(next.text, next.address);
       else resume();
     }
   }
@@ -150,17 +153,43 @@ export function createAgentVoice({
   function transcript(event) {
     const final = event.type === 'user-input';
     if ((!final && event.type !== 'user-partial') || typeof event.text !== 'string') return;
-    let text = event.text.trim().slice(0, 2000).toWellFormed();
+    const text = event.text.trim().slice(0, 2000).toWellFormed();
     if (!text) return;
     if (pcm && !pcm.ready) return;
     if (checkPeer()) return;
     const words = normalize(text);
     if (pcm?.ready && (!words || ((playing || Date.now() < echoUntil) && spoken.includes(words)))) return;
-    if (wakeName) {
-      const command = matchWakeName(text, wakeName);
+    if (final && !words && resolveAddress) {
+      if (!pcm && !continuous) { release(); resume(); }
+      return;
+    }
+    if (final && resolveAddress) {
+      const current = child;
+      resolving = resolving.then(async () => {
+        if (child !== current || checkPeer()) return;
+        const result = await resolveAddress(text, target, wakeAddress, Boolean(wakeName));
+        if (child !== current || checkPeer()) return;
+        acceptTranscript(text, final, words, result);
+      }).catch(error => {
+        if (child !== current) return;
+        if (error.code === 'AGENT_SESSION_CHANGED') return stop(error.message);
+        resetWake();
+        update({ problem: error.message, text: '' });
+        if (!pcm && !continuous) { release(); resume(); }
+      });
+      return;
+    }
+    acceptTranscript(text, final, words);
+  }
+
+  function acceptTranscript(text, final, words, route) {
+    const address = route?.address;
+    if (wakeName || route || wakeTimer) {
+      const command = route ? route.text : wakeName ? matchWakeName(text, wakeName) : undefined;
+      if (route?.ignore) resetWake();
       if (!words || (command === undefined && !wakeTimer)) {
         if (final && words && !sending && !playing && !interrupted) {
-          update({ text: '', message: '句首未识别到角色名，未发送。正在等待唤醒。' });
+          update({ text: '', message: wakeName ? '句首未识别到角色名，未发送。正在等待唤醒。' : listeningMessage() });
         }
         if (final && !pcm && !continuous) { release(); resume(); }
         return;
@@ -168,6 +197,7 @@ export function createAgentVoice({
       if (command !== undefined) text = command;
       if (!text && final) {
         resetWake();
+        wakeAddress = address;
         wakeTimer = setTimeout(() => {
           resetWake();
           update({ message: listeningMessage() });
@@ -183,7 +213,7 @@ export function createAgentVoice({
     if (!pcm) {
       if (final && !sending) {
         if (hasPendingSpeech?.()) discardSpeech();
-        void forward(text);
+        void forward(text, address);
       }
       return;
     }
@@ -198,15 +228,15 @@ export function createAgentVoice({
       }
       if (!final) return;
       if (sending) {
-        pendingInput = { target, text };
+        pendingInput = { target, text, address };
         finishInterruption({ message: '已识别插话，等待上一条消息发送完成。' });
       } else {
         finishInterruption({});
-        void forward(text);
+        void forward(text, address);
       }
       return;
     }
-    if (final && !sending) void forward(text);
+    if (final && !sending) void forward(text, address);
   }
 
   function fallback(current) {

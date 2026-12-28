@@ -15,6 +15,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createAgentVoice } from '../desktop/agent-voice.js';
 import { peerSpeaking } from '../desktop/team-speech.js';
+import { request } from '../lib/control.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/profile-app.mjs', import.meta.url));
 const cli = fileURLToPath(new URL('../bin/va.js', import.meta.url));
@@ -120,7 +121,8 @@ test('two Electron profiles keep separate native sessions, work stages and reply
   await writeFile(script, `
     import { readFileSync } from 'node:fs';
     const { sessionId, message } = JSON.parse(readFileSync(0, 'utf8'));
-    const reply = message.includes('Worker reply') ? 'Lead summary' : message.includes('review plan') ? 'Worker reply' : 'Direct reply';
+    const reply = message.startsWith('[VA voice @') ? 'Voice from Ray' :
+      message.includes('Worker reply') ? 'Lead summary' : message.includes('review plan') ? 'Worker reply' : 'Direct reply';
     process.stdout.write(JSON.stringify({ reply, sessionId }));
   `);
   for (const role of roles) {
@@ -159,4 +161,15 @@ test('two Electron profiles keep separate native sessions, work stages and reply
   } finally { await client.close(); }
   await b.run('config', 'set', 'desktop', '{"teamEnabled":false}');
   assert.equal((await a.run('team', 'list')).members.find(item => item.id === b.profile).ready, false);
+  await b.run('config', 'set', 'character', '{"name":"Ray"}');
+  await b.run('chat-bind', 'test-' + a.profile);
+  const peer = id => request({ type: 'status', voice: true }, id);
+  const { voice, character } = await peer(b.profile);
+  assert.equal(character, 'Ray');
+  assert.ok(voice.session);
+  assert.equal(voice.session, (await peer(a.profile)).voice.session);
+  const address = { id: b.profile, name: character, session: voice.session };
+  await request({ type: 'voice-turn', address, turn: randomUUID(), text: 'Hello' }, b.profile);
+  await until(async () => (await b.status()).speech === 'Voice from Ray');
+  assert.notEqual((await a.status()).speech, 'Voice from Ray');
 });

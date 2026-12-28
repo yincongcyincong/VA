@@ -157,6 +157,12 @@ function startsUserQuery(provider, event) {
     ['text', 'image', 'document', 'audio'].includes(part?.type));
 }
 
+function isDirectVoiceQuery(event) {
+  const content = event.payload?.message ?? event.data?.content ?? event.message?.content;
+  const text = Array.isArray(content) ? content.find(part => part?.type === 'text')?.text : content;
+  return typeof text === 'string' && /^\[VA voice @[a-z0-9_\u4e00-\u9fff-]{1,24}\] /mu.test(text);
+}
+
 export function createSessionReplies({ present, prepare, onActivity, paused = () => false, onError = () => {}, env = process.env, interval = 750 }) {
   const sessions = new Map();
   const mutedTurns = new Map();
@@ -232,6 +238,7 @@ export function createSessionReplies({ present, prepare, onActivity, paused = ()
         state.decoder = new StringDecoder('utf8');
         state.frames = Buffer.alloc(0);
         state.turnReply = undefined;
+        state.directVoice = false;
       }
       state.fileId = identity;
       let batches = 4;
@@ -263,10 +270,18 @@ export function createSessionReplies({ present, prepare, onActivity, paused = ()
           if (!event) continue;
           const fenced = bindingFences.get(state.scope)?.some(fence => fence.offset <= start);
           const newQuery = startsUserQuery(state.provider, event);
+          if (newQuery) state.directVoice = isDirectVoiceQuery(event);
           if (fenced && newQuery) {
             removeFences(state.scope, fence => fence.offset <= start);
           }
           const reply = finishedReply(state, event);
+          if (state.directVoice) {
+            if (reply) {
+              replies.set(reply.id, null);
+              state.directVoice = false;
+            }
+            continue;
+          }
           if (onActivity && (!fenced || newQuery) && !mutedTurns.has(state.scope) && !state.seen.has(reply?.id)) {
             phase = eventPhase(state.provider, event, newQuery) ?? phase;
           }
