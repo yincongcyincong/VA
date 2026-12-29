@@ -15,7 +15,7 @@ async function requestVA(command, signal) {
   const entries = await readdir(folder).catch(() => []);
   const sockets = entries.filter(file => /^control(?:-[a-f0-9]{24})?\.sock$/.test(file));
   const replies = await Promise.all(sockets.map(file => query(folder + '/' + file, command, signal)));
-  return replies.find(reply => reply?.prompt || reply?.navigation);
+  return replies.find(reply => reply?.scene && reply.prompt) ?? replies.find(reply => reply?.prompt || reply?.navigation);
 }
 
 function query(path, command, signal) {

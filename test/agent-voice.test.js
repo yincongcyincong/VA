@@ -34,6 +34,24 @@ function fixture(t, send, options = {}) {
   return { voice, children };
 }
 
+test('a microphone ignores its scene partner but accepts a new instruction during the line', async t => {
+  const sent = [];
+  const interrupt = t.mock.fn();
+  const capture = { start: t.mock.fn(async () => true), stop: t.mock.fn() };
+  const { voice, children } = fixture(t, async text => sent.push(text), { capture, interrupt, hasPendingSpeech: () => true });
+  voice.start({ sessionId: 'bound' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  voice.setPeerLine('森林里有一盏灯。');
+  mic.emitLine({ type: 'user-partial', text: '森林里' });
+  mic.emitLine({ type: 'user-input', text: '森林里有一盏灯' });
+  assert.equal(interrupt.mock.callCount(), 0);
+  mic.emitLine({ type: 'user-input', text: '等一下换个故事' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, ['等一下换个故事']);
+});
+
 test('barge-in filters echoed text, stops on a partial and only sends the final transcript', async t => {
   const sent = [];
   const interrupt = t.mock.fn();

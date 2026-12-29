@@ -74,6 +74,10 @@ button.danger { color: var(--danger); }
   padding: 4px; border-radius: 11px; background: var(--subtle);
 }
 .tabs button { border-color: transparent; background: transparent; flex: 1 0 auto; }
+#settings-tabs button { padding-inline: 6px; }
+@media (max-width: 750px) {
+  #settings-tabs button { flex-basis: 22%; white-space: normal; }
+}
 .tabs button[aria-selected=true] {
   background: var(--surface); border-color: var(--line); color: var(--accent);
   box-shadow: 0 1px 2px #27101d0f;
@@ -89,15 +93,17 @@ button.danger { color: var(--danger); }
 .section-head { justify-content: space-between; }
 .section-head > button { flex-shrink: 0; }
 .section-head p { margin-top: 3px; }
+.alert-rules h2 { margin-bottom: 4px; }
+.alert-rule { display: grid; grid-template-columns: minmax(0, 1fr) clamp(112px, 20vw, 160px); align-items: center; gap: 20px; padding: 12px 0; }
+.alert-rule + .alert-rule { border-top: 1px solid var(--line); }
+.alert-rule:last-child { padding-bottom: 0; }
+.alert-rule p { margin-top: 2px; font-size: 12px; }
+.alert-rule select { width: 100%; }
 .agent-head { padding-inline: 2px; }
 .diagnostic-checks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .diagnostic-checks li { padding: 6px 9px; border-radius: 6px; background: var(--bg); overflow-wrap: anywhere; }
 .diagnostic-checks li[data-status="error"] { color: var(--danger); }
 .diagnostic-checks li[data-status="notice"] { color: var(--muted); }
-#team-result { overflow-wrap: anywhere; }
-#team-result summary { cursor: pointer; }
-#team-result details { padding: 8px 10px; background: var(--bg); border-radius: 6px; }
-#team-result details p { white-space: pre-wrap; margin-top: 6px; }
 .settings-grid, .form-grid { display: grid; gap: 10px; }
 .form-grid { grid-template-columns: 1fr 1fr; align-items: end; }
 #configuration.windows-agent-form {
@@ -109,6 +115,10 @@ button.danger { color: var(--danger); }
   #configuration.windows-agent-form { grid-template-columns: 1fr 1fr; }
   #configuration.windows-agent-form > .end { grid-column: 1 / -1; justify-self: end; }
 }
+#profile-form select { width: 100%; }
+#profile-form label { min-width: 0; }
+#profile-list .row { flex-wrap: wrap; }
+#profile-list .row span { overflow-wrap: anywhere; }
 .wide { grid-column: 1 / -1; }
 .end { justify-content: flex-end; text-align: end; }
 input:not([type=range], [type=checkbox]), textarea {

@@ -248,7 +248,7 @@ function render(state, syncFields = false) {
   const local = mode === 'local';
   const client = mode === 'doubao-client';
   syncFields ||= mode !== current?.integration.mode || state.provider !== current?.provider ||
-    state.workingDirectory !== current?.workingDirectory || state.allowMultipleSessions !== current?.allowMultipleSessions;
+    state.workingDirectory !== current?.workingDirectory;
   if (mode !== current?.integration.mode || state.provider !== current?.provider ||
       state.sessionId !== current?.sessionId || state.client?.title !== current?.client?.title ||
       route?.target !== current?.integration.route?.target) diagnosticChecks.hidden = true;
@@ -262,6 +262,11 @@ function render(state, syncFields = false) {
   }
 
   markChoice(modes, mode);
+  byId('shared-panel').hidden = !state.groupHost;
+  modes.hidden = Boolean(state.groupHost);
+  if (state.groupAgent) setText(byId('shared-host'), '主角色 {0} 调度 · {1} · {2}', state.groupHost,
+    state.groupAgent.provider, state.groupAgent.sessionId || t('首次发言时创建'));
+  else if (state.groupHost) setText(byId('shared-host'), '由角色 {0} 的会话控制。请在主角色设置中切换会话和开启麦克风。', state.groupHost);
   byId('local-panel').hidden = byId('session-panel').hidden = !local;
   byId('agent-voice-panel').hidden = !local;
   byId('antigravity-binding-help').hidden = !local || state.provider !== 'antigravity';
@@ -274,9 +279,8 @@ function render(state, syncFields = false) {
   setText(byId('connection'), () => local ? [
     state.provider ? t(state.label) + ' · ' + (state.sessionId
       ? t('发送到 {0}', activeTitle || state.sessionId) : t('未选择发送会话')) : t('请选择 Agent'),
-    ...(state.provider === 'antigravity' ? [] : [t('监听 {0} 条会话', state.listeningCount)]),
   ].join(' · ')
-    : route ? (route.target ? t('接收频道回复 · {0}', route.target) : t('请配置目标频道'))
+    : state.groupAgent ? t('独立子会话') : state.groupHost ? t('共享会话') : route ? (route.target ? t('接收频道回复 · {0}', route.target) : t('请配置目标频道'))
       : client ? (state.client?.title || t('未绑定本机对话')) : t('智能体接入已关闭'));
 
   if (local) {
@@ -288,7 +292,6 @@ function render(state, syncFields = false) {
       configuration.elements.cwd.placeholder = state.launchDirectory;
       configuration.elements.speak.checked = state.speakReplies;
       configuration.elements.narration.value = state.replyNarration ?? 'brief';
-      configuration.elements.multiple.checked = state.allowMultipleSessions;
     }
   }
   if (client) {
@@ -348,11 +351,16 @@ onChoice(modes, mode => {
 onChoice(providers, provider => {
   if (provider !== current?.provider) void edit('configure', { provider });
 });
+byId('shared-leave').onclick = async () => {
+  try {
+    const { current } = await window.va.group('group-status');
+    await window.va.group('group-leave', { id: current });
+  } catch (error) { setText(byId('shared-host'), error.message); }
+};
 configuration.addEventListener('submit', event => {
   event.preventDefault();
-  const { cwd, speak, narration, multiple } = configuration.elements;
-  void edit('configure', { cwd: cwd.value, speakReplies: speak.checked, replyNarration: narration.value,
-    allowMultipleSessions: multiple.checked }, '已保存 Agent。');
+  const { cwd, speak, narration } = configuration.elements;
+  void edit('configure', { cwd: cwd.value, speakReplies: speak.checked, replyNarration: narration.value }, '已保存 Agent。');
 });
 binding.addEventListener('submit', async event => {
   event.preventDefault();

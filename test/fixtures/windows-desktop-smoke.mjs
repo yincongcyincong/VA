@@ -1,3 +1,5 @@
+import { checkGroupSettings } from './group-settings.mjs';
+import { checkAlertSettings } from './alert-settings.mjs';
 import assert from 'node:assert/strict';
 import childProcess, { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -87,7 +89,7 @@ async function verify() {
   `);
   const controlStub = 'data:text/javascript,' + encodeURIComponent(`
     import { startControl as start } from ${JSON.stringify(control + '?original')};
-    export { ControlError, request, profileId } from ${JSON.stringify(control + '?original')};
+    export { ControlError, request, profileId, profilePattern } from ${JSON.stringify(control + '?original')};
     export let handle;
     export async function startControl(callback) {
       const server = await start(callback);
@@ -319,11 +321,6 @@ async function verify() {
   assert.equal(captionStatus.supported, true);
   assert.equal(captionStatus.translationSupported, false);
   await until(() => evaluate("!document.getElementById('system-captions-panel').hidden"), 'Windows system captions panel');
-  assert.equal(await evaluate("document.getElementById('team-enabled').checked"), false);
-  await evaluate("document.getElementById('team-enabled').click()");
-  await until(() => evaluate("!document.getElementById('team-panel').hidden && document.getElementById('team-members').textContent"), 'Windows team roster');
-  await evaluate("document.getElementById('team-enabled').click()");
-  await until(() => evaluate("document.getElementById('team-panel').hidden"), 'Windows team disabled');
   assert.equal(await evaluate("document.getElementById('system-captions-target').closest('label').hidden"), true);
   await assert.rejects(configRun('system-captions-start', { language: 'en-US', translateTo: 'zh-CN' }), { code: 'CAPTION_TRANSLATION_UNSUPPORTED' });
   const system = await import(captionsStub);
@@ -359,6 +356,8 @@ async function verify() {
   assert.equal(await evaluate("document.getElementById('doubao-audio-source').value"), source);
   assert.equal(await evaluate("document.getElementById('doubao-system-output').checked"), false);
   const getDesktop = () => command({ type: 'configuration', operation: 'get', target: 'desktop' });
+  await checkAlertSettings(evaluate, until, getDesktop);
+  await checkGroupSettings(evaluate, until, getDesktop);
   const originalDesktop = await getDesktop();
   await assert.rejects(evaluate("window.va.settings({ theme: 'sakura', scale: 400 })"), /缩放范围/u);
   assert.deepEqual(await getDesktop(), originalDesktop);

@@ -15,7 +15,7 @@ export async function requestWindowsVA(command, { signal, endpoint } = {}) {
     const entries = await readdir(folder).catch(() => []);
     const paths = entries.filter(file => /^control(?:-[a-f0-9]{24})?\.endpoint$/.test(file));
     const replies = await Promise.all(paths.map(file => requestWindowsVA(command, { signal, endpoint: join(folder, file) })));
-    return replies.find(reply => reply?.prompt);
+    return replies.find(reply => reply?.scene && reply.prompt) ?? replies.find(reply => reply?.prompt);
   }
   const id = await readFile(endpoint, 'utf8').catch(() => '');
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(id) || signal?.aborted) return;

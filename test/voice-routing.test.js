@@ -31,6 +31,21 @@ test('voice addresses match the longest spoken name, not mentions, and respect s
     /^\[VA voice @sheep\] 本轮由「羚羚羊」回答。除非用户明确要求多角色互动.*va --profile sheep.*\n早上好$/);
 });
 
+test('a follower uses the host binding after a two-step wake without dispatching to a second agent', async () => {
+  const guest = member('sheep', '零羚羊');
+  guest.voice.owner = 'default';
+  const sent = [];
+  const mic = createVoiceRouter({
+    profile: 'default', list: async () => [peers[0], guest],
+    request: async () => assert.fail('must use the host session'),
+    send: async (text, binding, signal, shared, named, speak, actor) => sent.push([text, binding, shared, named, actor.id]),
+  });
+  const wake = await mic.resolve('羚羚羊', target, undefined, true);
+  const next = await mic.resolve('来讲个故事', target, wake.address, true);
+  await mic.forward(next.text, target, new AbortController().signal, next.address);
+  assert.deepEqual(sent, [['来讲个故事', target, true, true, 'sheep']]);
+});
+
 for (const [platform, create] of [['macOS', createAgentVoice], ['Windows', createWindowsAgentVoice]]) {
   test(platform + ' shares one mic, routes a two-step wake and never sends to the mic owner by mistake', async t => {
     const sent = [];

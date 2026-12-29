@@ -36,6 +36,11 @@ const zipVoiceRuntime = document.getElementById('zipvoice-runtime');
 const referenceVoiceFields = document.getElementById('reference-voice-fields');
 const referenceVoiceForms = [...document.querySelectorAll('form[data-reference-voice]')];
 for (const form of referenceVoiceForms) form.append(referenceVoiceFields.content.cloneNode(true));
+const alertRules = document.querySelectorAll('#panel-alerts select[data-setting]');
+for (const select of alertRules) {
+  select.append(new Option('开启', 'true'), new Option('关闭', 'false'));
+  select.addEventListener('change', () => void update({ [select.dataset.setting]: select.value === 'true' }));
+}
 registerStaticText();
 const voiceStatus = document.getElementById('voice-status');
 const listen = document.getElementById('voice-preview');
@@ -270,21 +275,17 @@ for (const option of view.children) option.disabled = true;
 choices(screenInterval, screenIntervals);
 choices(speakingStyle, Object.entries(speakingStyles).map(([value, { label }]) => [value, label]));
 
-const announcementToggles = [['quiet-meetings', 'quietInMeetings'], ['quiet-focused', 'quietWhileFocused'], ['announce-waiting', 'announceWaiting'], ['merge-announcements', 'mergeAnnouncements'], ['outcome-first', 'outcomeFirst']];
-
 function render(settings) {
   const languageChanged = settings.language !== currentLanguage();
   setLanguage(settings.language);
   interfaceLanguage.value = currentLanguage();
   interfaceLanguage.disabled = false;
-  document.getElementById('show-activity').checked = settings.showAgentActivity;
-  for (const [id, field] of announcementToggles) document.getElementById(id).checked = settings[field] !== false;
-  teamEnabled.checked = settings.teamEnabled;
-  const teamPanel = document.getElementById('team-panel');
-  if (teamPanel.hidden && settings.teamEnabled) void refreshTeam();
-  teamPanel.hidden = !settings.teamEnabled;
-  teamRefresh.disabled = !settings.teamEnabled;
-  setText(document.getElementById('profile-current'), '当前角色编号：{0}', settings.profile);
+  for (const select of alertRules) {
+    select.value = String(settings[select.dataset.setting]);
+    select.disabled = false;
+  }
+  groupMode.value = settings.groupMode;
+  groupMode.disabled = false;
   if (lastName !== settings.characterName) {
     lastName = settings.characterName;
     updateWakeGuide();
@@ -386,11 +387,6 @@ async function update(change) {
 }
 
 window.va.onSettings(render);
-document.getElementById('show-activity').addEventListener('change', event =>
-  void update({ showAgentActivity: event.target.checked }));
-for (const [id, field] of announcementToggles) {
-  document.getElementById(id).addEventListener('change', event => void update({ [field]: event.target.checked }));
-}
 document.getElementById('wake-by-name').addEventListener('change', async event => {
   const box = event.target;
   const feedback = document.getElementById('wake-feedback');
@@ -404,102 +400,156 @@ document.getElementById('wake-by-name').addEventListener('change', async event =
   } finally { box.disabled = false; }
 });
 
-const teamEnabled = document.getElementById('team-enabled');
-const teamRefresh = document.getElementById('team-refresh');
-const teamStop = document.getElementById('team-stop');
-const teamFeedback = document.getElementById('team-feedback');
-const teamLabels = { lead: '主任务', assign: '分工', discuss: '讨论', send: '私信', summary: '汇总',
-  completed: '已完成', canceled: '已取消', failed: '失败', partial: '部分完成', running: '进行中' };
-let teamRevision = 0;
-function renderTeam(task) {
-  teamRevision++;
-  const list = document.getElementById('team-result');
-  list.replaceChildren();
-  teamStop.hidden = task?.state !== 'running';
-  teamStop.dataset.id = task?.id ?? '';
-  if (!task) return;
-  const heading = document.createElement('strong');
-  setText(heading, () => t(teamLabels[task.state]) + ' · ' + task.message);
-  list.append(heading);
-  for (const step of task.steps) {
-    const item = document.createElement('details');
-    const name = document.createElement('summary');
-    setText(name, () => [step.id, t(teamLabels[step.phase]), t(teamLabels[step.state])].join(' · '));
-    const output = document.createElement('p');
-    output.textContent = [step.task, step.reply || step.error].filter(Boolean).join(' · ');
-    item.append(name, output);
-    list.append(item);
+const groupMode = document.getElementById('group-mode');
+const groupMembers = document.getElementById('group-members');
+const groupStop = document.getElementById('group-stop');
+let groupRevision = 0;
+async function refreshGroup() {
+  const revision = ++groupRevision;
+  try {
+    const { members, active, mode } = await window.va.group('group-status');
+    if (revision !== groupRevision) return;
+    groupStop.hidden = !active;
+    const names = members.map(m => m.name + ' (' + m.id + ')').join(' · ');
+    if (mode === 'off') setText(groupMembers, '当前角色不参与群聊或剧场。');
+    else if (active?.speaker) setText(groupMembers, '第 {0}/{1} 句 · {2}', active.turn, active.total,
+      members.find(m => m.id === active.speaker)?.name ?? active.speaker);
+    else if (active) setText(groupMembers, '正在准备多人对白…');
+    else if (members.length > 1) setText(groupMembers, '已组队 · {0}', names);
+    else setText(groupMembers, '等待其他角色绑定同一个会话。');
+  } catch (error) {
+    if (revision === groupRevision) setText(groupMembers, error.message);
   }
 }
-async function refreshTeam() {
-  const revision = teamRevision;
-  try {
-    const [roster, result] = await Promise.all([window.va.team('team-list'), window.va.team('team-status')]);
-    if (revision === teamRevision) renderTeam(result.task);
-    setText(document.getElementById('team-members'), () => roster.members.filter(item => item.id !== roster.current)
-      .map(item => [item.id, item.provider, t(!item.ready ? '不可用' : item.busy ? '协作中' : '可协作')].filter(Boolean).join(' · '))
-      .join(' / ') || t('请在桌面角色中创建队友。'));
-    setText(teamFeedback, '');
-  } catch (error) { setText(teamFeedback, error.message); }
-}
-teamEnabled.onchange = () => void update({ teamEnabled: teamEnabled.checked });
-teamRefresh.onclick = refreshTeam;
-teamStop.onclick = async () => {
-  try {
-    await window.va.team('team-cancel', { id: teamStop.dataset.id });
-    await refreshTeam();
-  } catch (error) { setText(teamFeedback, error.message); }
+groupMode.onchange = async () => {
+  await update({ groupMode: groupMode.value });
+  await profiles();
 };
-window.va.onTeam(renderTeam);
-
+groupStop.onclick = async () => {
+  try { await window.va.group('group-stop'); await refreshGroup(); }
+  catch (error) { setText(groupMembers, error.message); }
+};
 const profileList = document.getElementById('profile-list');
 const profileForm = document.getElementById('profile-form');
-const profileRefresh = document.getElementById('profile-refresh');
+const profileSelect = document.getElementById('profile-select');
+const profileAvatar = document.getElementById('profile-avatar');
+const profileReopen = document.getElementById('profile-reopen');
+profileReopen.onclick = () => void profiles('profile-open', profileSelect.value);
+window.va.modelLibrary('list').then(models => {
+  for (const model of models.filter(m => !m.searchOnly)) {
+    const option = new Option('', model.id);
+    setText(option, model.remote && !model.downloaded ? '{0}（需下载）' : '{0}', model.label);
+    profileAvatar.add(option);
+  }
+}).catch(error => setText(profileFeedback, error.message));
+const profileId = document.getElementById('profile-id');
+profileSelect.onchange = () => {
+  profileReopen.hidden = !profileSelect.value;
+  profileId.disabled = profileId.parentElement.hidden = Boolean(profileSelect.value);
+};
+const profileRoute = document.getElementById('profile-route');
+const profileProvider = document.getElementById('profile-provider');
+const profileSession = document.getElementById('profile-session');
+const profileDirectory = document.getElementById('profile-directory');
+const profileModel = document.getElementById('profile-model');
+profileRoute.onchange = profileProvider.onchange = () => {
+  const shared = profileRoute.value === 'shared';
+  document.getElementById('profile-agent').hidden = shared;
+  profileSession.disabled = profileSession.parentElement.hidden = profileRoute.value !== 'resume';
+  profileModel.disabled = profileModel.parentElement.hidden = shared || ['custom', 'deepseekharness'].includes(profileProvider.value);
+};
+profileRoute.onchange();
+const groupRefresh = document.getElementById('group-refresh');
+const profileFeedback = document.getElementById('profile-feedback');
 let managing = false;
-async function profiles(operation, id) {
-  if (managing) return;
+let refreshPending = false;
+async function profiles(operation, id, agent, avatar) {
+  if (managing) {
+    if (!operation) refreshPending = true;
+    return;
+  }
   managing = true;
-  const feedback = document.getElementById('profile-feedback');
-  const buttons = [profileRefresh, ...profileList.querySelectorAll('button'), profileForm.querySelector('button')];
+  const buttons = [groupRefresh, ...profileList.querySelectorAll('button'), profileForm.querySelector('button')];
   for (const button of buttons) button.disabled = true;
-  setText(feedback, operation ? '正在更新角色…' : '');
+  setText(profileFeedback, operation ? '正在更新角色…' : '');
   try {
     if (operation) {
-      await window.va.profile(operation, { id });
+      if (operation.startsWith('group-')) await window.va.group(operation, { id, ...(agent && { agent }), ...(avatar && { avatar }) });
+      else await window.va.profile(operation, { id });
       if (operation === 'profile-close') await new Promise(resolve => setTimeout(resolve, 500));
       profileForm.reset();
+      profileRoute.onchange();
     }
     const { current, profiles } = await window.va.profile('profile-list');
+    const { members, mode } = await window.va.group('group-status');
+    const ready = mode !== 'off' && members.some(m => m.id === current);
+    const selected = profileSelect.value;
+    profileSelect.replaceChildren(profileSelect.options[0]);
+    profileForm.hidden = !ready;
     profileList.replaceChildren();
     for (const item of profiles) {
       if (item.id === current) continue;
+      const member = members.find(m => m.id === item.id);
+      const label = item.name && item.name !== item.id ? item.name + ' (' + item.id + ')' : item.id;
+      if (!member) {
+        profileSelect.add(new Option(label, item.id));
+        continue;
+      }
       const row = document.createElement('div');
       row.className = 'row';
       const name = document.createElement('span');
-      setText(name, item.running ? '{0} · 运行中' : '{0} · 已退出', item.id);
+      if (member.agent) setText(name, '{0} · {1} · {2}', label, member.agent.provider,
+        member.agent.sessionId || t('首次发言时创建'));
+      else setText(name, '{0} · 当前会话', label);
       row.append(name);
-      for (const action of item.running ? ['profile-open', 'profile-close'] : ['profile-open']) {
+      const add = (action, title) => {
         const button = document.createElement('button');
         button.type = 'button';
-        setText(button, action === 'profile-open' ? '打开角色设置' : '退出角色');
+        setText(button, title);
         button.onclick = () => void profiles(action, item.id);
         row.append(button);
+      };
+      if (member.host === current) {
+        add('group-leave', '移出会话');
+        if (member.agent) add('group-join', '跟随当前会话');
+      }
+      else if (ready) add('group-join', '跟随当前会话');
+      if (item.running) {
+        add('profile-open', '打开角色设置');
+        add('profile-close', '退出角色');
       }
       profileList.append(row);
     }
-    setText(feedback, '');
+    if (selected && [...profileSelect.options].some(o => o.value === selected)) profileSelect.value = selected;
+    profileSelect.onchange();
+    setText(profileFeedback, ready || mode === 'off' ? '' : '请先绑定本地 Agent 会话。');
   } catch (error) {
-    setText(feedback, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+    setText(profileFeedback, error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
   } finally {
     for (const button of buttons) button.disabled = false;
     managing = false;
+    if (refreshPending) {
+      refreshPending = false;
+      return profiles();
+    }
+    await refreshGroup();
   }
 }
 profileForm.onsubmit = event => {
   event.preventDefault();
-  void profiles('profile-open', document.getElementById('profile-id').value.trim());
+  const id = profileSelect.value || profileId.value.trim();
+  const avatar = profileAvatar.value ? { id: profileAvatar.value } : undefined;
+  if (profileRoute.value === 'shared') return void profiles('group-join', id, undefined, avatar);
+  void profiles('group-assign', id, {
+    provider: profileProvider.value,
+    ...(profileRoute.value === 'resume' ? { sessionId: profileSession.value.trim() } : { newSession: true }),
+    ...(profileDirectory.value.trim() && { cwd: profileDirectory.value.trim() }),
+    ...(!profileModel.disabled && profileModel.value.trim() && { model: profileModel.value.trim() }),
+  }, avatar);
 };
-profileRefresh.onclick = () => void profiles();
+groupRefresh.onclick = () => void profiles();
+window.va.onGroupChanged(refreshGroup);
+window.va.onChatRefresh(() => void profiles());
 void profiles();
 rolePromptForm.addEventListener('submit', async event => {
   event.preventDefault();

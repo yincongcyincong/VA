@@ -114,7 +114,7 @@ test('local agent uses the selected executable, injects the prompt and resumes i
   const [firstSession] = (await agent.status()).sessionHistory;
   await agent.bind('session-2');
   await agent.configure({ speakReplies: true });
-  assert.deepEqual(replyEvents.splice(0), []);
+  assert.deepEqual(replyEvents.splice(0), [['custom:session-1']]);
   const [secondSession] = (await agent.status()).sessionHistory;
   await agent.restoreSession(firstSession.ref);
   await agent.unbindSession(secondSession.ref);
@@ -231,7 +231,7 @@ test('Antigravity creates and resumes text conversations through the official JS
   assert.equal(await readFile(join(directory, 'sessions.json'), 'utf8'), previousBindings);
 });
 
-test('binding the current Codex session uses its recorded working directory and retains other bindings', async t => {
+test('binding the current Codex session uses its recorded working directory and keeps previous sessions as history', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'va-current-codex-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -263,23 +263,23 @@ test('binding the current Codex session uses its recorded working directory and 
   const agent = launch();
   await agent.bind(otherId);
   assert.deepEqual(await agent.bindCodex(session),
-    { provider: 'codex', sessionId: id, cwd: session.cwd, listeningCount: 2 });
+    { provider: 'codex', sessionId: id, cwd: session.cwd, listeningCount: 1 });
   assert.equal(mode, 'local');
   const status = await agent.status();
   assert.equal(status.speakReplies, true);
   assert.deepEqual(status.sessionHistory.map(({ provider, id, active }) => [provider, id, active]), [
     ['codex', id, true], ['claude', otherId, false],
   ]);
-  assert.equal((await agent.bindCodex({ id: nextId, cwd: session.cwd })).listeningCount, 3);
+  assert.equal((await agent.bindCodex({ id: nextId, cwd: session.cwd })).listeningCount, 1);
   const restarted = launch();
   const restored = await restarted.status();
   assert.equal(restored.sessionId, nextId);
-  assert.equal(restored.listeningCount, 3);
-  assert.deepEqual(restored.sessionHistory.filter(record => record.bound).map(record => record.id), [nextId, id, otherId]);
+  assert.equal(restored.listeningCount, 1);
+  assert.deepEqual(restored.sessionHistory.filter(record => record.bound).map(record => record.id), [nextId]);
   await restarted.unbindSession(restored.sessionHistory.find(record => record.id === id).ref);
   const remaining = await restarted.status();
   assert.equal(remaining.sessionId, nextId);
-  assert.deepEqual(remaining.sessionHistory.filter(record => record.bound).map(record => record.id), [nextId, otherId]);
+  assert.deepEqual(remaining.sessionHistory.filter(record => record.bound).map(record => record.id), [nextId]);
 });
 
 test('binding history migrates old records and reopens the correct native session after restart', async t => {
@@ -326,7 +326,7 @@ test('binding history migrates old records and reopens the correct native sessio
   assert.equal(await launch(async id => id === codexId).openSession(records[1].ref), 'codex');
   assert.equal(opened.length, 2);
   assert.equal((await restarted.status()).sessionId, claudeId);
-  assert.ok(records[1].bound);
+  assert.equal(records[1].bound, false);
   await restarted.unbindSession(records[1].ref);
   const unbound = await launch().status();
   assert.equal(unbound.sessionId, claudeId);
@@ -381,7 +381,7 @@ test('opening and binding preserves the current session when a native launcher f
   }
 });
 
-test('single-session binding is the default and disabling multiple sessions retains only the send target', async t => {
+test('legacy multi-session preferences cannot reactivate a previous binding', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'va-binding-policy-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const first = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -398,28 +398,21 @@ test('single-session binding is the default and disabling multiple sessions reta
   const agent = launch();
   t.after(() => agent.monitorReplies(false));
   await agent.monitorReplies(true);
-  assert.equal((await agent.status()).allowMultipleSessions, false);
+  assert.equal((await agent.status()).allowMultipleSessions, undefined);
   const bind = id => agent.bindCodex({ id, cwd: folder });
   await bind(first);
   const single = await bind(second);
   assert.equal(single.listeningCount, 1);
   assert.deepEqual(removed.splice(0), [`codex:${first}`]);
-  assert.equal((await agent.configure({ allowMultipleSessions: true })).listeningCount, 1);
-  assert.equal((await bind(first)).listeningCount, 2);
-  assert.deepEqual(removed.splice(0), []);
-
-  await agent.configureBindingPolicy(async persist => {
-    const next = { ...config, allowMultipleSessions: false };
-    await persist(config, next);
-    config = next;
-  });
+  config.allowMultipleSessions = true;
+  assert.equal((await bind(first)).listeningCount, 1);
   const restarted = launch();
   const status = await restarted.status();
   assert.equal(status.sessionId, first);
   assert.equal(status.listeningCount, 1);
   assert.deepEqual(status.sessionHistory.map(record => [record.id, record.bound]), [[first, true], [second, false]]);
   assert.deepEqual(removed.splice(0), [`codex:${second}`]);
-  assert.equal((await restarted.configure({ allowMultipleSessions: true })).listeningCount, 1);
+  assert.equal(status.allowMultipleSessions, undefined);
 });
 
 test('Claude creates a new conversation, keeps generated dialogue with the requested action, and resumes', async t => {

@@ -65,14 +65,13 @@ test('waiting is silent when the session does not read replies aloud', async () 
   assert.deepEqual(delivered, []);
 });
 
-test('replies finishing close together merge into one line', async () => {
+test('consecutive replies keep their content and scope', async () => {
   const { instance, delivered, flush } = announcer(false);
   instance.reply({ speech: '测试通过。' }, { provider: 'codex', scope: 'codex:a' });
   instance.reply({ speech: '审查完成。' }, { provider: 'claude', scope: 'claude:b' });
   await flush();
-  assert.equal(delivered.length, 1);
-  assert.equal(delivered[0].speech, 'Codex：测试通过。 Claude：审查完成。');
-  assert.equal(delivered[0].effect.scope, undefined);
+  assert.deepEqual(delivered.map(item => item.speech), ['Codex：测试通过。', 'Claude：审查完成。']);
+  assert.deepEqual(delivered.map(item => item.effect.scope), ['codex:a', 'claude:b']);
 });
 
 test('removing a session drops its pending announcement', async () => {
@@ -88,10 +87,9 @@ test('nothing is spoken during a meeting, even a blocked agent', async () => {
   instance.reply({ speech: '测试通过。细节在会话里。' }, { provider: 'codex', scope: 'codex:a' });
   instance.activity('waiting', { provider: 'claude', scope: 'claude:b', speakReplies: true });
   await flush();
-  assert.equal(delivered.length, 1);
-  assert.equal(delivered[0].readAloud, false);
-  assert.equal(delivered[0].effect.action, undefined);
-  assert.equal(delivered[0].speech, 'Codex：测试通过。 Claude 在等你确认。');
+  assert.equal(delivered.length, 2);
+  assert.ok(delivered.every(item => !item.readAloud && item.effect.action === undefined));
+  assert.deepEqual(delivered.map(item => item.speech), ['测试通过。细节在会话里。', 'Claude 在等你确认。']);
 });
 
 test('full narration reads each reply whole and separately', async () => {
@@ -156,12 +154,6 @@ test('each announcement rule can be switched off', async () => {
   run.instance.activity('waiting', { provider: 'claude', scope: 'claude:b', speakReplies: true });
   await run.flush();
   assert.deepEqual(run.delivered, []);
-
-  run = announcer(false, false, { mergeAnnouncements: false });
-  run.instance.reply({ speech: '测试通过。' }, { provider: 'codex', scope: 'codex:a' });
-  run.instance.reply({ speech: '审查完成。' }, { provider: 'claude', scope: 'claude:b' });
-  await run.flush();
-  assert.deepEqual(run.delivered.map(item => item.speech), ['Codex：测试通过。', 'Claude：审查完成。']);
 });
 
 test('a session removed while an earlier check is pending stays removed', async () => {

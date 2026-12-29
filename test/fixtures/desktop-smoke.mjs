@@ -1,3 +1,5 @@
+import { checkGroupSettings } from './group-settings.mjs';
+import { checkAlertSettings } from './alert-settings.mjs';
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
@@ -67,7 +69,7 @@ async function prepare() {
   await import(controlIsolation);
   const controlStub = 'data:text/javascript,' + encodeURIComponent(`
     import { startControl as start } from ${JSON.stringify(control + '?original')};
-    export { ControlError, request, profileId } from ${JSON.stringify(control + '?original')};
+    export { ControlError, request, profileId, profilePattern } from ${JSON.stringify(control + '?original')};
     export let handle;
     export async function startControl(callback) {
       const server = await start(callback);
@@ -301,6 +303,14 @@ async function prepare() {
     await command({ type: 'stop' });
     assert.equal((await command({ type: 'perform', expression: 'neutral', wait: true })).completed, true);
 
+    app.on('browser-window-created', (_event, win) => {
+      win.once('ready-to-show', () => {
+        if (win.webContents.getURL() !== 'va-app://desktop/settings.html') return;
+        win.setFocusable(false);
+        win.setIgnoreMouseEvents(true);
+        win.setOpacity(0);
+      });
+    });
     await command({ type: 'chat' });
     const settings = await waitFor(() => BrowserWindow.getAllWindows().find(window =>
       window.webContents.getURL() === 'va-app://desktop/settings.html'), 'settings');
@@ -314,13 +324,10 @@ async function prepare() {
     const original = await getDesktop();
     const originalBounds = avatar.getBounds();
     assert.equal(original.screenInterval, 60);
-    assert.equal(original.teamEnabled, false);
+    assert.equal(original.teamEnabled, undefined);
     await waitFor(() => settingsScript("!document.querySelector('#scale').disabled"), 'desktop settings');
-    await settingsScript("document.getElementById('team-enabled').click()");
-    await waitFor(() => settingsScript("!document.getElementById('team-panel').hidden && document.getElementById('team-members').textContent"), 'team roster');
-    assert.equal((await getDesktop()).teamEnabled, true);
-    await settingsScript("document.getElementById('team-enabled').click()");
-    await waitFor(() => settingsScript("document.getElementById('team-panel').hidden"), 'team disabled');
+    await checkAlertSettings(settingsScript, waitFor, getDesktop);
+    await checkGroupSettings(settingsScript, waitFor, getDesktop);
     assert.deepEqual(await settingsScript("['min', 'max'].map(key => Number(document.querySelector('#scale')[key]))"), [40, 110]);
     await assert.rejects(settingsScript("window.va.settings({ theme: 'sakura', screenInterval: 11 })"), /请选择/u);
     assert.deepEqual(await getDesktop(), original);
@@ -694,7 +701,7 @@ async function prepare() {
       record({ type: 'event_msg', payload: { type, turn_id, last_agent_message } });
     await writeFile(transcript, record({ type: 'session_meta', payload: { id: codexId, cwd: profile } })
       + turn('task_started', 'bind-turn'));
-    await setDesktop({ quietInMeetings: false, quietWhileFocused: false, mergeAnnouncements: false });
+    await setDesktop({ quietInMeetings: false, quietWhileFocused: false });
     await command({ type: 'configuration', operation: 'set', target: 'agent', value: {
       localAgent: { speakReplies: true, replyNarration: 'full' },
     } });
@@ -949,6 +956,9 @@ async function prepare() {
     await waitFor(() => evaluate("document.documentElement.lang === 'en' && document.title === 'VA Settings'"), 'the English settings');
     assert.equal(await evaluate("document.getElementById('role-prompt').value"), '尚未保存的人设');
     assert.equal(await evaluate("document.getElementById('tab-models').textContent"), 'Model Library');
+    assert.equal(await evaluate("document.getElementById('tab-alerts').textContent"), 'Agent alerts');
+    assert.deepEqual(await evaluate("Array.from(document.getElementById('quiet-focused').options, o => o.textContent)"), ['On', 'Off']);
+    assert.equal(await evaluate("document.getElementById('quiet-focused').value"), 'false');
     await waitFor(() => controls.webContents.executeJavaScript(
       "document.getElementById('stop-speaking').getAttribute('aria-label') === 'Stop narration'"), 'the English avatar controls');
     await waitFor(async () => JSON.parse(await readFile(join(data, 'settings.json'), 'utf8')).language === 'en',

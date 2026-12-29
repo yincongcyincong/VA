@@ -154,9 +154,8 @@ test('binding the current Codex turn skips only its confirmation, including when
     if (turnId === 'rebind') await appendFile(otherFile, line(codex(turnId, '另一个已绑定会话')));
   }
   const deadline = Date.now() + 3500;
-  while (delivered.length < 3 && Date.now() < deadline) await setTimeout(30);
+  while (delivered.length < 2 && Date.now() < deadline) await setTimeout(30);
   assert.deepEqual(delivered.sort(), [
-    ['另一个已绑定会话', true],
     ['正常回复 first-bind', true],
     ['正常回复 rebind', true],
   ].sort());

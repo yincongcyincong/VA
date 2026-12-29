@@ -48,7 +48,7 @@ function preference(value) {
     throw new ControlError('AGENT_CONFIG', '请选择受支持的 Agent。');
   }
   if (!['brief', 'full'].includes(replyNarration)) throw new ControlError('AGENT_CONFIG', '朗读方式可选 brief 或 full。');
-  return { provider, cwd: field(cwd, 4096, '工作目录'), speakReplies, replyNarration, allowMultipleSessions: value?.allowMultipleSessions === true };
+  return { provider, cwd: field(cwd, 4096, '工作目录'), speakReplies, replyNarration };
 }
 
 function profileModel(config, provider) {
@@ -445,10 +445,7 @@ function rememberSession(sessions, agent, id, boundAt, firstMessage) {
 }
 
 function addBinding(sessions, agent, id, firstMessage) {
-  if (agent.allowMultipleSessions) {
-    sessions.bindings[agent.key] = id;
-    sessions.listening.add(`${agent.key}:${id}`);
-  } else keepSingleBinding(sessions, agent, id);
+  keepSingleBinding(sessions, agent, id);
   rememberSession(sessions, agent, id, new Date().toISOString(), firstMessage);
 }
 
@@ -556,7 +553,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
     },
   });
 
-  const getSessions = async (agent, allowMultipleSessions = agent?.allowMultipleSessions === true) => {
+  const getSessions = async agent => {
     const value = await readConfig(sessionPath, {}, 'AGENT_SESSIONS', 'local-agent-sessions.json');
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       throw new ControlError('AGENT_SESSIONS', '会话文件需要是一个 JSON 对象。');
@@ -573,7 +570,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
     if (id && validSession(agent.provider, id) && !sessions.history.some(entry => entry.ref === `${agent.key}:${id}`)) {
       rememberSession(sessions, agent, id, null);
     }
-    if (!allowMultipleSessions) keepSingleBinding(sessions, agent, id && validSession(agent.provider, id) ? id : undefined);
+    keepSingleBinding(sessions, agent, id && validSession(agent.provider, id) ? id : undefined);
     sessions.archived = agent?.provider === 'deepseekharness' || sessions.history.some(entry => entry.provider === 'deepseekharness')
       ? await deepSeekArchives().catch(error => { onReplyError(error); return new Set(); }) : new Set();
     return sessions;
@@ -607,7 +604,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
     try {
       const config = await getConfig();
       const agent = await runtime(config, launchDirectory).catch(() => undefined);
-      const sessions = await getSessions(agent, config?.allowMultipleSessions === true);
+      const sessions = await getSessions(agent);
       if (revision === replyMonitorRevision) {
         await selectReplyTargets(listeningSessions(sessions).map(({ provider, id, ref }) =>
           ({ provider, id, ref, speakReplies: config?.speakReplies === true, replyNarration: config?.replyNarration ?? 'brief' })));
@@ -629,7 +626,6 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
     const id = saved.bindings[key];
     const sessionId = archivedSession(saved, provider, id) ? null : id ?? null;
     return { provider, label, cwd, workingDirectory: config.cwdSetting, launchDirectory, speakReplies, replyNarration, models,
-      allowMultipleSessions: config.allowMultipleSessions,
       listeningCount: countListening(saved),
       sessionId, hasSessionRecords: saved.history.some(entry => entry.provider === provider),
       sessionHistory: visible.map(({ titlePreview, ...entry }) => ({ ...entry, title: titles.get(entry.ref) ?? null,
@@ -643,25 +639,15 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
 
   async function recordFor(ref, config) {
     const current = await runtime(config, launchDirectory).catch(() => undefined);
-    const sessions = await getSessions(current, config?.allowMultipleSessions === true);
+    const sessions = await getSessions(current);
     const record = sessions.history.find(entry => entry.ref === ref);
     if (!record) throw new ControlError('AGENT_SESSION', '找不到这条会话绑定记录。');
     return { record, sessions, current };
   }
 
-  async function persistBindingPolicy(previous, next, signal) {
-    const wasMultiple = previous?.allowMultipleSessions === true;
-    const staysMultiple = next?.allowMultipleSessions === true;
-    const selected = await runtime(wasMultiple && !staysMultiple ? next : previous, launchDirectory).catch(() => undefined);
-    const sessions = await getSessions(selected, wasMultiple && staysMultiple);
-    signal.throwIfAborted();
-    await saveSessions(sessions);
-  }
-
-  function exclusive(job, teamTurn) {
+  function exclusive(job) {
     if (active) throw new ControlError('AGENT_BUSY', 'Agent 正在处理请求，请等待或点击停止。');
     const controller = new AbortController();
-    controller.teamTurn = teamTurn;
     active = controller;
     onChange();
     const timer = setTimeout(() => controller.abort(new ControlError('AGENT_TIMEOUT', 'Agent 超时，请重试。')), timeout);
@@ -743,6 +729,20 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
     return sessions.listening.delete(record.ref) || Boolean(key);
   }
 
+  async function assignedAgent({ provider, cwd, model, sessionId, newSession }) {
+    const config = await getConfig();
+    if (!Object.hasOwn(providers, provider) || (newSession ? !!sessionId : !validSession(provider, sessionId)))
+      throw new ControlError('AGENT_SESSION', '请指定可用的子会话。');
+    if (model && !['codex', 'claude', 'omp', 'antigravity'].includes(provider))
+      throw new ControlError('AGENT_CONFIG', '此 Agent 由客户端设置模型。');
+    const agent = await runtime({ ...config, provider, cwd: cwd ?? config?.cwd,
+      ...(model && { [provider]: { ...config?.[provider], model } }) }, launchDirectory);
+    if (!agent.command) throw new ControlError('AGENT_CONFIG', '请先为该角色配置 Agent 命令。');
+    if (provider === 'deepseekharness' && sessionId && archivedSession(await getSessions(agent), provider, sessionId))
+      throw new ControlError('AGENT_SESSION_ARCHIVED', '这条 DeepSeek Harness 会话已归档，请绑定另一条会话。');
+    return agent;
+  }
+
   async function pictureAgent({ provider, model } = {}) {
     const config = await getConfig();
     const selected = provider ?? config?.provider;
@@ -764,8 +764,26 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
 
   return {
     status: () => snapshot(),
-    async commandReady() {
-      const agent = await runtime(await getConfig(), launchDirectory);
+    async validateAssignment(assignment) {
+      const agent = await assignedAgent(assignment);
+      const { sessionId } = assignment;
+      return { ...assignment, cwd: agent.cwd, ...(sessionId && nativeResume.has(agent.provider) && { sessionId: sessionId.toLowerCase() }) };
+    },
+    assignedTurn(assignment, message, prompt, cancel) {
+      return exclusive(async signal => {
+        const agent = await assignedAgent(assignment);
+        const combined = AbortSignal.any([signal, cancel]);
+        combined.throwIfAborted();
+        const input = { message, prompt, sessionId: assignment.sessionId ?? null, language: getLanguage() };
+        const result = await dispatch(agent, input, combined, runDeepSeekDesktop);
+        combined.throwIfAborted();
+        if (!validSession(agent.provider, result?.sessionId) || (assignment.sessionId && result.sessionId !== assignment.sessionId))
+          throw failure('子会话返回了无效或不一致的会话 ID。');
+        return { sessionId: result.sessionId, reply: result.reply };
+      });
+    },
+    async commandReady(assignment) {
+      const agent = assignment ? await assignedAgent(assignment) : await runtime(await getConfig(), launchDirectory);
       if (!agent.command) return false;
       const find = windows ? findWindowsAgentCommand : findMacAgentCommand;
       return Boolean(await find(agent, agentPath(agent.provider)));
@@ -803,15 +821,9 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         return result?.reply;
       };
     },
-    cancelTeam(turn) {
-      if (turn && active?.teamTurn === turn) active.abort(new ControlError('AGENT_CANCELED', '协作已取消。'));
-    },
     cancel() {
       active?.abort(new ControlError('AGENT_CANCELED', '已停止等待 Agent 回复。'));
       return { canceled: Boolean(active) };
-    },
-    configureBindingPolicy(edit) {
-      return exclusive(signal => edit((previous, next) => persistBindingPolicy(previous, next, signal)));
     },
     configure(value) {
       return exclusive(async signal => {
@@ -822,7 +834,10 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
             config[next.provider] = { ...previous?.[next.provider], model: field(value.model, 200, '模型名') };
           }
           await runtime(config, launchDirectory);
-          await persistBindingPolicy(previous, config, signal);
+          const current = await runtime(previous, launchDirectory).catch(() => undefined);
+          const sessions = await getSessions(current);
+          signal.throwIfAborted();
+          await saveSessions(sessions);
           return config;
         });
         const result = await snapshot();
@@ -850,7 +865,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
       if (!deepSeekSessionId(id)) return false;
       const config = await getConfig();
       const agent = await runtime(config, launchDirectory).catch(() => undefined);
-      const sessions = await getSessions(agent, config?.allowMultipleSessions === true);
+      const sessions = await getSessions(agent);
       return listeningSessions(sessions).some(entry =>
         entry.provider === 'deepseekharness' && replySessionKey(entry.provider, entry.id) === replySessionKey('deepseekharness', id));
     },
@@ -1007,7 +1022,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
           throw new ControlError('AGENT_SESSION', '请先创建会话或绑定一个有效的 Agent 会话。');
         }
         const language = getLanguage();
-        const role = await getPrompt(language);
+        const role = options.scenePrompt ?? await getPrompt(language);
         signal.throwIfAborted();
         const prompt = options.requestedEffect
           ? role + '\n\n' + translate(language, 'VA 已接管用户本轮明确请求的桌面动作。请把要说的话只写在最终回复正文里，省去重复的工具调用。')
@@ -1015,7 +1030,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         if (prompt.length > 45000) throw new ControlError('AGENT_INPUT', '角色与 Agent 的 Prompt 合计太长。');
         const input = { message, prompt, sessionId, language };
         const readAloud = options.speak ?? agent.speakReplies;
-        if (readAloud && prepareReply && ['codex', 'deepseekharness'].includes(agent.provider)) {
+        if (!options.scenePrompt && readAloud && prepareReply && ['codex', 'deepseekharness'].includes(agent.provider)) {
           let prepared = false;
           input.prepareReply = text => {
             if (prepared || signal.aborted || options.narrationSignal?.aborted || typeof text !== 'string' || !text.trim()) return;
@@ -1032,16 +1047,18 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         onActivity?.('thinking', target);
         let result;
         try {
-          result = await dispatch(agent, input, signal, runDeepSeekDesktop);
+          const dispatchSignal = options.sceneSignal ? AbortSignal.any([signal, options.sceneSignal]) : signal;
+          dispatchSignal.throwIfAborted();
+          result = await dispatch(agent, input, dispatchSignal, runDeepSeekDesktop);
         } catch (error) {
-          onActivity?.(signal.aborted ? 'stopped' : 'failed', target);
+          onActivity?.(signal.aborted || options.sceneSignal?.aborted ? 'stopped' : 'failed', target);
           throw error;
         }
         onActivity?.('completed', target);
         signal.throwIfAborted();
         const fullReply = typeof result?.reply === 'string' ? result.reply.trim() : '';
         const raw = fullReply.slice(0, maxReply);
-        const effect = { ...parseReply(raw), ...options.requestedEffect };
+        const effect = options.scenePrompt ? { speech: raw } : { ...parseReply(raw), ...options.requestedEffect };
         const reply = effect.speech;
         if (!reply && !effect.action && !effect.expression && !effect.dance) throw failure('Agent 没有返回可显示的回复。');
         if (!validSession(agent.provider, result?.sessionId) || (sessionId && sessionId !== result.sessionId)) {
@@ -1053,6 +1070,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
           history.delete(agent.key);
         }
         signal.throwIfAborted();
+        if (options.scenePrompt) return { reply };
         history.set(agent.key, [...(history.get(agent.key) ?? []), { message, reply }].slice(-20));
         const alreadySpoken = readAloud && reply && await pendingManualSpeech.get(speechKey(reply));
         signal.throwIfAborted();
@@ -1064,7 +1082,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         }
         return { provider: agent.provider, reply, sessionId: result.sessionId, bubbleQueued,
           spoken: Boolean(alreadySpoken || (readAloud && bubbleQueued)) };
-      }, options.teamTurn);
+      });
     },
   };
 }

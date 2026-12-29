@@ -13,12 +13,12 @@ export function markSpeaking(directory) {
   return () => remove(path);
 }
 
-export function peerSpeaking(directory) {
+export function peerSpeaking(directory, echoedSpeaker) {
   const path = join(directory, 'playing');
   if (!existsSync(path)) return false;
   try {
     const pid = Number(readFileSync(path, 'utf8'));
-    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return false;
+    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid || pid === echoedSpeaker) return false;
     process.kill(pid, 0);
     return true;
   } catch {

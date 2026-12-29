@@ -36,13 +36,13 @@ flowchart LR
 
 ## 常见链路
 
-### 多角色与协作
+### 单会话控制多个角色
 
 [`desktop/profiles.js`](../desktop/profiles.js) 管理角色列表、启动和配置目录。默认角色沿用原数据目录，其他角色使用 `profiles/role-<编号>`。[`lib/control.js`](../lib/control.js) 按编号选择 macOS 套接字或 Windows 命名管道。[`desktop/agent-activity.js`](../desktop/agent-activity.js) 从会话事件提取工作状态，[`desktop/wake-name.js`](../desktop/wake-name.js) 匹配语音开头的角色名。
 
-开启 `desktop.teamEnabled` 后，[`desktop/team.js`](../desktop/team.js) 接收结构化任务，或解析 `va chat` 和麦克风送来的明确请求。发起方校验各角色的会话，接收方在派发前再次核对绑定。直接消息只发给一人，讨论按顺序传递发言节选，分工可先执行主任务再并行调用队友。接收方调用本地 Agent 的发送接口，回复不会重新进入分派解析。发起方在内存中保留最近 20 个任务，`collect` 允许正在使用的会话自行汇总。
+[`desktop/group-chat.js`](../desktop/group-chat.js) 通过当前 Agent 和会话的摘要识别同组角色。主角色通过 `group-join` 打开并加入其他角色。加入者在自己的 `agent.json` 中记录 `groupHost`，关闭独立接入。纯共享群聊由主角色调用一次 Agent。独立角色通过 `group-assign` 把 `groupAgent` 保存到各自的配置中。子会话只响应主角色的发言任务，关闭独立监听。主会话可以直接调用 `group-direct`，或先由主 Agent 编排发言任务。每次只向当前子会话传递该任务和最近四句对白，复用本机 Agent 的请求和取消逻辑，校验受邀成员、台词和动作后按顺序分发。每次发言前重新校验会话。
 
-[`desktop/team-speech.js`](../desktop/team-speech.js) 用共享数据目录中的临时票据协调已开启协作的角色。票据只保存排序、进程号和随机编号。只有实际朗读需要排队，动作和 Agent 推理可以并行。用 `npm run test:team` 在两个隔离的 Electron 实例上验证 CLI、MCP 和会话分派。
+[`desktop/team-speech.js`](../desktop/team-speech.js) 用共享数据目录中的临时票据协调本机角色。票据只保存排序、进程号和随机编号。只有实际朗读需要排队，动作和 Agent 推理可以并行。用 `npm run test:team` 在两个隔离的 Electron 实例上验证 CLI、MCP 和会话分派。
 
 ### 模型与动作
 
@@ -60,7 +60,7 @@ flowchart LR
 
 一次启用一种对话接入。Codex、Claude Code、DeepSeek Harness、OMP、Antigravity 和自定义 Agent 由本机适配器管理。Antigravity 绑定前通过 ACP 验证 CLI 会话，使用 JSON 流接收由 VA 发起的对话回复。主进程将桌面角色的 Prompt、动作说明和回复语言要求交给 Agent，默认内容随界面语言选择。明确的动作请求可先在本机处理，Agent 的回复也可附动作与表情。[Antigravity 接入](../README.zh-CN.md#接入-google-antigravity)
 
-接入模式切换、Agent 配置修改和本机会话发送目标切换按请求顺序执行。修改接入配置后，同一次操作会更新运行态与回复监听。切换模式时，主进程停止旧接入的麦克风和自动表演，并清除待播放内容。更换本地发送目标时，回复监听只清除已解除监听的会话输出，继续保留其他仍在监听的会话。仅调整朗读或多会话监听偏好时保留当前发送目标。
+接入模式切换、Agent 配置修改和本机会话发送目标切换按请求顺序执行。修改接入配置后，同一次操作会更新运行态与回复监听。切换模式时，主进程停止旧接入的麦克风和自动表演，并清除待播放内容。切换本地会话时停止旧监听，保留历史记录并让加入的角色跟随新会话。
 
 AstrBot 和 OpenClaw 使用各自的模型和频道发送能力。插件通过 `va bridge` 转交入站动作、Prompt 请求与已发送的频道回复。直连和 SSH 走标准输入输出，Docker 方式先写共享目录，再由宿主机调用同一入口。频道绑定存放在 `agent.json`。
 

@@ -9,16 +9,15 @@ import { fileURLToPath } from 'node:url';
 import modelActionFiles from '../config/model-actions/index.json' with { type: 'json' };
 import { actionSupported, compilePerformance, describePerformance, mergePerformanceActions,
   actionDialogue, performanceDefaults, resolvePerformanceAction } from './performance-config.js';
-import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt,
+import { chatPerformancePrompt, createRolePrompt, danceRequestProblem, doubaoReplyPerformance, doubaoVoicePrompt, groupPersona,
   localizeRolePrompt, replyPerformance, requestedPerformance, requestsSelfie } from './character-performance.js';
 import { createReplyPresenter } from './reply-presenter.js';
 import { createInteractionStatus } from './interaction-status.js';
 import { createProfiles, initialPosition, profileDirectory, profilePrompt } from './profiles.js';
-import { createTeam, parseTeamMessage, teamInstructions } from './team.js';
 import { speechTurn, peerSpeaking, markSpeaking } from './team-speech.js';
 import { ControlError, startControl, profileId, request as requestProfile } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
-import { mergeConfigEntries, parseConfigCommand, referenceVoicePreview, systemCaptionLanguages } from '../lib/configuration.js';
+import { groupAssignment, mergeConfigEntries, parseConfigCommand, referenceVoicePreview, systemCaptionLanguages } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
 import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
 import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
@@ -40,7 +39,9 @@ import { createAnnouncer } from './announcements.js';
 import { createPresence } from './presence.js';
 import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
-import { createVoiceRouter, voiceMessage } from './voice-routing.js';
+import { createVoiceRouter, voiceMessage, voiceSession } from './voice-routing.js';
+import { createGroupChat, groupIntent } from './group-chat.js';
+import { matchWakeName } from './wake-name.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
 import { deepSeekNavigation } from './deepseek-navigation.js';
 import { createSystemVoiceCatalog, defaultSystemVoice, displayDialogue, pcmToWav, speechSegments, splitReplySpeech, systemSpeech } from './speech.js';
@@ -194,6 +195,15 @@ let getAgentConfig;
 let editAgentConfig;
 let agentTransition = Promise.resolve();
 let currentMode = 'off';
+let groupHost;
+let groupAgent;
+let castEdits = Promise.resolve();
+
+function assignedStatus() {
+  if (!groupAgent) return;
+  const { provider, model, sessionId } = groupAgent;
+  return { provider, model, sessionId, pending: !sessionId };
+}
 let externalHistory = [];
 let queuedReplies = [];
 let inputDances = [];
@@ -560,10 +570,10 @@ function publishWindowsVoiceWarning(warning, config) {
 
 async function prepareReplySpeech(reply, signal) {
   if (!reply || speechPrefetch) return;
-  if (currentMode !== 'local' || activeSpeech || changingModel || signal?.aborted) return;
+  if ((!groupHost && currentMode !== 'local') || activeSpeech || changingModel || signal?.aborted) return;
   const key = activeVoiceKey();
   const config = await pinVoice(key)();
-  if (speechPrefetch || key !== activeVoiceKey() || activeSpeech || currentMode !== 'local' || signal?.aborted) return;
+  if (speechPrefetch || key !== activeVoiceKey() || activeSpeech || (!groupHost && currentMode !== 'local') || signal?.aborted) return;
   if (config.provider !== 'zipvoice') {
     if (!Object.hasOwn(referenceVoiceServices, config.provider)) return;
     const host = new URL(config[config.provider].endpoint).hostname;
@@ -688,6 +698,7 @@ ipcMain.on('va:stop-speaking', event => {
 });
 
 function discardSpeech() {
+  void group.stop().catch(reportAutomaticError);
   announcer.clear();
   for (const item of queuedReplies) {
     if (item.lines.length && item.trace) interactions.record(item.trace, 'canceled', 'CANCELED');
@@ -1775,22 +1786,6 @@ function drainAutomatic() {
   scheduleIdleMotion();
 }
 
-const team = createTeam({
-  profile, enabled: () => desktopSettings.teamEnabled && currentMode === 'local' && Boolean(localAgent),
-  language: () => desktopSettings.language,
-  busy: () => localAgent.busy,
-  getTarget: () => localAgent.voiceTarget(true),
-  send: (message, voiceTarget, teamTurn) => localAgent.send(message, { voiceTarget, teamTurn }),
-  cancel: turn => localAgent.cancelTeam(turn),
-  list: async () => (await manageProfile('team-list')).profiles,
-  request: requestProfile,
-  notify(task) {
-    settingsWindow?.webContents.send('va:team', task);
-    if (task?.state === 'failed' || task?.state === 'partial')
-      queueSpeech(ui('部分协作未完成，请在智能体接入中查看详情。'), 'local-agent', false);
-  },
-});
-
 const activities = createActivities(() => displayActivity(true));
 const agentLabels = { codex: 'Codex', claude: 'Claude', deepseekharness: 'DeepSeek', omp: 'OMP', antigravity: 'Antigravity' };
 const presenceHelper = (mac || windows) &&
@@ -1910,7 +1905,7 @@ function requireChatInput() {
 async function chatStatus() {
   const config = await getAgentConfig();
   const integration = integrationSnapshot(config, currentMode);
-  const common = { integration, prompt: localizeRolePrompt(rolePrompt, desktopSettings.language), lastInteraction: interactions.current() };
+  const common = { integration, groupHost, groupAgent: assignedStatus(), prompt: localizeRolePrompt(rolePrompt, desktopSettings.language), lastInteraction: interactions.current() };
   if (integration.mode === 'local') return { ...common, platform: process.platform, ...await localAgent.status(), voiceInput: agentVoice?.state() };
   if (integration.mode === 'doubao-client') return { ...common, ...(windows ? { platform: process.platform } : {}), ...doubaoClient.state(),
     ...(windows ? { recognitionEngine: (await getVoiceConfig()).recognition.engine } : {}),
@@ -1936,7 +1931,21 @@ async function runDiagnostics({ forSettings = false } = {}) {
   try {
     const status = await chatStatus();
     const { mode, route } = status.integration;
-    if (mode === 'local') {
+    if (status.groupHost) {
+      target = { mode: 'group', host: status.groupHost, ...status.groupAgent };
+      try {
+        replyNarration = (await groupTarget()).speak;
+        check('session', 'ok', '由主角色 {0} 调度。', undefined, status.groupHost);
+      } catch (error) {
+        check('session', 'error', '主角色 {0} 的会话不可用，请检查主角色的运行和绑定状态。', errorCode(error), status.groupHost);
+      }
+      if (status.groupAgent) {
+        if (!await localAgent.commandReady(groupAgent))
+          check('agent', 'error', '找不到 {0} 命令。请检查安装或命令路径。', 'AGENT_LAUNCH', target.provider);
+        else if (target.pending) check('agent', 'notice', '首次发言时将创建 {0} 子会话。', undefined, target.provider);
+        else check('agent', 'ok', '已分配 {0} 子会话。', undefined, target.provider);
+      }
+    } else if (mode === 'local') {
       const entry = status.sessionHistory?.find(record => record.active);
       target = { mode, provider: status.provider, title: entry?.title || status.sessionId, sessionId: status.sessionId };
       microphoneListening = status.voiceInput?.enabled === true;
@@ -1974,7 +1983,7 @@ async function runDiagnostics({ forSettings = false } = {}) {
       route.target ? undefined : 'BOT_ROUTE');
     } else check('session', 'error', '智能体接入已关闭。请选择一种接入方式。', 'INTEGRATION_MODE');
 
-    replyNarration = mode === 'local' ? status.speakReplies === true : route?.speakReplies ?? (mode === 'doubao-client' && windows);
+    if (!status.groupHost) replyNarration = mode === 'local' ? status.speakReplies === true : route?.speakReplies ?? (mode === 'doubao-client' && windows);
     if (replyNarration) {
       const voice = await pinVoice(activeVoiceKey())();
       const provider = voice.provider;
@@ -2016,6 +2025,10 @@ function changeIntegration(value) {
 
 function activateIntegration(mode, { refreshLocal = false, targetChanged = false } = {}) {
   return queueSettingsEdit(async () => {
+    if (mode !== 'off' && groupHost) {
+      await group.stop();
+      groupHost = groupAgent = undefined;
+    }
     const modeChanged = currentMode !== mode;
     const localChanged = mode === 'local' && refreshLocal;
     const clearSensors = modeChanged && mode === 'off' && (desktopSettings.screenWatch || desktopSettings.musicDance);
@@ -2042,7 +2055,7 @@ function activateIntegration(mode, { refreshLocal = false, targetChanged = false
       screenRevision++;
       let stop;
       if (modeChanged || targetChanged) {
-        team.reset();
+        await group.stop();
         if (modeChanged) queuedReplies.length = 0;
         const retainedDances = modeChanged ? [] : inputDances.filter(item => item.scope);
         clearInputDances();
@@ -2077,15 +2090,10 @@ function configureAgent(change) {
     const nextPrompt = prompt === undefined ? undefined : validateRolePrompt(prompt.trim() || createRolePrompt());
     requireSupportedIntegration(settings.mode);
     let previousLocal;
-    const edit = prepareBindings => editAgentConfig(async config => {
+    const next = Object.keys(settings).length ? await editAgentConfig(async config => {
       previousLocal = config.localAgent;
-      const nextConfig = await patchAgentConfig(config, settings, launchDirectory);
-      await prepareBindings?.(config.localAgent, nextConfig.localAgent);
-      return nextConfig;
-    });
-    const next = Object.hasOwn(settings.localAgent ?? {}, 'allowMultipleSessions')
-      ? await localAgent.configureBindingPolicy(edit)
-      : Object.keys(settings).length ? await edit() : await getAgentConfig();
+      return patchAgentConfig(config, settings, launchDirectory);
+    }) : await getAgentConfig();
     await activateIntegration(integrationMode(next), {
       refreshLocal: Boolean(settings.localAgent),
       targetChanged: settings.localAgent && localAgentTargetChanged(previousLocal, next.localAgent),
@@ -2204,7 +2212,7 @@ async function unbindAgentSession(ref) {
   requireMode('local');
   stopAgentVoice();
   await localAgent.unbindSession(ref);
-  team.reset();
+  await group.stop();
   interactions.reset();
   return chatStatus();
 }
@@ -2214,7 +2222,7 @@ async function clearAgentSessions(value) {
   const { value: selection } = parseConfigCommand({ operation: 'run', target: 'chat-clear-sessions', value });
   stopAgentVoice();
   const result = await localAgent.clearSessions(selection);
-  team.reset();
+  await group.stop();
   screenRevision++;
   syncSenses();
   return result;
@@ -2303,15 +2311,142 @@ function stopAgentVoice() {
   return agentVoice?.stop();
 }
 
+async function localTarget() {
+  requireMode('local');
+  return localAgent.voiceTarget(true);
+}
+
+async function hostBinding() {
+  if (groupHost || desktopSettings.groupMode === 'off') throw new ControlError('GROUP_DISABLED', '请先启用同会话互动。');
+  const binding = await localTarget();
+  return { session: voiceSession(binding), speak: (await getAgentConfig()).localAgent?.speakReplies === true };
+}
+
+async function groupTarget() {
+  if (!groupHost) return localTarget();
+  const host = groupHost;
+  const { session, speak } = await requestProfile({ type: 'group-binding' }, host);
+  if ((groupAgent?.sessionId && voiceSession(groupAgent) === session) || host !== groupHost || !/^[a-f0-9]{64}$/u.test(session)) throw new ControlError('GROUP_CHANGED', '主角色的会话已变更。');
+  return { sharedSession: session, speak };
+}
+
+async function manageCast(operation, { id: role, agent, avatar }) {
+  const id = profileId(role);
+  if (operation === 'group-leave' && id === profile && groupHost) return followHost({ host: groupHost, leave: true });
+  if (id === profile || groupHost) throw new ControlError('INVALID_PROFILE', '请在主角色的设置里选择其他角色。');
+  if (operation === 'group-leave') return requestProfile({ type: 'group-attach', host: profile, leave: true }, id);
+  const { session } = await hostBinding();
+  if (agent?.sessionId) {
+    const key = voiceSession(agent);
+    const { profiles } = await manageProfile('voice-list');
+    if (key === session || profiles.some(p => p.id !== id && (p.voice?.session === key ||
+        p.voice?.agent?.sessionId && voiceSession(p.voice.agent) === key)))
+      throw new ControlError('GROUP_DUPLICATE', '该会话已有角色使用，请选择其他子会话。');
+  }
+  const avatarPath = avatar?.id ? (await modelLibrary.preview(avatar.id)).path :
+    avatar?.path ? resolve(launchDirectory, avatar.path) : undefined;
+  await roleOperation('profile-open', { id }, true);
+  return requestProfile({ type: 'group-attach', host: profile, session, agent, avatarPath }, id);
+}
+
+function followHost({ host, session, leave, agent, avatarPath }) {
+  return queueAgentTransition(async () => {
+    if (!host || profileId(host) === profile || (leave && groupHost !== host))
+      throw new ControlError('GROUP_CHANGED', '角色已退出当前会话。');
+    if (!leave && (await requestProfile({ type: 'group-binding' }, host)).session !== session)
+      throw new ControlError('GROUP_CHANGED', '主角色的会话已变更。');
+    if (groupHost && groupHost !== host)
+      throw new ControlError('GROUP_CHANGED', '请先从原主角色移出该角色。');
+    const assignment = !leave && agent ? await localAgent.validateAssignment(groupAssignment.parse(agent)) : undefined;
+    if (assignment?.sessionId && voiceSession(assignment) === session)
+      throw new ControlError('GROUP_DUPLICATE', '子会话不能与主会话相同。');
+    if (!leave && avatarPath) await changeModel(avatarPath === defaultModelPath ? null : avatarPath);
+    await group.stop();
+    const owner = leave ? undefined : host;
+    await editAgentConfig(config => ({ ...config, mode: 'off', groupHost: owner, groupAgent: assignment }));
+    groupHost = owner;
+    groupAgent = assignment;
+    await activateIntegration('off');
+    return { id: profile, host: owner, joined: !leave, agent: assignedStatus() };
+  });
+}
+
 const voiceRouter = createVoiceRouter({
   profile, getName: () => characterName, state: () => agentVoice?.state(),
-  getTarget: async () => {
-    requireMode('local');
-    return localAgent.voiceTarget(true);
-  },
+  getTarget: groupTarget,
   list: async () => (await manageProfile('voice-list')).profiles,
   request: requestProfile,
-  send: (text, target, signal, shared) => sendChat(text, undefined, target, signal, shared),
+  send: (text, target, signal, shared, named, speak, actor) => sendChat(text, speak, target, signal, shared, named, undefined, actor),
+});
+
+let groupSpeaker;
+let interruptedGroupAt = 0;
+async function groupSpeech(speak) {
+  if (typeof speak === 'boolean') return speak;
+  if (groupHost) return (await requestProfile({ type: 'group-binding' }, groupHost)).speak;
+  return (await getAgentConfig()).localAgent?.speakReplies === true;
+}
+const group = createGroupChat({
+  profile, target: groupTarget, owner: () => groupHost, mode: () => groupHost ? 'auto' : desktopSettings.groupMode, language: () => desktopSettings.language,
+  list: async () => (await manageProfile('voice-list')).profiles,
+  request: requestProfile, report: reportAutomaticError,
+  notify: () => settingsWindow?.webContents.send('va:group-changed'),
+  async describe() {
+    const character = await getCharacter();
+    const catalog = performanceSnapshot();
+    return { name: character.name, agent: assignedStatus(), persona: groupPersona(character, desktopSettings.language),
+      actions: Object.keys(catalog.actions).filter(id => catalog.actions[id].supported),
+      expressions: catalog.supportedExpressions };
+  },
+  async respond(instruction, prompt, signal) {
+    const assignment = groupAgent;
+    if (!assignment || !groupHost) throw new ControlError('GROUP_CHANGED', '该角色没有独立子会话。');
+    const message = '[VA voice @' + profile + '] ' + instruction;
+    const result = await localAgent.assignedTurn(assignment, message, prompt, signal);
+    if (assignment.newSession) {
+      const { newSession, ...previous } = assignment;
+      const next = { ...previous, sessionId: result.sessionId };
+      await editAgentConfig(config => {
+        signal.throwIfAborted();
+        if (groupAgent !== assignment || config.groupHost !== groupHost || !config.groupAgent?.newSession)
+          throw new ControlError('GROUP_CHANGED', '子会话已切换。');
+        return { ...config, groupAgent: next };
+      });
+      if (groupAgent === assignment) groupAgent = next;
+    }
+    return result.reply;
+  },
+  async generate(text, voiceTarget, scenePrompt, sceneSignal, onDispatch) {
+    const message = '[VA voice @' + profile + '] ' + (desktopSettings.language === 'en'
+      ? 'Return the requested cast JSON for this turn only.' : '仅本轮按多人对白格式返回 JSON。') + '\n' + text;
+    const result = await localAgent.send(message, { scenePrompt, sceneSignal, voiceTarget, sharedVoice: true, onDispatch });
+    return result.reply;
+  },
+  async prepare(text, signal, speak) {
+    if (await groupSpeech(speak)) await prepareReplySpeech(text, signal);
+  },
+  cue(pid, text) {
+    groupSpeaker = pid;
+    agentVoice?.setPeerLine(pid ? text : undefined);
+  },
+  async play(line, scope, signal, speak) {
+    const readAloud = await groupSpeech(speak);
+    if (activeSpeech) await activeSpeech.finished.catch(() => {});
+    signal.throwIfAborted();
+    const catalog = performanceSnapshot();
+    const action = catalog.actions[line.action]?.supported ? line.action : undefined;
+    const expression = catalog.supportedExpressions.includes(line.expression) ? line.expression : undefined;
+    const options = { source: 'local-agent', scope };
+    if (action && activeMotion?.scope === scope) await stopPerformance({ speech: false });
+    signal.throwIfAborted();
+    if (action && !activeMotion) void perform({ action, expression }, options).catch(reportAutomaticError);
+    await perform({ speech: line.text, expression }, { ...options, readAloud, replyLines: [line.text] });
+  },
+  async interrupt(scope) {
+    const motion = activeMotion?.scope === scope;
+    const speech = activeSpeech?.scope === scope;
+    if (motion || speech) await stopPerformance({ motion, speech });
+  },
 });
 
 function wakeSettings(config) {
@@ -2348,21 +2483,48 @@ async function startAgentVoice() {
   return agentVoice.start(target, { language: config.agentMicLanguage, ...wakeSettings(config) });
 }
 
-async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoice = false) {
+async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoice = false, named = false, forcedMode, actor) {
   const mode = currentMode;
   const startedAt = Date.now();
   const trace = interactions.begin(mode, voiceTarget ? 'microphone' : 'text', voiceTarget ? 'recognized' : 'sending');
   const onDispatch = () => interactions.record(trace, 'waiting');
   try {
-    if (mode === 'local' && desktopSettings.teamEnabled && typeof message === 'string') {
-      const spec = parseTeamMessage(message, characterName);
-      if (spec) {
-        requireChatInput();
-        interactions.record(trace, 'waiting');
-        return await team.start(spec, voiceTarget, state => {
-          const failed = state === 'failed' || state === 'partial';
-          interactions.record(trace, failed ? 'failed' : state, failed ? 'TEAM_INCOMPLETE' : undefined);
-        });
+    if (mode === 'local' && typeof message === 'string') {
+      const stop = group.wantsStop(message, voiceTarget && Date.now() - interruptedGroupAt < 8000);
+      interruptedGroupAt = 0;
+      await group.stop();
+      if (stop) {
+        interactions.record(trace, 'completed');
+        return { stopped: true, reply: '' };
+      }
+      const binding = voiceTarget ?? await localTarget().catch(() => undefined);
+      const members = binding ? await group.roster(binding) : [];
+      const invited = actor && members.find(m => m.id === actor.id && m.name === actor.name && m.voice.owner === profile);
+      if (actor && !invited) throw new ControlError('GROUP_CHANGED', '点名的角色已退出当前会话。');
+      const input = named ? (invited?.name ?? characterName) + '，' + message : message;
+      let intent = forcedMode ? { mode: forcedMode, cast: members }
+        : groupIntent(input, members, desktopSettings.groupMode, named);
+      if (!intent && invited) intent = { mode: 'solo', cast: [invited] };
+      if (!intent && !voiceTarget && members.length > 1) {
+        const matches = members.filter(m => matchWakeName(message, m.name) !== undefined)
+          .sort((a, b) => b.name.length - a.name.length);
+        const peer = matches[0];
+        if (peer && peer.name.length === matches[1]?.name.length)
+          throw new ControlError('VOICE_ROUTE', '有多个角色名字相同或读音相近，请先区分角色名。');
+        if (peer && peer.voice.owner === profile) intent = { mode: 'solo', cast: [peer] };
+        else if (peer && peer.id !== profile) {
+          const reply = await voiceRouter.forward(matchWakeName(message, peer.name) || message, binding,
+            new AbortController().signal, { id: peer.id, name: peer.name, session: voiceSession(binding), named: true, speak, owner: peer.voice.owner });
+          interactions.record(trace, 'completed');
+          return reply;
+        }
+        sharedVoice = true;
+      }
+      if (intent) {
+        const result = await group.start({ binding, members, intent, message: input, signal: narrationSignal, speak, onDispatch,
+          done: stage => interactions.record(trace, stage) });
+        interactions.record(trace, 'queued');
+        return result;
       }
     }
     const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch, narrationSignal, sharedVoice });
@@ -2416,14 +2578,17 @@ async function sendDoubaoClient(message, sync, { trace, onDispatch } = {}) {
 }
 
 async function conversationPrompt(style, promptLanguage = desktopSettings.language) {
-  const role = profilePrompt(chatPerformancePrompt(await getCharacter(promptLanguage), performanceSnapshot(), '', style, promptLanguage,
-    { outcomeFirst: desktopSettings.outcomeFirst !== false }), profile, promptLanguage);
-  return desktopSettings.teamEnabled && currentMode === 'local' && !team.active && style !== 'voice'
-    ? role + teamInstructions(profile, promptLanguage) : role;
+  const local = currentMode === 'local' && style !== 'voice';
+  return profilePrompt(chatPerformancePrompt(await getCharacter(promptLanguage), performanceSnapshot(), '', style, promptLanguage,
+    { outcomeFirst: desktopSettings.outcomeFirst !== false, sharedSession: local && desktopSettings.groupMode !== 'off' }), profile, promptLanguage);
 }
 
 async function deepSeekContext(sessionId) {
+  if (groupAgent?.provider === 'deepseekharness' && groupAgent.sessionId === sessionId && group.assignedPrompt)
+    return { prompt: group.assignedPrompt, scene: true };
   if (currentMode !== 'local' || !await localAgent.matchesDeepSeekSession(sessionId)) return { prompt: '' };
+  const scene = group.context({ provider: 'deepseekharness', sessionId });
+  if (scene) return { prompt: scene, scene: true };
   const prompt = await conversationPrompt('text');
   if (currentMode !== 'local' || !await localAgent.matchesDeepSeekSession(sessionId)) return { prompt: '' };
   return { prompt };
@@ -2522,9 +2687,9 @@ function configureActions(change) {
   return performanceEdits;
 }
 
-function roleOperation(target, value) {
+function roleOperation(target, value, skipSettings = false) {
   const { x, y, width } = window.getBounds();
-  return manageProfile(target, value, { position: { x: x - Math.round(width * 0.82), y }, language: desktopSettings.language });
+  return manageProfile(target, value, { skipSettings: skipSettings || value?.settings === false, position: { x: x - Math.round(width * 0.82), y }, language: desktopSettings.language });
 }
 
 ipcMain.handle('va:profile', (event, target, value) => {
@@ -2533,8 +2698,8 @@ ipcMain.handle('va:profile', (event, target, value) => {
   return roleOperation(target, value);
 });
 
-ipcMain.handle('va:team', (event, target, value) => {
-  if (!settingsAuthorized(event) || !['team-list', 'team-status', 'team-cancel'].includes(target))
+ipcMain.handle('va:group', (event, target, value) => {
+  if (!settingsAuthorized(event) || !['group-assign', 'group-join', 'group-leave', 'group-status', 'group-stop'].includes(target))
     throw new Error('无效的设置请求。');
   return handleConfiguration({ operation: 'run', target, value });
 });
@@ -2579,15 +2744,35 @@ async function handleConfiguration(command) {
     }
   }
   switch (target) {
-    case 'team-list': {
-      const { profiles } = await manageProfile(target);
-      return { current: profile, members: profiles.map(({ id, name, team }) => ({
-        id, name, provider: team?.provider, ready: Boolean(team?.ready), busy: Boolean(team?.busy),
-      })) };
+    case 'group-status': return { ...(await group.status(value?.details)), host: groupHost };
+    case 'group-stop': return group.stop();
+    case 'group-chat':
+      requireMode('local');
+      return sendChat(value.message, value.speak, undefined, undefined, false, false, value.mode);
+    case 'group-play': {
+      const binding = await localTarget();
+      const members = await group.roster(binding);
+      const cast = value.mode === 'solo' ? members.filter(m => m.id === value.turns[0].role.toLowerCase()) : members;
+      if (!cast.length) throw new ControlError('GROUP_EMPTY', '未找到当前会话的角色。');
+      await group.stop();
+      return group.start({ binding, members, intent: { mode: value.mode, cast }, turns: value.turns, speak: value.speak });
     }
-    case 'team-start': return team.start(value);
-    case 'team-status': return team.status(value?.id);
-    case 'team-cancel': return team.stop(value.id);
+    case 'group-direct': {
+      const binding = await localTarget();
+      const members = await group.roster(binding);
+      const ids = new Set(value.orders.map(order => profileId(order.role)));
+      const cast = members.filter(m => ids.has(m.id));
+      if (cast.length !== ids.size || !cast.some(m => m.voice.agent))
+        throw new ControlError('GROUP_INVALID', '请先添加在线的独立子会话角色，检查角色编号。');
+      const mode = ids.size === 1 ? 'solo' : value.orders.length > 6 ? 'theater' : 'group';
+      if (group.active) throw new ControlError('GROUP_BUSY', '当前还有角色在发言，请等待或停止互动。');
+      return group.start({ binding, members, intent: { mode, cast }, orders: value.orders, speak: value.speak ?? true });
+    }
+    case 'group-assign': case 'group-join': case 'group-leave': {
+      const change = castEdits.then(() => manageCast(target, value));
+      castEdits = change.catch(() => {});
+      return change;
+    }
     case 'profile-list': case 'profile-open': case 'profile-close': return roleOperation(target, value);
     case 'model-library': return { models: await modelLibrary.list() };
     case 'model-import': return modelLibrary.importPack(resolve(launchDirectory, value.path), path => changeModel(path, true));
@@ -2647,14 +2832,15 @@ async function handle(command) {
     throw new ControlError('INVALID_REQUEST', '缺少 VA 命令。');
   }
   switch (command.type) {
+    case 'group-respond': case 'group-member': case 'group-begin': case 'group-context': case 'group-cue': case 'group-line': case 'group-prepare': case 'group-end':
+      return group.receive(command);
     case 'voice-turn': return voiceRouter.receive(command);
     case 'voice-cancel': return voiceRouter.cancel(command.turn);
-    case 'status': if (command.voice === true) return { character: characterName, voice: await voiceRouter.peer() };
-      return command.team === true
-      ? { character: characterName, team: await team.peer().catch(() => ({ ready: false })) }
-      : status();
-    case 'team-turn': return team.receive(command);
-    case 'team-abort': return team.stopTurn(command.turn, command.from);
+    case 'status': if (command.voice === true) return { character: characterName,
+      voice: { ...await voiceRouter.peer(), mode: groupHost ? 'auto' : desktopSettings.groupMode, owner: groupHost, agent: assignedStatus() } };
+      return status();
+    case 'group-binding': return hostBinding();
+    case 'group-attach': return followHost(command);
     case 'configuration': return handleConfiguration(command);
     case 'actions':
       if (command.reload === true) await reloadPerformance();
@@ -2758,6 +2944,7 @@ async function handle(command) {
       return await perform({ ...command, wait: true },
         { selfie: true, source: command.bot === true ? 'bot-action' : 'manual' });
     case 'stop':
+      await group.stop();
       clearInputDances();
       if (activeMotion?.source === 'music') musicPaused = true;
       await stopPerformance();
@@ -2974,7 +3161,7 @@ async function applySettings(change) {
       }
       await writeSettings({ ...desktopSettings, ...patch });
       Object.assign(desktopSettings, patch);
-      if (previous.teamEnabled && !desktopSettings.teamEnabled) team.reset();
+      if (desktopSettings.groupMode === 'off' && previous.groupMode !== 'off') await group.stop();
     } catch (error) {
       if (previousBounds && !window.isDestroyed()) {
         try { setAvatarBounds(previousBounds); }
@@ -3442,7 +3629,7 @@ if (!app.requestSingleInstanceLock()) {
       }
       return;
     }
-    team.reset();
+    if (group.active) void group.stop().catch(reportAutomaticError);
     activities.clear();
     announcer.clear();
     activeSpeech?.turn?.abort();
@@ -3569,6 +3756,8 @@ if (!app.requestSingleInstanceLock()) {
     editAgentConfig = edit => {
       const result = edits.catch(() => {}).then(async () => {
         const next = normalizeAgentConfig(await edit(normalizeAgentConfig(await getAgentConfig())));
+        if (next.mode !== 'off') delete next.groupHost;
+        if (!next.groupHost) delete next.groupAgent;
         await saveAgent(next);
         return next;
       });
@@ -3601,6 +3790,10 @@ if (!app.requestSingleInstanceLock()) {
     try {
       storedAgent = await getAgentConfig();
       currentMode = integrationMode(storedAgent);
+      if (currentMode === 'off' && storedAgent.groupHost) {
+        if (storedAgent.groupAgent) groupAgent = groupAssignment.parse(storedAgent.groupAgent);
+        groupHost = profileId(storedAgent.groupHost);
+      }
     } catch (error) {
       console.error(error.message);
     }
@@ -3642,6 +3835,7 @@ if (!app.requestSingleInstanceLock()) {
         announcer.activity(phase, session);
       },
       onReplySessionsRemoved: removed => {
+        void group.stop().catch(reportAutomaticError);
         activities.remove(removed);
         announcer.remove(removed);
         if (currentMode === 'local') discardLocalAgentReplies(removed);
@@ -3653,7 +3847,7 @@ if (!app.requestSingleInstanceLock()) {
     let interruptionActive = false;
     let awaitingCommand = false;
     agentVoice = (windows ? createWindowsAgentVoice : createAgentVoice)({
-      peerSpeaking: () => peerSpeaking(speechDirectory),
+      peerSpeaking: () => peerSpeaking(speechDirectory, agentVoice?.state().canInterrupt ? groupSpeaker : undefined),
       ...(windows ? { captureBinary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions.exe'),
         senseVoiceScript: app.isPackaged ? join(process.resourcesPath, 'windows-sensevoice.py') : join(root, 'native/windows-sensevoice.py') } : {}),
       binary: join(app.isPackaged ? process.resourcesPath : join(root, 'build'), 'va-doubao-captions'),
@@ -3663,9 +3857,12 @@ if (!app.requestSingleInstanceLock()) {
           if (window && !window.isDestroyed()) window.webContents.send('va:agent-audio-stop', captureId);
         },
       },
-      hasPendingSpeech: () => Boolean(activeSpeech || speechPrefetch || queuedSpeech ||
+      hasPendingSpeech: () => Boolean(group.active || activeSpeech || speechPrefetch || queuedSpeech ||
         queuedReplies.some(item => item.lines.length) || announcer.hasPending()),
-      interrupt: discardSpeech,
+      interrupt: () => {
+        if (group.active) interruptedGroupAt = Date.now();
+        discardSpeech();
+      },
       resolveAddress: voiceRouter.resolve,
       send: voiceRouter.forward,
       onState: value => {

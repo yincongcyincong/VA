@@ -315,14 +315,14 @@ MCP 的 `va_actions` 和 `va_prompt` 会读取运行中的动作、表情和角�
 
 ### 多角色同屏与工作状态
 
-在「设置 → 桌面角色 → 多角色同屏」输入角色编号，例如 `小雪`，点「创建或打开」。在新窗口中选择模型、修改角色名称，再到「智能体接入」绑定另一个会话。每个角色独立保存位置、模型选择、Prompt、动作、音色和会话，已下载的模型文件和语音运行环境可以共用。每个角色都是独立进程，退出一个不影响其他角色。再次使用时从列表打开即可。
+在「设置 → 智能体接入 → 本地 Agent」给主角色绑定一个会话。在「多角色互动」下拉选择已有角色，或选「新建角色」并填入角色编号，点「添加到当前会话」。需要换模型或音色时点「打开角色设置」。
 
-原角色使用 `default`，原有配置保留。其他角色的配置在应用数据目录的 `VA Desktop/profiles/role-<编号>/` 下。编号区分于显示名，英文字母会转成小写。为角色取读音容易区分的名字。跨会话协作时，请给每个角色绑定不同的会话。
+原角色使用 `default`，原有配置保留。其他角色的配置在应用数据目录的 `VA Desktop/profiles/role-<编号>/` 下。编号区分于显示名，英文字母会转成小写。为角色取读音容易区分的名字。每个角色单独保存模型、位置、音色和人设。
 
-**同一会话点名对话**。把小蝶和羚羚羊的本地 Agent 都绑定到同一个会话，保持两个角色运行，只开小蝶的麦克风。说「羚羚羊，讲个故事」，就由羚羚羊用自己的音色和动作回答，小蝶不会跟读。也可以先叫「羚羚羊」，再在 8 秒内说出请求。没点名时，开启名字唤醒会忽略这句话，关闭时由小蝶回答。这个功能不需要开启多角色协作。要听到声音，请为回答的角色开启自动朗读。普通文字会话的监听设置不变。
+**点名对话**。小蝶是主角色时，只开小蝶的麦克风和自动朗读。把羚羚羊加入后，说「羚羚羊，讲个故事」，就由羚羚羊用自己的音色回答。也可以先叫名字，再在 8 秒内说出请求。
 
 ```bash
-va --profile 小雪 start
+va config run group-join '{"id":"小雪"}' --json
 va --profile 小雪 settings
 va --profile 小雪 status --json
 va --profile 小雪 act wave
@@ -330,45 +330,69 @@ va config run profile-list --json
 va --profile 小雪 quit
 ```
 
-「桌面角色 → 外观与操作」可关闭工作状态提示。Codex、Claude Code、DeepSeek Harness 和 OMP 的会话有新事件时，角色名旁会显示可识别的阶段，例如查阅文件、运行测试和任务完成。点带箭头的提示可尝试打开对应会话。只有客户端记录了等待输入事件时才会显示「等你确认」，请在原客户端审批。其他 Agent 由 VA 发起请求时可显示开始和结束状态。提示不展示工具参数，状态动作会让位给正常表演和朗读。
+「设置 → Agent 提醒」可关闭工作状态提示。Codex、Claude Code、DeepSeek Harness 和 OMP 的会话有新事件时，角色名旁会显示可识别的阶段，例如查阅文件、运行测试和任务完成。点带箭头的提示可尝试打开对应会话。只有客户端记录了等待输入事件时才会显示「等你确认」，请在原客户端审批。其他 Agent 由 VA 发起请求时可显示开始和结束状态。提示不展示工具参数，状态动作会让位给正常表演和朗读。
 
-每个 MCP 服务用 `va --profile 小雪 mcp` 指定自己的角色。通过 `va_config_run` 使用 `profile-list`、`profile-open`、`profile-close`，后两项传 `{"id":"小雪"}`。已安装 DeepSeek 桌面插件的用户如需跨角色匹配 Prompt，请重新同步角色能力并重启 DeepSeek Harness。
+一个 `va mcp` 服务可以管理多个角色。用 `va_profile_list` 查角色编号，`va_group_status` 查主会话成员。组队工具的顶层 `profile` 是主角色，`id` 是要添加或移出的角色。配置、动作、语音和拍照工具的顶层 `profile` 是实际操作的角色。省略时使用服务启动时的角色，默认是 `default`。例如用 `va_config_get` 传入 `{"profile":"ray","section":"agent"}` 查看 Ray 的主角色和子会话。即使独立接入显示为 `off`，有 `groupHost` 就表示由主角色调度。用 `va_profile_open` 传入 `{"id":"ray","settings":false}` 可以按原配置打开角色，不弹出设置窗口。
 
-### 多角色协作
+已安装 DeepSeek 桌面插件的用户如需跨角色匹配 Prompt，请重新同步角色能力并重启 DeepSeek Harness。
 
-先为每个角色选择「智能体接入 → 本地 Agent」，绑定不同的会话，分别勾选「多角色协作 → 允许此角色收发协作任务」。默认关闭。点「刷新队友」确认对方可协作。使用同一项目时，记得把各 Agent 的工作目录指向同一份代码。
+### 主会话调度独立子会话
 
-例如默认角色叫紫灵，另两个角色的编号是银月和宋玉。通过 `va chat` 或已开启的智能体麦克风，可以说下面这些话。多角色同时监听时请各自开启名字唤醒。
+在主角色的「多角色互动」里选角色和 3D 模型。每个角色可以选一种会话方式。
 
-- 「紫灵，问问银月，登录方案有什么风险？」只让银月回复。
-- 「紫灵，让银月和宋玉一起讨论，怎么测试登录？」银月先说，宋玉看到前面的意见后再说，紫灵最后汇总。
-- 「紫灵，帮我实现登录功能，让银月负责审查，宋玉负责测试。」紫灵先处理主任务，再将结果交给两人并行处理，最后汇总。自然语言入口按这些明确句式识别，复杂分工可以用结构化命令。
+- **共享主会话**是默认选项，由主 Agent 为它写台词。
+- **新建独立子会话**让你指定 Agent、模型和工作目录。第一次发言时才创建会话，后续沿用返回的 ID。
+- **绑定已有子会话**需要选择 Agent 并填写会话 ID。用「按上次配置打开」可以重新启动已保存的角色。
+
+只在主角色开启麦克风。比如让 Ray 提出方案、Luna 找一个风险，主会话可以一次下发两项任务。每个子会话会收到自己的任务、角色设定和本轮最近 4 句对白。VA 收齐回复后依次播放，使用各自的模型、音色和动作。「停止互动」会取消待处理请求和剩余台词。
 
 ```bash
-va team list --json
-va team send 银月 "登录方案有什么风险？"
-va team discuss "怎么测试登录？" 银月 宋玉
-va team assign "登录功能" 银月 "审查改动" 宋玉 "检查测试覆盖" --first "检查当前实现"
-va team status --json
-va team cancel <任务ID>
+va config run group-assign '{"id":"ray","agent":{"provider":"claude","newSession":true}}' --json
+va config run group-assign '{"id":"luna","agent":{"provider":"codex","newSession":true}}' --json
+va config run group-status --json
+va config run group-direct '{"orders":[{"role":"ray","instruction":"建议一条周末徒步路线"},{"role":"luna","instruction":"根据前面的建议，提醒一项风险"}]}' --json
 ```
 
-每次只选一条发起任务，最多指定 6 位队友。命令返回任务 ID 后即可继续操作。在发起方的「多角色协作」查看进度、展开回复或停止任务，或用 `va team status <任务ID>` 查询。同一台电脑上的 VA 角色会排队朗读，即使关闭协作也会等当前角色读完整条回复，长回复的各段之间不会插入其他角色。动作和纯字幕无需等待。一个角色朗读时，其他角色会暂停 Agent 麦克风并丢弃这段时间的识别结果，朗读结束后自动恢复监听。开启名字唤醒也遵守这条规则。关闭协作、换绑或退出会清空 VA 内存中的任务记录（最多 20 条），不会删除各自的 Agent 聊天记录。停止协作无法撤销已经执行的操作。
+只在初次设置时运行 `group-assign`。续接时用 `"sessionId":"实际会话ID"` 替换 `"newSession":true`。外层的 `avatar.id` 或 `avatar.path` 选择 3D 模型，`agent.model` 指定支持切换的语言模型。切换主会话会保留子会话的上下文。请为每个独立角色分配不同的会话，移出角色前可通过 `group-status` 留存子会话 ID。
 
-协作会把任务和必要的回复节选送入所选会话，Agent 可能使用云端服务。请勿分享密钥。各 Agent 沿用自己的工具权限，任务完成表示已收到回复，实际改动和测试应以执行证据为准。只读接入可提供分析和建议。
+主会话可以直接用 `va_group_assign` 和 `va_group_direct`，也可以通过 `va_config_run` 执行 `group-assign` 和 `group-direct`。混合编排时，独立角色填 `instruction`，共享角色填 `text`。每次最多 12 项，默认朗读，传 `"speak":false` 可以只显示气泡。子会话请求失败时本轮停止，已发出的任务可能已写入各自的会话历史。
 
-MCP 工具为 `va_team_list`、`va_team_start`、`va_team_status`、`va_team_cancel`。从发起方已绑定的会话内调用时，讨论或分工使用 `--collect`（MCP 用 `collect: true`），由当前会话自己汇总，避免再次占用同一个会话。此时不使用 `--first`。CLI 设置开关可用 `va --profile 银月 config set desktop '{"teamEnabled":true}'`。
+接入 [VA Skill](skills/va-desktop/SKILL.md) 或 MCP 后，可以直接把下面这段话发给已绑定的主会话。
+
+> 看看我的 VA 角色列表。让 ray 用 Claude、luna 用 Codex，各自保留独立会话。已有匹配的会话就沿用，没有再创建。让 ray 推荐一条周末徒步路线，再让 luna 根据它的回答提醒一项风险。用各自的音色依次朗读，不开启麦克风。
+
+| 要做的事 | MCP 工具 |
+| --- | --- |
+| 查询、启动、关闭角色 | `va_profile_list`、`va_profile_open`、`va_profile_close` |
+| 添加共享角色、分配独立子会话、移出成员 | `va_group_join`、`va_group_assign`、`va_group_leave` |
+| 查看成员、下发任务、播放共享台词、停止互动 | `va_group_status`、`va_group_direct`、`va_group_play`、`va_group_stop` |
+| 查询参数、读写单个角色配置、执行配置操作 | `va_config_list`、`va_config_get`、`va_config_set`、`va_config_run` |
+
+### 同会话群聊与剧场
+
+主角色切换会话后，加入的角色会一起切换，无需逐个绑定。加入会关闭该角色原来的接入，保留历史记录。移出后接入保持关闭。已各自绑定到同一会话的在线角色也会自动组队，点「跟随当前会话」可改为由主角色统一控制。默认自动判断互动模式，也可以选「群聊」「剧场」或「不参与」。
+
+只开一个麦克风即可。开启名字唤醒后，先叫一个角色的名字，再说请求。
+
+- 「杜兵，今天去哪儿？」由杜兵单独回答。
+- 「小蝶，你们觉得晚饭吃什么？」让大家接话，群聊最多 6 句。
+- 「小蝶，让拉布拉多警长和杜兵演一段森林探险的故事。」只让点到的两位出演，剧场最多 12 句。
+
+全部角色共享会话时，VA 把演员的人设和可用动作发给主 Agent，一次生成整轮台词。每人用自己的气泡、表情和动作轮流回应。需要声音时，在主角色上开启「自动朗读回复」。点「停止互动」可中止整轮并丢弃剩余台词。
+
+```bash
+va config run group-status --json
+va chat "大家演一段森林探险" --speak
+va config run group-stop
+```
+
+通过 `va_config_set` 设置 `desktop.groupMode`（`auto`、`group`、`theater`、`off`）。MCP 的 `va_config_run` 支持 `group-join`、`group-leave`、`group-status`、`group-chat`、`group-play` 和 `group-stop`。在已绑定的 Agent 会话内，请直接用 `group-play` 播放编好的对白，避免用 `group-chat` 再次请求当前会话。
 
 ### 绑定并打开本地会话
 
 在加载了 [va-desktop Skill](skills/va-desktop/SKILL.md) 的任一本机 Codex 会话里说「绑定VA」，Codex 会调用 `va chat-bind-current --json`。VA 自动找到当前会话的 ID 和工作目录，必要时启动应用。各本地 Agent 通过 CLI 或 MCP 发起绑定时，当前轮的绑定确认只在聊天里显示，下一轮起按原设置展示或朗读。MCP 客户端可用 `va_config_run` 的 `chat-bind-current` 并传入 `parameters.id`。
 
-默认每次绑定都会替换上一个会话。在「设置 → 智能体接入 → 本地 Agent」勾选「允许多会话绑定」并保存后，绑定新会话会保留其他监听。关闭开关时只保留当前发送目标，其他会话留在历史里，之后可以重新绑定。CLI 也可以切换此设置，MCP 对应 `va_config_set` 的 `agent` 配置组。
-
-```bash
-va config set agent '{"localAgent":{"allowMultipleSessions":true}}' --json
-va config set agent '{"localAgent":{"allowMultipleSessions":false}}' --json
-```
+每次绑定只监听当前会话。之前的会话留在历史记录中，随时可以重新绑定。
 
 点「创建会话」会在已保存的工作目录打开所选 Agent，首条消息在 Agent 里输入。Codex 优先打开 ChatGPT 桌面端的新聊天，桌面端不可用时使用终端。Claude Code 在终端打开，并用预先生成的会话 ID 自动绑定。新开的 Codex、OMP 等会话可在发出首条消息后用完整会话 ID 绑定。Codex CLI 可从 `/status` 查看会话信息。Claude Code 已有会话的 ID 与 `claude --resume <会话ID>` 使用的相同。[Codex CLI 会话信息](https://developers.openai.com/blog/mastering-codex-remote-for-engineering) · [Claude Code 会话命令](https://code.claude.com/docs/zh-CN/commands)
 
@@ -382,7 +406,7 @@ OMP 的「打开并绑定」会在终端恢复该会话。VA 会同步 DeepSeek 
 
 「会话绑定记录」按当前选中的 Agent 展示。新绑定的会话成为 VA 的当前发送目标；对已绑定的记录也可以点「设为发送目标」。VA 的主动发信和麦克风输入只发往这个目标，已绑定的其他会话仍会显示后续回复。「解除绑定」会停止监听指定会话并保留记录，重启 VA 会恢复仍绑定的会话。「打开并绑定」会恢复记录的工作目录，绑定并打开对应客户端。Codex 优先在桌面端打开原会话，Claude Code 在终端打开。Codex 原会话有写入锁时，可以在原窗口继续聊天。[桌面端会话链接](https://learn.chatgpt.com/docs/app/commands)
 
-在已绑定的 Codex、Claude Code、DeepSeek Harness 或 OMP 原客户端聊天时，VA 会把各会话新完成的回复依次显示在角色旁。开启「自动朗读回复」后，默认的「简短播报」只用当前音色读一句「Agent 名：回复首句」，完整内容留在会话里。在「会话回复朗读方式」选「完整朗读」可改回读整段回复。编辑器或终端在前台且最近 1 分钟内用过键盘或鼠标时不出声，只显示完整气泡并点头；在其他应用里时照常播报。Agent 等你审批或回答时，即使你正在打字也会提醒一次。3 秒内先后完成的多个会话合并成一句。其他应用正在使用麦克风，或 Zoom、Teams、腾讯会议、飞书、钉钉、Webex 在前台时，VA 只显示气泡，不出声也不做动作。VA 的角色 Prompt 会要求 Agent 在回复第一句写结果。开会静音、打字时静音、等待确认提醒、合并播报和首句写结果都可以在「桌面角色 → 外观与操作」分别关闭，对应 `desktop` 配置的 `quietInMeetings`、`quietWhileFocused`、`announceWaiting`、`mergeAnnouncements` 和 `outcomeFirst`。用 `va chat` 或麦克风发送的消息，回复仍完整朗读。
+在已绑定的 Codex、Claude Code、DeepSeek Harness 或 OMP 原客户端聊天时，VA 会在主角色旁显示当前会话的新回复。开启「自动朗读回复」后，默认的「简短播报」只用当前音色读一句「Agent 名：回复首句」，完整内容留在会话里。在「会话回复朗读方式」选「完整朗读」可改回读整段回复。编辑器或终端在前台且最近 1 分钟内用过键盘或鼠标时不出声，只显示完整气泡并点头；在其他应用里时照常播报。Agent 等你审批或回答时，即使你正在打字也会提醒一次。其他应用正在使用麦克风，或 Zoom、Teams、腾讯会议、飞书、钉钉、Webex 在前台时，VA 只显示气泡，不出声也不做动作。VA 的角色 Prompt 会要求 Agent 在回复第一句写结果。开会静音、打字时静音、等待确认提醒和首句写结果都可以在「设置 → Agent 提醒」分别关闭，对应 `desktop` 配置的 `quietInMeetings`、`quietWhileFocused`、`announceWaiting` 和 `outcomeFirst`。用 `va chat` 或麦克风发送的消息，回复仍完整朗读。
 
 ![本地 Agent 的会话绑定记录](docs/screenshots/local-agent.png)
 
@@ -436,7 +460,7 @@ Windows 在「设置 → 语音 → 语音识别」选择 Windows 系统识别�
 
 在「智能体接入 → 本地 Agent → 向 Agent 说话」勾选「叫角色名字后才发送」，再点「开始监听」。说「小雪，帮我看看测试结果」，Agent 只收到「帮我看看测试结果」。也可以只叫「小雪」，看到「请说指令」后在 8 秒内补充一句。发送后重新等待名字。修改名字或开关后需重新开始监听。
 
-名字唤醒在本机匹配句首的角色名。可以直接说「小蝶，帮我看看今天的天气」，也可以先叫「小蝶」，在 8 秒内再说指令。两个字及以上的中文名允许一个字被识别成同音同调的字，例如「小碟」。多角色同时监听时，请选读音不同的名字。未匹配的话不会发给 Agent。其他角色朗读时，请等它说完、监听恢复后再叫名字。CLI 可用 `va --profile 小雪 config set voice '{"wakeByName":true}'` 设置，开启监听仍是独立操作。默认关闭名字唤醒时，VA 将识别完成的文字自动发到当前绑定的会话。开启「自动朗读回复」后，看到「VA 正在说话，可以直接开口打断」时，插话会停止当前角色的朗读，丢弃剩余分句和排队语音。上一轮语音提问的回复即使稍后才返回，也不会补读。Agent 已经开始的任务和角色动作会继续。VA 使用回声消除来减少把自身朗读识别成输入的情况。设备无法启用回声消除时，朗读结束后会恢复监听。
+名字唤醒在本机匹配句首的角色名。可以直接说「小蝶，帮我看看今天的天气」，也可以先叫「小蝶」，在 8 秒内再说指令。两个字及以上的中文名允许一个字被识别成同音同调的字，例如「小碟」。多角色共用主角色的麦克风，请选读音不同的名字。未匹配的话不会发给 Agent。其他角色朗读时，请等它说完、监听恢复后再叫名字。CLI 可用 `va --profile 小雪 config set voice '{"wakeByName":true}'` 设置，开启监听仍是独立操作。默认关闭名字唤醒时，VA 将识别完成的文字自动发到当前绑定的会话。开启「自动朗读回复」后，看到「VA 正在说话，可以直接开口打断」时，插话会停止当前角色的朗读，丢弃剩余分句和排队语音。上一轮语音提问的回复即使稍后才返回，也不会补读。Agent 已经开始的任务和角色动作会继续。VA 使用回声消除来减少把自身朗读识别成输入的情况。设备无法启用回声消除时，朗读结束后会恢复监听。
 
 macOS 的可插话模式检测到约 720 毫秒的连续静音时，会请求本机识别器提前输出最终转写。运行 `va config run agent-voice-status --json`，或用 MCP 的 `va_config_run` 调用 `agent-voice-status`，可查看当前设备是否可以插话（`canInterrupt`）以及是否正在处理插话（`interrupting`）。
 

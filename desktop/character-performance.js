@@ -47,6 +47,12 @@ export function localizeRolePrompt(prompt, language) {
   return prompt?.replace(/^[^\r\n]+$/gmu, line => roleTranslations.get(line)?.[language] ?? line);
 }
 
+export function groupPersona(character, language) {
+  const lines = localizeRolePrompt(character.prompt, 'zh-CN').split(/\r?\n/u)
+    .filter(line => !roleTools.includes(line)).join('\n').replaceAll('{{actionCommands}}', '').trim();
+  return fillName(localizeRolePrompt(lines, language), character.name).slice(0, 1200).toWellFormed();
+}
+
 export function createRolePrompt(background, previousInstructions = '', previousName = 'VA') {
   const knownNames = [previousName, 'VA', '阿哈', '星神', 'Gemini', 'Gemini 娘'];
   const legacyDefault = knownNames.some(name => fillName(defaultRoleBackground, name) === background);
@@ -71,7 +77,7 @@ export function requestsSelfie(text, name) {
     || /^(?:please\s+)?send(?:\s+me)?\s+(?:a|your)\s+selfie[.!?]*$/iu.test(text.trim());
 }
 
-function characterPerformancePrompt(character, catalog, { style, language, outcomeFirst = true }) {
+function characterPerformancePrompt(character, catalog, { style, language, outcomeFirst = true, sharedSession }) {
   const copy = (source, ...values) => translate(language, source, ...values);
   const actions = Object.entries(catalog.actions).filter(([, action]) => action.supported);
   const describeAction = ([id, action]) => copy('- {0}（{1}） · va act {0}', id, copy(action.label));
@@ -105,12 +111,15 @@ function characterPerformancePrompt(character, catalog, { style, language, outco
     copy(style === 'text'
       ? '本地文本会话的动作必须通过工具执行，此规则取代历史提示词中通过回复触发动作的要求。普通聊天直接回复正文。需要表演时调用 `va_perform`，传入当前模型支持的 `action` 或 `expression`，也可以同时传入两者。若没有 MCP 工具但可以执行本机命令，就通过终端实际调用 `va perform`。动作在后台播放，工具返回任务 ID 后即可回复。用户可见的回复只写自然语言正文，禁止输出 VA 动作标记、命令或工具参数来触发动作。工具不可用且 VA 未安排表演时，继续正常回复，用户明确要求表演时说明本轮无法执行。'
       : '用自然语言表达本轮主动表演的意图。将「我来挥手」「我来侧步摇摆」或「我露出微笑」这类第一人称短句单独说完，名称使用上面列出的动作或表情。正常聊天时直接说话。'),
+    sharedSession && (language === 'en'
+      ? 'For multi-avatar requests, check va_profile_list and va_group_status first. Use the host profile for group tools. Reuse existing assignments, including pending ones. Only when asked to set up a new member, use va_group_join for a shared session or va_group_assign with {"id":"ray","agent":{"provider":"claude","newSession":true}} for a child. To resume, replace newSession with sessionId. For individual settings use va_config_get and va_config_set with the member ID in top-level profile. Do not change mode on a member with groupHost. If any invited member has agent, use va_group_direct with {"orders":[{"role":"ray","instruction":"Introduce yourself"}]}. Use instruction for independent speakers and text for shared ones. For shared-only scenes use va_group_play with mode (solo, group, theater) and turns (role, text, optional action and expression). Stop with va_group_stop. CLI equivalents use va config run group-status, group-assign, group-direct and group-play. Do not call group-chat from this session or repeat the dialogue.'
+      : '多角色互动先用 va_profile_list、va_group_status 查角色和已有分配。组队工具的 profile 填主角色编号。pending 表示已分配，首次发言才创建，沿用即可。仅在用户要求添加角色时，共享会话用 va_group_join，独立会话用 va_group_assign，例如 {"id":"小雪","agent":{"provider":"claude","newSession":true}}，续接把 newSession 换成 sessionId。配置单个角色用 va_config_get、va_config_set，顶层 profile 填该成员编号。已有 groupHost 的成员保留原接入模式。受邀成员中有 agent 时用 va_group_direct，例如 {"orders":[{"role":"小雪","instruction":"介绍一下自己"}]}。独立角色填 instruction 发言任务，共享角色填 text 台词。纯共享演出用 va_group_play，参数含 mode（solo 一句、group 2–6 句、theater 最多 12 句）和 turns 数组，每句含 role、text，可选 action、expression。停止用 va_group_stop。CLI 用 va config run group-status、group-assign、group-direct、group-play。不要用 group-chat 请求当前会话，不复述已分派的台词。'),
     responseLanguage(language),
   ].filter(Boolean).join('\n\n');
 }
 
-export function chatPerformancePrompt(character, catalog, extra = '', style = 'text', language = defaultLanguage, { outcomeFirst = true } = {}) {
-  return [fillName(extra, character.name), characterPerformancePrompt(character, catalog, { style, language, outcomeFirst })].filter(Boolean).join('\n\n');
+export function chatPerformancePrompt(character, catalog, extra = '', style = 'text', language = defaultLanguage, options = {}) {
+  return [fillName(extra, character.name), characterPerformancePrompt(character, catalog, { ...options, style, language })].filter(Boolean).join('\n\n');
 }
 
 export function doubaoVoicePrompt(character, catalog, language = defaultLanguage) {

@@ -29,6 +29,8 @@ export function createAgentVoice({
   let peerMonitor;
   let spoken = '';
   let echoUntil = 0;
+  let peerLine = '';
+  let peerTail = 0;
   let interrupted;
   let pendingInput;
   let retry;
@@ -158,7 +160,8 @@ export function createAgentVoice({
     if (pcm && !pcm.ready) return;
     if (checkPeer()) return;
     const words = normalize(text);
-    if (pcm?.ready && (!words || ((playing || Date.now() < echoUntil) && spoken.includes(words)))) return;
+    if (pcm?.ready && (!words || ((playing || Date.now() < echoUntil) && spoken.includes(words)) ||
+        (Date.now() < peerTail && peerLine.includes(words)))) return;
     if (final && !words && resolveAddress) {
       if (!pcm && !continuous) { release(); resume(); }
       return;
@@ -331,6 +334,10 @@ export function createAgentVoice({
     },
     captureLost(id) {
       if (pcm?.id === id) fallback(child);
+    },
+    setPeerLine(text) {
+      if (text) peerLine = normalize(text);
+      peerTail = text ? Infinity : Date.now() + echoTail;
     },
     setPlayback(value, text = '') {
       if (playing === value) return;

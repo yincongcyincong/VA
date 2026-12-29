@@ -9,9 +9,9 @@ export function replySummary(text, limit = 80) {
   return chars.length > limit ? chars.slice(0, limit).join('').trimEnd() + '…' : first;
 }
 
-const defaults = { quietInMeetings: true, quietWhileFocused: true, announceWaiting: true, mergeAnnouncements: true };
+const defaults = { quietInMeetings: true, quietWhileFocused: true, announceWaiting: true };
 
-export function createAnnouncer({ presence, label, format, deliver, options = () => defaults, canQueue = () => true, onError = () => {}, delay = 3000,
+export function createAnnouncer({ presence, label, format, deliver, options = () => defaults, canQueue = () => true, onError = () => {},
   timeout = setTimeout, cancel = clearTimeout }) {
   let pending = [];
   let timer;
@@ -21,7 +21,7 @@ export function createAnnouncer({ presence, label, format, deliver, options = ()
 
   function schedule() {
     if (timer) return;
-    timer = timeout(() => flush().catch(onError), options().mergeAnnouncements === false ? 0 : delay);
+    timer = timeout(() => flush().catch(onError), 0);
     timer.unref?.();
   }
 
@@ -38,26 +38,16 @@ export function createAnnouncer({ presence, label, format, deliver, options = ()
     if (started !== generation) return;
     const meeting = settings.quietInMeetings && Boolean(sensed.meeting);
     const focused = settings.quietWhileFocused && Boolean(sensed.focused);
-    const kept = items.filter(item => !removedScopes.has(item.scope));
-    const spoken = meeting ? [] : focused ? kept.filter(item => item.urgent) : kept;
-    const quiet = kept.filter(item => !spoken.includes(item));
-    const whole = spoken.filter(item => item.whole || !settings.mergeAnnouncements);
-    const merged = spoken.filter(item => !whole.includes(item));
-    for (const item of whole) {
+    for (const item of items) {
+      if (removedScopes.has(item.scope)) continue;
       const { action, expression, dance } = item.effect ?? {};
-      deliver({ speech: item.line, readAloud: true, effect: { action, expression, dance, scope: item.scope } });
+      if (meeting || (focused && !item.urgent)) {
+        deliver({ speech: item.full ?? item.line, readAloud: false,
+          effect: { action: meeting ? undefined : 'nod', expression: meeting ? undefined : expression, scope: item.scope } });
+      } else {
+        deliver({ speech: item.line, readAloud: true, effect: { action, expression, dance, scope: item.scope } });
+      }
     }
-    if (merged.length) {
-      const single = merged.length === 1 && !merged[0].urgent ? merged[0] : undefined;
-      const { action, expression, dance } = single?.effect ?? {};
-      deliver({ speech: merged.map(item => item.line).join(' '), readAloud: true,
-        effect: { action, expression, dance, scope: merged.length === 1 ? merged[0].scope : undefined } });
-    }
-    const silent = (group, single) => deliver({ readAloud: false,
-      speech: single ? single.full ?? single.line : group.map(item => item.line).join(' '),
-      effect: { action: meeting ? undefined : 'nod', expression: meeting ? undefined : single?.effect?.expression, scope: single?.scope } });
-    if (!settings.mergeAnnouncements || quiet.length === 1) for (const item of quiet) silent([item], item);
-    else if (quiet.length) silent(quiet);
   }
 
   function remove(scopes) {
@@ -76,7 +66,7 @@ export function createAnnouncer({ presence, label, format, deliver, options = ()
     reply(effect, { provider, scope, replyNarration }) {
       if (!canQueue()) return false;
       const line = replyNarration === 'full' ? effect.speech : format.reply(label(provider), replySummary(effect.speech));
-      pending.push({ urgent: false, whole: replyNarration === 'full', scope, effect, full: effect.speech, line });
+      pending.push({ urgent: false, scope, effect, full: effect.speech, line });
       schedule();
       return true;
     },

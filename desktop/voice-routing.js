@@ -2,7 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { ControlError } from '../lib/control.js';
 import { matchWakeName } from './wake-name.js';
 
-export function voiceSession({ provider, sessionId }) {
+export function voiceSession({ provider, sessionId, sharedSession }) {
+  if (sharedSession) return sharedSession;
   const id = provider === 'custom' ? sessionId : sessionId.toLowerCase();
   return createHash('sha256').update(JSON.stringify([provider, id])).digest('hex');
 }
@@ -38,7 +39,7 @@ export function addressVoice(text, peers, current, session, previous, requireNam
   const recipient = peer ?? owner;
   return {
     text: shared.length === 1 && !requireName && !previous ? text : match?.command ?? text,
-    address: { id: recipient.id, name: recipient.name, session, shared: shared.length > 1 },
+    address: { ...(recipient.voice.owner && { owner: recipient.voice.owner }), id: recipient.id, name: recipient.name, session, shared: shared.length > 1, named: Boolean(match || previous) },
   };
 }
 
@@ -58,15 +59,15 @@ export function createVoiceRouter({ profile, getName, getTarget, state, list, re
   }
 
   async function receive({ address, text, turn }) {
-    if (address?.id !== profile || typeof text !== 'string' || !text.trim() || text.length > 2000 ||
+    if ((address?.owner ?? address?.id) !== profile || typeof text !== 'string' || !text.trim() || text.length > 2000 ||
         typeof turn !== 'string' || !/^[a-f0-9-]{36}$/.test(turn) || turns.has(turn)) throw changed();
     const controller = new AbortController();
     turns.set(turn, controller);
     try {
       const target = await getTarget();
-      if (getName() !== address.name || voiceSession(target) !== address.session) throw changed();
-      if (!controller.signal.aborted) await send(text, target, controller.signal, true);
-      return { delivered: true };
+      if ((!address.owner && getName() !== address.name) || voiceSession(target) !== address.session) throw changed();
+      const result = await send(text, target, controller.signal, true, address.named, address.speak, address.owner ? address : undefined);
+      return { delivered: true, ...result };
     } finally {
       turns.delete(turn);
     }
@@ -81,12 +82,14 @@ export function createVoiceRouter({ profile, getName, getTarget, state, list, re
     },
     async forward(text, target, signal, address) {
       if (signal.aborted) return;
-      if (!address || address.id === profile) return send(text, target, signal, address?.shared);
+      if (!address || address.id === profile) return send(text, target, signal, address?.shared, address?.named);
+      const destination = address.owner ?? address.id;
+      if (destination === profile) return send(text, target, signal, true, true, address.speak, address);
       const turn = randomUUID();
-      const cancel = () => void request({ type: 'voice-cancel', turn }, address.id).catch(() => {});
+      const cancel = () => void request({ type: 'voice-cancel', turn }, destination).catch(() => {});
       signal.addEventListener('abort', cancel, { once: true });
       try {
-        await request({ type: 'voice-turn', turn, address, text }, address.id);
+        return await request({ type: 'voice-turn', turn, address, text }, destination);
       } catch (error) {
         if (error.code === 'NOT_RUNNING' || error.code === 'AGENT_SESSION_CHANGED') throw changed();
         throw error;

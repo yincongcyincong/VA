@@ -10,8 +10,8 @@ export const rolePromptLimit = 32_000;
 export const defaultRoleBackground = '你是住在用户桌面上的{{name}}。你喜欢热闹和玩笑，语气俏皮又友好。用简短、口语化的中文说话，回应用户当下的请求。台词控制在一两句话，直接说出口，不写括号里的舞台说明。';
 export const desktopDefaults = { language: defaultLanguage, theme: 'default', speakingStyle: defaultSpeakingStyle,
   scale: 68, view: 'full', clickThrough: false, screenWatch: false, screenInterval: defaultScreenInterval,
-  teamEnabled: false, showAgentActivity: true, musicDance: false, windowPosition: undefined,
-  quietInMeetings: true, quietWhileFocused: true, announceWaiting: true, mergeAnnouncements: true, outcomeFirst: true };
+  groupMode: 'auto', showAgentActivity: true, musicDance: false, windowPosition: undefined,
+  quietInMeetings: true, quietWhileFocused: true, announceWaiting: true, outcomeFirst: true };
 
 const desktopFields = {
   language: z.enum(languages),
@@ -19,12 +19,11 @@ const desktopFields = {
   speakingStyle: z.enum(Object.keys(speakingStyles)),
   scale: z.number().int().min(minScale).max(maxScale),
   view: z.enum(viewOptions.map(([view]) => view)),
-  teamEnabled: z.boolean(),
+  groupMode: z.enum(['auto', 'group', 'theater', 'off']),
   showAgentActivity: z.boolean(),
   quietInMeetings: z.boolean(),
   quietWhileFocused: z.boolean(),
   announceWaiting: z.boolean(),
-  mergeAnnouncements: z.boolean(),
   outcomeFirst: z.boolean(),
   clickThrough: z.boolean(),
   screenWatch: z.boolean(),
@@ -53,7 +52,7 @@ export function validateDesktopPatch(change, translate) {
 }
 
 export function isSettingsSection(value) {
-  return ['avatar', 'models', 'performance', 'senses', 'voice', 'agent'].includes(value);
+  return ['avatar', 'models', 'performance', 'senses', 'voice', 'agent', 'alerts'].includes(value);
 }
 
 export function clampAvatarPosition({ x, y }, { width, height }, workArea) {

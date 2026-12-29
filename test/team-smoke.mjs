@@ -20,7 +20,7 @@ import { request } from '../lib/control.js';
 const fixture = fileURLToPath(new URL('./fixtures/profile-app.mjs', import.meta.url));
 const cli = fileURLToPath(new URL('../bin/va.js', import.meta.url));
 
-test('two Electron profiles keep separate native sessions, work stages and reply bubbles', {timeout: 75000}, async t => {
+test('one host shares a session and directs two independent Electron avatars with separate replies', {timeout: 75000}, async t => {
   const base = await mkdtemp(join(tmpdir(), 'va-team-'));
   const env = { ...process.env, APPDATA: base, VA_START_CWD: base, CODEX_HOME: base, CLAUDE_CONFIG_DIR: base };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -38,11 +38,11 @@ test('two Electron profiles keep separate native sessions, work stages and reply
     } while (Date.now() < end);
     throw Error('Unmet check: ' + check);
   }
-  for (const provider of ['codex', 'claude']) {
+  for (const provider of ['codex', 'claude', 'codex']) {
     const profile = provider + randomUUID().slice(0, 8);
     const id = randomUUID();
     const folder = join(base, provider === 'codex' ? 'sessions' : 'projects');
-    await mkdir(folder);
+    await mkdir(folder, { recursive: true });
     const path = join(folder, id + '.jsonl');
     await writeFile(path, '');
     const run = async (...args) => JSON.parse((await promisify(execFile)(process.execPath,
@@ -64,7 +64,7 @@ test('two Electron profiles keep separate native sessions, work stages and reply
     await run('chat-bind', id);
     roles.push({ profile, id, status, run, append: data => appendFile(path, JSON.stringify(data) + '\n') });
   }
-  const [a,b] = roles;
+  const [a,b,c] = roles;
   const queue = join(base, 'VA Desktop', 'speech-queue');
   const microphones = [], heard = [];
   const listener = createAgentVoice({
@@ -120,9 +120,19 @@ test('two Electron profiles keep separate native sessions, work stages and reply
   const script = join(base, 'mock.mjs');
   await writeFile(script, `
     import { readFileSync } from 'node:fs';
-    const { sessionId, message } = JSON.parse(readFileSync(0, 'utf8'));
-    const reply = message.startsWith('[VA voice @') ? 'Voice from Ray' :
-      message.includes('Worker reply') ? 'Lead summary' : message.includes('review plan') ? 'Worker reply' : 'Direct reply';
+    const { sessionId, message, prompt } = JSON.parse(readFileSync(0, 'utf8'));
+    if (message.includes('assigned question') || message.includes('second task') || message.includes('react to Ray')) {
+      const reply = message.includes('react to Ray')
+        ? (prompt.includes('Resumed existing-child') ? 'Sam heard Ray in ' + sessionId : 'No context')
+        : sessionId ? 'Resumed ' + sessionId : 'First turn';
+      process.stdout.write(JSON.stringify({ reply, sessionId: sessionId ?? 'child-created' }));
+      process.exit(0);
+    }
+    const reply = message.includes('Hello') ? 'Voice from Ray' : prompt.includes('"turns"') ? JSON.stringify({turns:[
+      { role: 'Ray', text: 'Meet me in the forest.', action: 'wave' },
+      { role: 'Luna', text: 'I can see your lantern.', expression: 'smile' },
+      ...(message.includes('剧场') ? [{ role: 'Ray', text: 'Follow me!' }] : []),
+    ]}) : 'Direct reply';
     process.stdout.write(JSON.stringify({ reply, sessionId }));
   `);
   for (const role of roles) {
@@ -130,46 +140,128 @@ test('two Electron profiles keep separate native sessions, work stages and reply
       provider: 'custom', speakReplies: false, custom: { command: process.execPath, args: [script] },
     } }));
     await role.run('chat-bind', 'test-' + role.profile);
-    await role.run('config', 'set', 'desktop', '{"teamEnabled":true}');
   }
-  const roster = await a.run('team', 'list');
-  assert.ok(roster.members.find(item => item.id === b.profile)?.ready);
-  assert.match((await a.run('prompt')).prompt, /team assign/);
-  const { task } = await a.run('team', 'assign', 'plan', b.profile, 'review plan');
-  assert.equal(task.state, 'running');
-  const progress = async id => (await a.run('team', 'status', id)).task;
-  await until(async () => (await progress(task.id)).state !== 'running');
-  assert.deepEqual((await progress(task.id)).steps.map(step => step.reply), ['Worker reply', 'Lead summary']);
-  const direct = await a.run('chat', '问问' + b.profile + '，进展如何');
-  await until(async () => (await progress(direct.task.id)).state !== 'running');
-  assert.equal((await progress(direct.task.id)).steps[0].reply, 'Direct reply');
-  const client = new Client({ name: 'team-test', version: '1.0.0' });
-  try {
-    await client.connect(new StdioClientTransport({ command: process.execPath,
-      args: [cli, '--profile', a.profile, 'mcp'], env, stderr: 'ignore' }));
-    const call = async (name, args) => {
-      const result = await client.callTool({ name, arguments: args });
-      assert.ok(!result.isError, result.content[0].text);
-      return JSON.parse(result.content[0].text);
-    };
-    assert.equal((await call('va_team_list', {})).current, a.profile);
-    const mcp = await call('va_team_start', { mode: 'discuss', message: 'review plan', members: [{id: b.profile}], collect: true });
-    await until(async () => (await call('va_team_status', {id: mcp.task.id})).task.state !== 'running');
-    const result = (await call('va_team_status', {})).task;
-    assert.equal(result.steps.length, 1);
-    assert.equal(result.steps[0].reply, 'Worker reply');
-  } finally { await client.close(); }
-  await b.run('config', 'set', 'desktop', '{"teamEnabled":false}');
-  assert.equal((await a.run('team', 'list')).members.find(item => item.id === b.profile).ready, false);
   await b.run('config', 'set', 'character', '{"name":"Ray"}');
-  await b.run('chat-bind', 'test-' + a.profile);
+  assert.doesNotMatch((await a.run('prompt')).prompt, /team assign/);
+  assert.equal((await a.run('config', 'run', 'group-status')).members.length, 1);
+  const client = new Client({ name: 'team-test', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath,
+    args: [cli, '--profile', a.profile, 'mcp'], env, stderr: 'ignore' }));
+  t.after(() => client.close());
+  const call = async (name, args = {}) => {
+    const result = await client.callTool({ name, arguments: args });
+    assert.ok(!result.isError, result.content[0].text);
+    return JSON.parse(result.content[0].text);
+  };
+  const joined = await call('va_config_run', { operation: 'group-join', parameters: { id: b.profile } });
+  assert.equal(joined.host, a.profile);
+  assert.equal((await b.run('chat-status')).groupHost, a.profile);
+  assert.equal((await b.run('chat-status')).integration.mode, 'off');
+  assert.equal((await call('va_profile_list')).current, a.profile);
+  assert.equal((await call('va_config_get', { profile: b.profile, section: 'agent' })).groupHost, a.profile);
+  assert.equal((await call('va_doctor', { profile: b.profile })).target.host, a.profile);
+  const concurrent = await Promise.all([a, b, c].map(({profile}) => call('va_status', { profile })));
+  assert.deepEqual(concurrent.map(s => s.profile), roles.map(r => r.profile));
+  assert.equal((await call('va_status')).profile, a.profile);
+  assert.equal((await call('va_config_run', {profile:b.profile, operation:'profile-list', parameters:{}})).current, b.profile);
+  const active = await call('va_profile_open', { id: b.profile, settings: false });
+  assert.equal(active.id, b.profile);
   const peer = id => request({ type: 'status', voice: true }, id);
   const { voice, character } = await peer(b.profile);
   assert.equal(character, 'Ray');
   assert.ok(voice.session);
   assert.equal(voice.session, (await peer(a.profile)).voice.session);
-  const address = { id: b.profile, name: character, session: voice.session };
-  await request({ type: 'voice-turn', address, turn: randomUUID(), text: 'Hello' }, b.profile);
+  const address = { id: b.profile, name: character, session: voice.session, owner: a.profile, named: true };
+  await request({ type: 'voice-turn', address, turn: randomUUID(), text: 'Hello' }, a.profile);
   await until(async () => (await b.status()).speech === 'Voice from Ray');
   assert.notEqual((await a.status()).speech, 'Voice from Ray');
+  await until(async () => !(await a.run('config', 'run', 'group-status')).active);
+  await a.run('chat-bind', 'switched-session');
+  assert.notEqual((await peer(b.profile)).voice.session, voice.session);
+  assert.equal((await peer(b.profile)).voice.session, (await peer(a.profile)).voice.session);
+  await a.run('config', 'set', 'character', '{"name":"Luna"}');
+  const groupStatus = () => a.run('config', 'run', 'group-status');
+  assert.deepEqual((await groupStatus()).members.map(m => m.name).sort(), ['Luna', 'Ray']);
+  const details = await a.run('config', 'run', 'group-status', '{"details":true}');
+  assert.ok(details.members.every(m => m.actions.includes('wave') && typeof m.persona === 'string'));
+  const solo = await a.run('chat', 'Ray, Hello');
+  assert.equal(solo.mode, 'solo');
+  assert.deepEqual(solo.turns.map(turn => turn.role), [b.profile]);
+  assert.equal(solo.sessionId, 'switched-session');
+  await until(async () => (await b.status()).speech === 'Voice from Ray');
+  await a.run('config', 'run', 'group-stop');
+  const chat = await a.run('chat', '你们觉得去哪里玩？', '--speak');
+  assert.equal(chat.mode, 'group');
+  assert.deepEqual(chat.turns.map(line => line.role), [b.profile, a.profile]);
+  await until(async () => (await b.status()).speech === 'Meet me in the forest.');
+  await until(async () => (await a.status()).speech === 'I can see your lantern.');
+  await until(async () => !(await groupStatus()).active);
+  const playback = (await readFile(join(base, 'logs', 'va.log'), 'utf8')).trim().split('\n').slice(events.length)
+    .map(line => JSON.parse(line)).filter(e => e.event === 'speech.first_playback');
+  assert.equal(playback.length, 2);
+  assert.notEqual(playback[0].pid, playback[1].pid);
+  const scene = await a.run('chat', '剧场，演一个森林探险的故事');
+  assert.equal(scene.mode, 'theater');
+  assert.equal(scene.turns.length, 3);
+  await until(async () => (await b.status()).speech === 'Meet me in the forest.');
+  assert.ok((await b.run('config', 'run', 'group-stop')).stopped);
+  await until(async () => !(await groupStatus()).active);
+  assert.equal((await b.status()).speech, null);
+  const scripted = await a.run('config', 'run', 'group-play', JSON.stringify({
+    mode: 'theater', turns: [{ role: a.profile, text: 'Where are you?' }, { role: b.profile, text: 'Over here!' }],
+  }));
+  assert.deepEqual(scripted.turns.map(line => line.role), [a.profile, b.profile]);
+  await until(async () => (await a.status()).speech === 'Where are you?');
+  await b.run('config', 'run', 'group-stop');
+  const assign = agent => a.run('config', 'run', 'group-assign', JSON.stringify({ id: b.profile, agent }));
+  const direct = instruction => a.run('config', 'run', 'group-direct', JSON.stringify({
+    orders: [{ role: b.profile, instruction }], speak: false,
+  }));
+  await assert.rejects(assign({ provider: 'custom', sessionId: 'switched-session' }));
+  assert.equal((await assign({ provider: 'custom', newSession: true })).agent.pending, true);
+  assert.equal((await call('va_config_get', {profile:b.profile, section:'agent'})).groupAgent.pending, true);
+  assert.equal((await direct('assigned question')).turns[0].text, 'First turn');
+  await until(async () => (await b.status()).speech === 'First turn');
+  await a.run('config', 'run', 'group-stop');
+  assert.equal((await groupStatus()).members.find(m => m.id === b.profile).agent.sessionId, 'child-created');
+  assert.equal((await a.run('chat', 'Ray, second task')).turns[0].text, 'Resumed child-created');
+  await a.run('config', 'run', 'group-stop');
+  await assign({ provider: 'custom', sessionId: 'existing-child' });
+  assert.equal((await direct('second task')).turns[0].text, 'Resumed existing-child');
+  await until(async () => (await b.status()).speech === 'Resumed existing-child');
+  await a.run('config', 'run', 'group-stop');
+  assert.equal((await a.run('chat-status')).sessionId, 'switched-session');
+  const originalName = (await call('va_config_get', { profile: c.profile, section: 'character' })).name;
+  assert.notEqual(originalName, 'Sam');
+  await call('va_config_set', { profile: c.profile, section: 'character', patch: { name: 'Sam' } });
+  assert.equal((await call('va_config_get', { profile: c.profile, section: 'character' })).name, 'Sam');
+  assert.equal((await call('va_config_get', { section: 'character' })).name, 'Luna');
+  const assignSam = sessionId => a.run('config', 'run', 'group-assign', JSON.stringify({
+    id: c.profile, agent: { provider: 'custom', sessionId }, avatar: { id: 'va-cover' },
+  }));
+  await assert.rejects(assignSam('existing-child'));
+  await call('va_group_assign', { profile:a.profile, id:c.profile, agent:{provider:'custom',sessionId:'sam-session'}, avatar:{id:'va-cover'} });
+  const config = await call('va_config_get', { profile:c.profile, section:'agent' });
+  assert.equal(config.groupAgent.sessionId, 'sam-session');
+  assert.equal(config.groupHost, a.profile);
+  assert.equal((await call('va_doctor', {profile:c.profile})).target.sessionId, 'sam-session');
+  const roster = await call('va_group_status', { details: true });
+  assert.equal(roster.members.find(m => m.id === c.profile).host, a.profile);
+  const directed = await call('va_group_direct', {
+    orders: [{ role: b.profile, instruction: 'second task' }, { role: c.profile, instruction: 'react to Ray' }],
+  });
+  assert.deepEqual(directed.turns.map(turn => turn.text), ['Resumed existing-child', 'Sam heard Ray in sam-session']);
+  await until(async () => (await b.status()).speech === 'Resumed existing-child');
+  await until(async () => (await c.status()).speech === 'Sam heard Ray in sam-session');
+  await until(async () => !(await groupStatus()).active);
+  const lastPlayback = (await readFile(join(base, 'logs', 'va.log'), 'utf8')).trim().split('\n')
+    .map(line => JSON.parse(line)).filter(e => e.event === 'speech.first_playback').slice(-2);
+  assert.notEqual(lastPlayback[0].pid, lastPlayback[1].pid);
+  await call('va_group_leave', { id:c.profile });
+  await a.run('config', 'run', 'group-leave', JSON.stringify({ id: b.profile }));
+  assert.equal((await b.run('chat-status')).groupHost, undefined);
+  assert.equal((await b.run('chat-status')).integration.mode, 'off');
+  assert.deepEqual((await groupStatus()).members.map(m => m.name), ['Luna']);
+  await b.run('integration', 'local');
+  assert.equal((await b.run('chat-status')).sessionId, 'test-' + b.profile);
 });

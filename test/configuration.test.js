@@ -189,7 +189,7 @@ test('agent updates preserve inactive channels and store the role prompt apart f
     language: { baseUrl: 'https://old.example.invalid/v1', apiKey: 'fixture-secret', model: 'text' },
   };
   const value = {
-    localAgent: { codex: { model: 'new' }, allowMultipleSessions: true },
+    localAgent: { codex: { model: 'new' } },
     channels: { openclaw: { target: 'other', channel: 'telegram' } },
     doubaoClient: { autoActions: false },
   };
@@ -197,8 +197,8 @@ test('agent updates preserve inactive channels and store the role prompt apart f
   assert.equal(next.mode, 'local');
   assert.equal(next.localAgent.codex.command, 'codex');
   assert.equal(next.localAgent.codex.model, 'new');
-  assert.equal(agentConfigSnapshot(before).localAgent.allowMultipleSessions, false);
-  assert.equal(agentConfigSnapshot(next).localAgent.allowMultipleSessions, true);
+  assert.equal(agentConfigSnapshot(before).localAgent.allowMultipleSessions, undefined);
+  assert.equal(agentConfigSnapshot(next).localAgent.allowMultipleSessions, undefined);
   assert.equal(next.channels.astrbot.target, 'test');
   assert.equal(next.channels.openclaw.channel, 'telegram');
   assert.equal(legacyAgentPrompt(before), '原来的指令');

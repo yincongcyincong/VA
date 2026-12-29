@@ -53,13 +53,17 @@ VA 是运行在 macOS 和 Windows 上的 3D 桌面角色应用。Agent 可以通
 
 ## 配置与会话
 
-用户说「绑定VA」或要求绑定当前 Codex 会话时，直接运行 `./bin/va.js chat-bind-current --json`。默认替换原绑定，开启 `agent.localAgent.allowMultipleSessions` 时才保留其他绑定。确认结果返回 Codex 会话 ID 后，只在当前聊天回复「绑定成功。」
+用户说「绑定VA」或要求绑定当前 Codex 会话时，直接运行 `./bin/va.js chat-bind-current --json`。新绑定替换原绑定，历史记录保留。确认结果返回 Codex 会话 ID 后，只在当前聊天回复「绑定成功。」
 
 ```bash
 ./bin/va.js config list --json
 ./bin/va.js config get character --json
 ./bin/va.js config run chat-sessions --json
 ```
+
+主角色绑定一次。用 `va config run group-join '{"id":"小雪"}'` 添加跟随当前会话的角色，`group-status` 查询成员，`group-leave` 移出角色。纯共享会话用 `group-play` 播放台词。
+
+主会话调度时先查 `va config run group-status --json`。仅在用户要求分配独立角色时用 `va config run group-assign '{"id":"ray","agent":{"provider":"claude","newSession":true}}'`。续接用 sessionId 替代 newSession。支持用 avatar.id 或 avatar.path 指定 3D 模型。已有分配直接复用。若受邀成员里有 agent，用 `va config run group-direct '{"orders":[{"role":"ray","instruction":"介绍一下你的建议"}]}'`。给独立角色填 instruction，共享角色填 text，按发言顺序排列。不要向主会话自身发请求或重复朗读结果。MCP 可直接用 `va_profile_list`、`va_group_status`、`va_group_join`、`va_group_assign`、`va_group_direct`、`va_group_play`、`va_group_stop`、`va_group_leave`。组队工具的顶层 `profile` 选主角色，配置和表演工具的顶层 `profile` 选目标角色。通过 `va_config_get` 读取成员的 `agent`，有 `groupHost` 时保留现有接入，`groupAgent.pending` 表示首次发言才创建子会话。
 
 修改前读取当前配置，并只提交用户要求更新的字段。MCP 对应 `va_config_get`、`va_config_set` 和 `va_config_run`。统一角色 Prompt 在「桌面角色」的输入框里，可用 `config set character` 的 `prompt` 字段更新。
 

@@ -33,6 +33,7 @@
       <button type="button" role="tab" data-choice="senses" id="tab-senses" aria-controls="panel-senses" aria-selected="false" tabindex="-1">屏幕与音乐</button>
       <button type="button" role="tab" data-choice="voice" id="tab-voice" aria-controls="panel-voice" aria-selected="false" tabindex="-1">语音</button>
       <button type="button" role="tab" data-choice="agent" id="tab-agent" aria-controls="panel-agent" aria-selected="false" tabindex="-1">智能体接入</button>
+      <button type="button" role="tab" data-choice="alerts" id="tab-alerts" aria-controls="panel-alerts" aria-selected="false" tabindex="-1">Agent 提醒</button>
     </nav>
 
     <section id="panel-avatar" class="panel" role="tabpanel" aria-labelledby="tab-avatar">
@@ -55,12 +56,6 @@
       </div>
       <div class="card settings-grid">
         <h2>外观与操作</h2>
-        <label class="toggle"><input type="checkbox" id="show-activity">在角色名旁显示 Agent 工作状态和动作</label>
-        <label class="toggle"><input type="checkbox" id="quiet-meetings">其他应用使用麦克风或会议软件在前台时不出声</label>
-        <label class="toggle"><input type="checkbox" id="quiet-focused">在编辑器或终端里打字时只显示气泡</label>
-        <label class="toggle"><input type="checkbox" id="announce-waiting">Agent 等你确认时语音提醒</label>
-        <label class="toggle"><input type="checkbox" id="merge-announcements">3 秒内完成的会话合并成一句</label>
-        <label class="toggle"><input type="checkbox" id="outcome-first">要求 Agent 回复首句写结果</label>
         <fieldset class="plain">
           <legend>界面主题</legend>
           <div id="theme" class="choices theme-choices" role="group" aria-label="界面主题"></div>
@@ -85,20 +80,6 @@
           <p id="role-prompt-status" class="feedback" role="status"></p>
         </div>
       </form>
-      <div class="card settings-grid">
-        <div class="section-head">
-          <h2>多角色同屏</h2>
-          <button type="button" id="profile-refresh">刷新列表</button>
-        </div>
-        <p id="profile-current"></p>
-        <form class="row" id="profile-form">
-          <label>角色编号 <input id="profile-id" maxlength="24" autocomplete="off" required placeholder="例如 小雪"></label>
-          <button type="submit" class="primary">创建或打开</button>
-        </form>
-        <p>各角色独立保存模型、音色、位置与会话。打开后在新窗口选择模型并绑定 Agent，退出后可从这里再次打开。</p>
-        <div id="profile-list" class="settings-grid"></div>
-        <p id="profile-feedback" class="feedback" role="status"></p>
-      </div>
     </section>
 
     <section id="panel-models" class="panel" role="tabpanel" aria-labelledby="tab-models" hidden>
@@ -319,6 +300,10 @@
           <button id="config-file" type="button">打开配置文件…</button>
         </div>
       </div>
+      <div class="card settings-grid" id="shared-panel" hidden>
+        <p id="shared-host"></p>
+        <div class="row"><button type="button" id="shared-leave">退出共享会话</button></div>
+      </div>
       <nav id="mode" class="tabs secondary" role="tablist" aria-label="接入方式">
         <button type="button" role="tab" data-choice="local" aria-selected="false">本地 Agent</button>
         <button type="button" role="tab" data-choice="doubao-client" aria-selected="false">豆包客户端</button>
@@ -353,32 +338,69 @@
               <option value="full">完整朗读</option>
             </select>
           </label>
-          <label class="toggle"><input name="multiple" type="checkbox"> 允许多会话绑定</label>
           <div class="end"><button type="submit">保存 Agent</button></div>
         </form>
         <form id="binding" class="row binding">
           <label>会话 ID <input name="session" type="text" maxlength="160" required spellcheck="false" autocomplete="off"></label>
           <button type="submit">绑定会话</button>
         </form>
-        <p>默认只绑定当前会话。开启多会话后，绑定新会话会保留之前的监听。VA 发出的消息只进入当前发送目标。</p>
+        <p>每次只绑定一个会话。切换会话时，加入的角色会一起切换，历史记录仍可重新绑定。</p>
         <p id="antigravity-binding-help" hidden>首次使用请在终端运行 <code>agy</code> 登录。用 <code>agy conversations list --limit 0</code> 查询会话 ID。退出终端里的同一会话后再绑定，VA 会先验证会话能否续接。</p>
         <div id="deepseek-role" class="row" hidden>
           <button id="deepseek-install-role" type="button" disabled>同步角色能力</button>
           <p>首次同步后重启 DeepSeek Harness。之后会话会自动读取 VA 的角色设定和当前模型支持的动作。</p>
         </div>
         <div class="section-head">
-          <h2>多角色协作</h2>
-          <button type="button" id="team-refresh">刷新队友</button>
+          <h2>多角色互动</h2>
+          <button type="button" id="group-refresh">刷新成员</button>
         </div>
-        <label class="toggle"><input type="checkbox" id="team-enabled">允许此角色收发协作任务</label>
-        <p>仅与本机已开启协作的角色共享任务和相关回复。各自绑定的 Agent 可能使用云端模型。请为每个角色绑定不同的会话。</p>
-        <div class="settings-grid" id="team-panel" hidden>
-          <p>通过语音或 va chat 说「问问银月，方案有什么风险」或「让银月负责审查，宋玉负责测试」。</p>
-          <p id="team-members"></p>
-          <div id="team-result" class="settings-grid" aria-live="polite"></div>
-          <button type="button" id="team-stop" hidden>停止协作</button>
-          <p id="team-feedback" class="feedback" role="status"></p>
+        <div class="row">
+          <label for="group-mode">互动模式</label>
+          <select id="group-mode" disabled>
+            <option value="auto">自动判断</option>
+            <option value="group">群聊</option>
+            <option value="theater">剧场</option>
+            <option value="off">不参与</option>
+          </select>
+          <button type="button" id="group-stop" hidden>停止互动</button>
         </div>
+        <p id="group-members" aria-live="polite"></p>
+        <p>主角色统一接收消息和麦克风输入。共享角色由主会话生成台词，独立角色用自己的 Agent 会话接话。加入时会关闭角色原来的接入，保留历史记录。</p>
+        <form class="form-grid" id="profile-form">
+          <label>选择角色 <select id="profile-select"><option value="">新建角色</option></select></label>
+          <label>角色编号 <input id="profile-id" maxlength="24" autocomplete="off" required placeholder="例如 小雪"></label>
+          <label class="wide">3D 模型<select id="profile-avatar"><option value="">保留角色原有模型</option></select></label>
+          <label class="wide">会话方式
+            <select id="profile-route">
+              <option value="shared">共享主会话</option>
+              <option value="new">新建独立子会话</option>
+              <option value="resume">绑定已有子会话</option>
+            </select>
+          </label>
+          <div class="form-grid wide" id="profile-agent" hidden>
+            <label>子会话 Agent
+              <select id="profile-provider">
+                <option value="codex">Codex</option>
+                <option value="claude">Claude Code</option>
+                <option value="deepseekharness">DeepSeek Harness</option>
+                <option value="omp">OMP</option>
+                <option value="antigravity">Antigravity</option>
+                <option value="custom">自定义 Agent</option>
+              </select>
+            </label>
+            <label>Agent 模型（可选）<input id="profile-model" maxlength="200" autocomplete="off"></label>
+            <label class="wide">会话 ID<input id="profile-session" maxlength="160" required spellcheck="false" autocomplete="off"></label>
+            <label class="wide">工作目录（可选）<input id="profile-directory" maxlength="4096" autocomplete="off"></label>
+            <p class="wide">首次发言时连接子会话。任务和本轮最近 4 句对白会发给它，回复按顺序播放。</p>
+          </div>
+          <div class="row wide">
+            <button type="submit" class="primary">添加到当前会话</button>
+            <button type="button" id="profile-reopen" hidden>按上次配置打开</button>
+          </div>
+        </form>
+        <div id="profile-list" class="settings-grid"></div>
+        <p id="profile-feedback" class="feedback" role="status"></p>
+        <p>互动时会把参与者的人设发给当前 Agent。试试「你们觉得晚饭吃什么」或「大家演一段森林探险」。</p>
       </div>
       <section id="agent-voice-panel" class="card settings-grid" hidden>
         <h2>向 Agent 说话</h2>
@@ -452,6 +474,50 @@
       </form>
 
       <p id="chat-status" class="feedback" role="status"></p>
+    </section>
+
+    <section id="panel-alerts" class="panel" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+      <section class="card alert-rules">
+        <h2>状态与播报</h2>
+        <div class="alert-rule">
+          <div>
+            <label for="show-activity">工作状态</label>
+            <p id="show-activity-hint">在角色名旁显示 Agent 的工作进度，角色会配合做动作。</p>
+          </div>
+          <select id="show-activity" data-setting="showAgentActivity" aria-describedby="show-activity-hint" disabled></select>
+        </div>
+        <div class="alert-rule">
+          <div>
+            <label for="announce-waiting">等待确认提醒</label>
+            <p id="announce-waiting-hint">Agent 需要你审批或回答时，语音提醒一次。</p>
+          </div>
+          <select id="announce-waiting" data-setting="announceWaiting" aria-describedby="announce-waiting-hint" disabled></select>
+        </div>
+        <div class="alert-rule">
+          <div>
+            <label for="outcome-first">首句说明结果</label>
+            <p id="outcome-first-hint">在角色提示词中要求 Agent 先说结果，再补充细节。</p>
+          </div>
+          <select id="outcome-first" data-setting="outcomeFirst" aria-describedby="outcome-first-hint" disabled></select>
+        </div>
+      </section>
+      <section class="card alert-rules">
+        <h2>免打扰</h2>
+        <div class="alert-rule">
+          <div>
+            <label for="quiet-meetings">会议静音</label>
+            <p id="quiet-meetings-hint">其他应用使用麦克风或会议软件在前台时，只显示气泡。</p>
+          </div>
+          <select id="quiet-meetings" data-setting="quietInMeetings" aria-describedby="quiet-meetings-hint" disabled></select>
+        </div>
+        <div class="alert-rule">
+          <div>
+            <label for="quiet-focused">专注时静音</label>
+            <p id="quiet-focused-hint">在编辑器或终端中操作时暂停普通播报，仍可收到确认提醒。</p>
+          </div>
+          <select id="quiet-focused" data-setting="quietWhileFocused" aria-describedby="quiet-focused-hint" disabled></select>
+        </div>
+      </section>
     </section>
 
     <p id="status" class="feedback global-status" role="status"></p>

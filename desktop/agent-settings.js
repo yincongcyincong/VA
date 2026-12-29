@@ -35,7 +35,7 @@ export function removeLegacyAgentPrompts(config) {
 
 export function normalizeAgentConfig(config) {
   const { apiProfiles, apiProfileId, language, vision, doubao, localAgent, prompt, ...rest } = config ?? {};
-  const { prompt: _oldPrompt, ...local } = localAgent ?? {};
+  const { prompt: _oldPrompt, allowMultipleSessions: _legacy, ...local } = localAgent ?? {};
   return { ...rest, mode: integrationMode(config), localAgent: local };
 }
 
@@ -64,8 +64,8 @@ export function localAgentTargetChanged(previous, next) {
 }
 
 export function agentConfigSnapshot(config, mode = integrationMode(config), prompt = '') {
-  const { provider = '', cwd = '', speakReplies = false, replyNarration = 'brief', allowMultipleSessions, ...profiles } = config.localAgent ?? {};
-  const localAgent = { provider, cwd, speakReplies, replyNarration, allowMultipleSessions: allowMultipleSessions === true };
+  const { provider = '', cwd = '', speakReplies = false, replyNarration = 'brief', ...profiles } = config.localAgent ?? {};
+  const localAgent = { provider, cwd, speakReplies, replyNarration };
   for (const key of ['codex', 'claude', 'deepseekharness', 'omp', 'antigravity', 'custom']) {
     const profile = profiles[key];
     if (profile) localAgent[key] = { command: profile.command, model: profile.model, argumentCount: profile.args?.length };
@@ -77,6 +77,13 @@ export function agentConfigSnapshot(config, mode = integrationMode(config), prom
   }));
   return {
     mode, prompt, localAgent, channels,
+    ...(mode === 'off' && config.groupHost && {
+      groupHost: config.groupHost,
+      ...(config.groupAgent && { groupAgent: {
+        provider: config.groupAgent.provider, cwd: config.groupAgent.cwd, model: config.groupAgent.model,
+        sessionId: config.groupAgent.sessionId, pending: !config.groupAgent.sessionId,
+      } }),
+    }),
     doubaoClient: { autoActions: (captions?.autoActions ?? captions?.autoDance) !== false,
       listenForActions: (captions?.listenForActions ?? captions?.listenForDance) === true },
   };

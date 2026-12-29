@@ -72,8 +72,7 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   const { tools } = await client.listTools();
   assert.ok(tools.some(tool => tool.name === 'va_actions' && tool.annotations?.readOnlyHint));
   assert.ok(tools.some(tool => tool.name === 'va_observe'));
-  for (const name of ['va_team_list', 'va_team_status', 'va_team_start', 'va_team_cancel'])
-    assert.ok(tools.some(tool => tool.name === name));
+  assert.ok(!tools.some(tool => tool.name.startsWith('va_team_')));
   assert.ok(tools.some(tool => tool.name === 'va_doctor' && tool.annotations?.readOnlyHint));
   assert.ok(tools.some(tool => tool.name === 'va_camera' && tool.inputSchema.properties.question));
   const selfie = tools.find(tool => tool.name === 'va_selfie').inputSchema.properties;
@@ -83,11 +82,28 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   }
   if (process.platform === 'win32') assert.ok(tools.some(tool => tool.name === 'va_voice_recognition_status' && tool.annotations.readOnlyHint));
   const call = async (name, args) => client.callTool({ name, arguments: args });
+  for (const tool of tools.filter(tool => tool.name !== 'va_config_list')) {
+    assert.equal(tool.inputSchema.properties.profile.type, 'string', tool.name);
+    assert.ok(!tool.inputSchema.required?.includes('profile'));
+  }
+  for (const operation of ['profile_list','profile_open','profile_close','group_status','group_join','group_leave',
+    'group_assign','group_direct','group_play','group_chat','group_stop'])
+    assert.ok(tools.some(t => t.name === 'va_' + operation), operation);
+  assert.ok(tools.find(t => t.name === 'va_group_assign').inputSchema.properties.agent.properties.sessionId);
+  assert.ok(tools.find(t => t.name === 'va_group_direct').inputSchema.properties.orders.items);
+  const single = JSON.parse((await call('va_config_list', { operation: 'group-assign' })).content[0].text);
+  assert.deepEqual(Object.keys(single.operations), ['group-assign']);
+  assert.deepEqual(single.sections, {});
+  for (const [tool, args] of [['va_status', { profile: '../wrong' }],
+    ['va_group_assign', { id:'ray', agent:{provider:'codex',newSession:true,sessionId:'id'} }],
+    ['va_group_direct', { orders:[{role:'ray',instruction:'hello',text:'hello'}] }]]) {
+    assert.equal((await call(tool,args)).isError,true);
+  }
   const config = await call('va_config_list', {});
   const catalog = JSON.parse(config.content[0].text);
   assert.ok(catalog.sections.agent.input.properties.localAgent.properties.antigravity.properties.command);
   assert.equal(catalog.operations['chat-sessions'].description.includes('Agent'), true);
-  for (const operation of ['chat-bind-current', 'agent-voice-status', 'agent-voice-start', 'agent-voice-stop', 'deepseek-install-role',
+  for (const operation of ['group-join', 'group-leave', 'group-play', 'chat-bind-current', 'agent-voice-status', 'agent-voice-start', 'agent-voice-stop', 'deepseek-install-role',
     'model-preview', 'doubao-client-open', 'doubao-client-read', 'permissions-status', 'permissions-open',
     'system-captions-status', 'system-captions-start', 'system-captions-stop']) {
     assert.ok(Object.hasOwn(catalog.operations, operation));
@@ -97,7 +113,7 @@ test('VA MCP initializes over stdio and returns schema errors as tool results', 
   assert.equal(JSON.parse(badSection.content[0].text).code, 'CONFIG_COMMAND');
   for (const [name, args] of [
     ['va_config_set', { section: 'desktop', patch: { scale: 1 } }],
-    ['va_team_start', { mode: 'assign', message: 'plan', members: [{ id: 'test' }] }],
+    ['va_config_run', { operation: 'group-join', parameters: { id: '' } }],
     ['va_config_run', { operation: 'chat-open-session', parameters: { ref: '' } }],
     ['va_config_run', { operation: 'model-preview', parameters: { id: 'va-cover', path: '/tmp/avatar.vrm' } }],
     ['va_config_run', { operation: 'chat-bind-current', parameters: { id: 'another-project' } }],
