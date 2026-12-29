@@ -4,6 +4,7 @@ import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { createAgentVoice } from '../desktop/agent-voice.js';
+import { groupStopRequest } from '../desktop/group-chat.js';
 import { ControlError } from '../lib/control.js';
 
 function fixture(t, send, options = {}) {
@@ -50,6 +51,91 @@ test('a microphone ignores its scene partner but accepts a new instruction durin
   mic.emitLine({ type: 'user-input', text: '等一下换个故事' });
   assert.equal(interrupt.mock.callCount(), 1);
   assert.deepEqual(sent, ['等一下换个故事']);
+});
+
+test('late, joined and slightly mistranscribed actor lines never trigger wake, stop or a new agent turn', async t => {
+  const sent = [], interrupt = t.mock.fn();
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt, hasPendingSpeech: () => true,
+    stopGroup: groupStopRequest,
+  });
+  voice.start({ sessionId: 'bound' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  voice.setPeerLine('小蝶，我们去森林里找小兔吧。');
+  mic.emitLine({ type:'user-partial', text:'小碟' });
+  voice.setPeerLine();
+  voice.setPeerLine('好的，大家都停下！');
+  mic.emitLine({ type:'user-input', text:'小碟我们去森林找小兔吧' });
+  mic.emitLine({ type:'user-input', text:'找小兔吧好的大家' });
+  voice.setPeerLine();
+  voice.setPlayback(true, '先看看地图。');
+  mic.emitLine({ type:'user-input', text:'大家都停下' });
+  mic.emitLine({ type:'user-partial', text:'都停下先看看地图' });
+  voice.setPlayback(false);
+  voice.setPeerLine('看见那条河了吗？');
+  mic.emitLine({ type:'user-input', text:'看看地图看见那条河了吗' });
+  assert.equal(interrupt.mock.callCount(), 0);
+  assert.deepEqual(sent, []);
+  mic.emitLine({ type:'user-input', text:'换个故事，讲讲海边吧' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, ['换个故事，讲讲海边吧']);
+});
+
+test('peer wake echoes expire and never consume an unrelated user stop', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 12000 });
+  const interrupt = t.mock.fn(), sent = [];
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt, hasPendingSpeech: () => true,
+    stopGroup: groupStopRequest,
+  });
+  voice.start({ sessionId: 'bound' }, {wakeName:'小蝶'});
+  const [mic] = children;
+  mic.emitLine({type:'ready'});
+  await setTimeout(0);
+  voice.setPeerLine('小蝶，讲个故事吧。');
+  voice.setPeerLine('大家都听一下。');
+  mic.emitLine({type:'user-input',text:'小碟'});
+  mic.emitLine({type:'user-input',text:'小蝶，讲个故事吧'});
+  assert.equal(interrupt.mock.callCount(), 0);
+  assert.equal(voice.state().awaitingCommand, false);
+  mic.emitLine({type:'user-input',text:'大家都停一下'});
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, []);
+  voice.setPeerLine();
+  t.mock.timers.tick(5001);
+  mic.emitLine({type:'user-input',text:'小蝶，讲个故事吧'});
+  assert.deepEqual(sent, ['讲个故事吧']);
+});
+
+test('a group stop bypasses name wake, discards unresolved input and never reaches an agent', async t => {
+  const interrupt = t.mock.fn();
+  const route = Promise.withResolvers();
+  const sent = [];
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt, hasPendingSpeech: () => true,
+    stopGroup: groupStopRequest, resolveAddress: () => route.promise,
+  });
+  voice.start({ sessionId: 'bound' }, { wakeName: '小蝶' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  voice.setPeerLine('别说了，我们走吧。');
+  mic.emitLine({ type: 'user-input', text: '别说了' });
+  assert.equal(interrupt.mock.callCount(), 0);
+  mic.emitLine({ type: 'user-input', text: '小蝶，接着讲' });
+  await setTimeout(0);
+  mic.emitLine({ type: 'user-partial', text: '都停下' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  mic.emitLine({ type: 'user-input', text: '都停下！' });
+  route.resolve({ text: '接着讲' });
+  await setTimeout(0);
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.equal(voice.state().interrupting, false);
+  assert.deepEqual(sent, []);
+  assert.equal(groupStopRequest('别停止群聊'), false);
+  assert.equal(groupStopRequest('大家都停一下。'), true);
 });
 
 test('barge-in filters echoed text, stops on a partial and only sends the final transcript', async t => {

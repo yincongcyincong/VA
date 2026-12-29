@@ -119,8 +119,12 @@ test('one host shares a session and directs two independent Electron avatars wit
   assert.equal((await b.run('chat-status')).sessionId, b.id);
   const script = join(base, 'mock.mjs');
   await writeFile(script, `
-    import { readFileSync } from 'node:fs';
+    import { readFileSync, writeFileSync } from 'node:fs';
     const { sessionId, message, prompt } = JSON.parse(readFileSync(0, 'utf8'));
+    if (message.includes('wait to be interrupted')) {
+      writeFileSync(${JSON.stringify(join(base, 'waiting'))}, 'started');
+      await new Promise(resolve => setTimeout(resolve, 20000));
+    }
     if (message.includes('assigned question') || message.includes('second task') || message.includes('react to Ray')) {
       const reply = message.includes('react to Ray')
         ? (prompt.includes('Resumed existing-child') ? 'Sam heard Ray in ' + sessionId : 'No context')
@@ -257,6 +261,17 @@ test('one host shares a session and directs two independent Electron avatars wit
   const lastPlayback = (await readFile(join(base, 'logs', 'va.log'), 'utf8')).trim().split('\n')
     .map(line => JSON.parse(line)).filter(e => e.event === 'speech.first_playback').slice(-2);
   assert.notEqual(lastPlayback[0].pid, lastPlayback[1].pid);
+  const pending = client.callTool({ name: 'va_group_direct', arguments: {
+    orders: [{ role: a.profile, text: 'I will start speaking while the others are still writing their lines.' },
+      { role: b.profile, instruction: 'second task' }, { role: c.profile, instruction: 'wait to be interrupted' }],
+  } });
+  await until(async () => (await readdir(base)).includes('waiting') && (await a.status()).speech?.startsWith('I will start'));
+  assert.equal((await groupStatus()).active.turn, 1);
+  assert.equal((await b.run('config', 'run', 'group-stop')).stopped, true);
+  assert.equal((await pending).isError, true);
+  await until(async () => !(await groupStatus()).active);
+  for (const role of roles) assert.equal((await role.status()).speech, null);
+  assert.deepEqual(await readdir(queue), []);
   await call('va_group_leave', { id:c.profile });
   await a.run('config', 'run', 'group-leave', JSON.stringify({ id: b.profile }));
   assert.equal((await b.run('chat-status')).groupHost, undefined);

@@ -40,7 +40,7 @@ import { createPresence } from './presence.js';
 import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
 import { createVoiceRouter, voiceMessage, voiceSession } from './voice-routing.js';
-import { createGroupChat, groupIntent } from './group-chat.js';
+import { createGroupChat, groupIntent, groupStopRequest } from './group-chat.js';
 import { matchWakeName } from './wake-name.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
 import { deepSeekNavigation } from './deepseek-navigation.js';
@@ -595,6 +595,25 @@ async function prepareReplySpeech(reply, signal) {
   }
 }
 
+async function prepareGroupSpeech(text, signal, speak) {
+  if (signal.aborted || changingModel || !await groupSpeech(speak)) return;
+  const key = activeVoiceKey();
+  const getVoice = pinVoice(key);
+  const config = await getVoice();
+  const style = performancePlan('idle').animation?.speechStyle ?? desktopSettings.speakingStyle;
+  const prefetch = new AbortController();
+  const stop = () => prefetch.abort();
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    for (const { spokenText } of speechSegments(text, text, config.provider)) {
+      if (signal.aborted || changingModel || activeVoiceKey() !== key) return;
+      if (spokenText) await synthesize(spokenText, { getVoice, style, prefetch });
+    }
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
 async function synthesize(text, job, sendPcm) {
   let pcmBytes = 0;
   const controller = job.prefetch ?? new AbortController();
@@ -648,7 +667,8 @@ async function synthesize(text, job, sendPcm) {
     }
     const voice = config?.systemVoice ?? defaultSystemVoice;
     const { audio, cached } = await speechCache.get(text, ['system', voice, rate, volume],
-      signal, () => systemSpeech(text, signal, { voice, ...prosody }));
+      signal, () => systemSpeech(text, signal, { voice, ...prosody }), job.prefetch);
+    if (job.prefetch) return;
     logger.write('info', 'speech.ready', { provider: 'system', cached });
     return transferAudio(audio, warning);
   } finally {
@@ -1492,7 +1512,7 @@ function windowsMotionProfiles() {
 }
 
 async function perform(command, {
-  selfie = false, source = 'manual', readAloud = true, scope, getVoice, replyLines, trace,
+  selfie = false, source = 'manual', readAloud = true, scope, getVoice, replyLines, trace, beforeSpeech,
 } = {}) {
   const { action = selfie ? 'pose' : 'idle', expression = selfie && command.action === undefined ? 'smile' : undefined,
     speech = '', wait = true } = command;
@@ -1550,8 +1570,13 @@ async function perform(command, {
       job.turn = new AbortController();
       job.releaseSpeech = await speechTurn(speechDirectory, job.turn.signal);
       job.turn.signal.throwIfAborted();
+      const utterance = spoken.join(' ');
+      if (beforeSpeech) {
+        await beforeSpeech(utterance);
+        job.turn.signal.throwIfAborted();
+      }
       voicePlayback = true;
-      agentVoice?.setPlayback(true, spoken.join(' '));
+      agentVoice?.setPlayback(true, utterance);
     } else if (trace) interactions.record(trace, 'subtitle');
     const timeout = ['local-agent', 'bot-chat'].includes(source) ? 120_000 : 80_000;
     const data = line ? {} : await renderer({ type: 'perform', plan, selfie }, timeout);
@@ -2422,14 +2447,12 @@ const group = createGroupChat({
     const result = await localAgent.send(message, { scenePrompt, sceneSignal, voiceTarget, sharedVoice: true, onDispatch });
     return result.reply;
   },
-  async prepare(text, signal, speak) {
-    if (await groupSpeech(speak)) await prepareReplySpeech(text, signal);
-  },
+  prepare: prepareGroupSpeech,
   cue(pid, text) {
     groupSpeaker = pid;
     agentVoice?.setPeerLine(pid ? text : undefined);
   },
-  async play(line, scope, signal, speak) {
+  async play(line, scope, signal, speak, beforeSpeech) {
     const readAloud = await groupSpeech(speak);
     if (activeSpeech) await activeSpeech.finished.catch(() => {});
     signal.throwIfAborted();
@@ -2440,7 +2463,7 @@ const group = createGroupChat({
     if (action && activeMotion?.scope === scope) await stopPerformance({ speech: false });
     signal.throwIfAborted();
     if (action && !activeMotion) void perform({ action, expression }, options).catch(reportAutomaticError);
-    await perform({ speech: line.text, expression }, { ...options, readAloud, replyLines: [line.text] });
+    await perform({ speech: line.text, expression }, { ...options, readAloud, replyLines: [line.text], beforeSpeech });
   },
   async interrupt(scope) {
     const motion = activeMotion?.scope === scope;
@@ -2832,7 +2855,7 @@ async function handle(command) {
     throw new ControlError('INVALID_REQUEST', '缺少 VA 命令。');
   }
   switch (command.type) {
-    case 'group-respond': case 'group-member': case 'group-begin': case 'group-context': case 'group-cue': case 'group-line': case 'group-prepare': case 'group-end':
+    case 'group-respond': case 'group-member': case 'group-begin': case 'group-context': case 'group-cue': case 'group-audio': case 'group-line': case 'group-prepare': case 'group-end':
       return group.receive(command);
     case 'voice-turn': return voiceRouter.receive(command);
     case 'voice-cancel': return voiceRouter.cancel(command.turn);
@@ -3859,6 +3882,7 @@ if (!app.requestSingleInstanceLock()) {
       },
       hasPendingSpeech: () => Boolean(group.active || activeSpeech || speechPrefetch || queuedSpeech ||
         queuedReplies.some(item => item.lines.length) || announcer.hasPending()),
+      stopGroup: text => (group.active || Date.now() - interruptedGroupAt < 8000) && groupStopRequest(text),
       interrupt: () => {
         if (group.active) interruptedGroupAt = Date.now();
         discardSpeech();

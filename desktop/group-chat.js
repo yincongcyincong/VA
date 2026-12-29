@@ -6,7 +6,7 @@ import { matchWakeName } from './wake-name.js';
 const fail = (code, message) => { throw new ControlError(code, message); };
 const limit = mode => mode === 'solo' ? 1 : mode === 'theater' ? 12 : 6;
 const clean = text => text.normalize('NFKC').trim().toLowerCase();
-const stopWords = /^(?:停(?:一)?下|停|停止(?:群聊|剧场|表演|互动|对话)?|别说了|暂停|stop(?: the (?:chat|show|scene))?)[。！.!\s]*$/iu;
+export const groupStopRequest = text => /^(?:(?:(?:大家|你们|所有人)[，,\s]*)?都?(?:停(?:一)?下|停|停止(?:群聊|剧场|表演|互动|对话|说话)?|别说了|暂停)|stop(?: the (?:chat|show|scene))?)[。！.!\s]*$/iu.test(text.trim());
 const theater = /剧场|演(?:个|一[个段场出]|一演|一下|绎|戏|出|故事)|表演.{0,12}(?:故事|短剧|小品|对话)|角色扮演|情景剧|\b(?:theat(?:er|re)|role[ -]?play|act out|perform a scene)\b/iu;
 const plural = /你们|大家|各位|群聊|一起(?:聊|说|谈|讨论|跳|唱|回答|讲|演|表演)|轮流|分别(?:说|回答|聊|讲)|\b(?:everyone|everybody|all of you|you (?:both|two|three)|group chat|take turns|together)\b/iu;
 const hypothetical = /^(?:假如|如果|假设|要是|当|等到|不要|不用|别|不想|我不|if\b|when\b|do not\b|don't\b)/iu;
@@ -172,7 +172,7 @@ export function createGroupChat({ profile, mode, language, target, list, request
       job.timer = setTimeout(() => void finish(job, true).catch(report), 600_000);
       job.timer.unref();
       notify?.();
-      return { ...member, id: profile, pid: process.pid };
+      return { ...member, id: profile };
     }
     const job = active;
     if (!job || job.id !== id || job.session !== session) fail('CANCELED', '多人互动已停止。');
@@ -202,41 +202,54 @@ export function createGroupChat({ profile, mode, language, target, list, request
     } else if (type === 'group-context') {
       job.prompt = command.prompt;
     } else if (type === 'group-cue') {
-      job.prompt = undefined;
+      if (!job.responding) job.prompt = undefined;
       job.speaker = command.speaker;
       job.turn = command.turn;
       job.total = command.total;
-      cue?.(command.speaker === profile ? undefined : command.pid, command.text);
       notify?.();
+    } else if (type === 'group-audio') {
+      if (command.turn !== job.turn || command.speaker !== job.speaker || command.speaker === profile) return {};
+      if (command.text) cue?.(command.pid, command.text);
+      else cue?.();
     } else if (type === 'group-prepare') {
-      void prepare(command.text, signal, command.speak).catch(report);
+      if (command.speak === false || !Number.isInteger(command.turn) || command.turn < 1 ||
+          typeof command.text !== 'string' || !command.text.trim() || command.text.length > 300) return {};
+      job.preparing = (job.preparing ?? Promise.resolve()).then(async () => {
+        if (signal.aborted || (job.played ?? 0) >= command.turn) return;
+        await prepare(command.text, signal, command.speak);
+      }).catch(error => { if (!signal.aborted) report(error); });
     } else if (type === 'group-line') {
       if (command.line?.role !== profile || job.speaker !== profile || job.turn !== command.turn || job.played === command.turn)
         fail('GROUP_INVALID', '多人台词目标无效。');
       job.played = command.turn;
-      await play(command.line, id, signal, command.speak);
+      const listeners = job.members.filter(peer => peer !== profile && command.listeners?.includes(peer));
+      let announced = false;
+      const announce = async text => {
+        signal.throwIfAborted();
+        announced = Boolean(text);
+        await Promise.all(listeners.map(peer => send(peer, { type: 'group-audio', id, session,
+          speaker: profile, turn: command.turn, pid: process.pid, text })));
+      };
+      try {
+        await play(command.line, id, signal, command.speak, announce);
+      } finally {
+        if (announced && !signal.aborted) await announce();
+      }
     }
     return {};
   }
 
-  async function perform(job, session, cast, turns, speak) {
+  async function performLine(job, line, turn, total, speak) {
     const { signal } = job.controller;
-    const command = { id: job.id, session, speak };
-    for (const [index, line] of turns.entries()) {
-      signal.throwIfAborted();
-      const speaker = cast.find(m => m.id === line.role);
-      const turn = index + 1;
-      await Promise.all(job.members.map(id => send(id, { ...command, type: 'group-cue', turn,
-        speaker: speaker.id, pid: speaker.pid, text: line.text, total: turns.length })));
-      signal.throwIfAborted();
-      const next = turns[index + 1];
-      if (next && next.role !== line.role)
-        void send(next.role, { ...command, type: 'group-prepare', text: next.text }).catch(report);
-      await send(line.role, { ...command, type: 'group-line', line, turn });
-    }
+    const command = { id: job.id, session: job.session, speak, turn };
+    signal.throwIfAborted();
+    await Promise.all(job.members.map(id => send(id, { ...command, type: 'group-cue',
+      speaker: line.role, total })));
+    signal.throwIfAborted();
+    await send(line.role, { ...command, type: 'group-line', line, listeners: job.listeners });
   }
 
-  async function resolveOrders(job, cast, orders) {
+  async function resolveOrders(job, cast, orders, enqueue) {
     const plan = orders.map(order => {
       const actor = cast.find(m => m.id === clean(order.role));
       if (!actor || Boolean(actor.agent) !== Boolean(order.instruction))
@@ -256,6 +269,7 @@ export function createGroupChat({ profile, mode, language, target, list, request
       }
       lines.push({ ...line, role: actor.id });
       history.push({ name: actor.name, text: line.text });
+      enqueue(lines.at(-1), lines.length, plan.length);
     }
     return lines;
   }
@@ -276,6 +290,7 @@ export function createGroupChat({ profile, mode, language, target, list, request
       signal?.throwIfAborted();
       const local = active;
       if (local?.id !== job.id) fail('CANCELED', '多人互动已停止。');
+      local.listeners = participants.filter(m => m.voice.mic).map(m => m.id);
       const cast = results.map(r => r.value).filter(m => intent.cast.some(p => p.id === m.id));
       let response = { turns };
       if (!turns && !orders && intent.mode === 'solo' && cast[0].agent) {
@@ -299,32 +314,57 @@ export function createGroupChat({ profile, mode, language, target, list, request
             ? { role: line.role, instruction: line.text } : line);
         }
       }
+      let playback = Promise.resolve();
+      let failure;
+      const enqueue = (line, turn, total) => {
+        const signal = local.controller.signal;
+        signal.throwIfAborted();
+        if (speak !== false) {
+          void send(line.role, { type: 'group-prepare', id: job.id, session, speak, turn, text: line.text })
+            .catch(error => { if (!signal.aborted && error.code !== 'CANCELED') report(error); });
+        }
+        playback = playback.then(async () => {
+          if (failure || signal.aborted) return;
+          try {
+            await performLine(local, line, turn, total, speak);
+          } catch (error) {
+            if (!signal.aborted) {
+              failure = error;
+              await close(job, true);
+            }
+          }
+        });
+      };
       if (orders) {
         if (!lines) onDispatch?.();
-        lines = await resolveOrders(local, cast, orders);
-        local.controller.signal.throwIfAborted();
+        try {
+          lines = await resolveOrders(local, cast, orders, enqueue);
+          local.controller.signal.throwIfAborted();
+        } catch (error) {
+          throw failure ?? error;
+        }
+      } else {
+        lines.forEach((line, index) => enqueue(line, index + 1, lines.length));
       }
       playing = true;
-      void perform(local, session, cast, lines, speak).then(async () => {
+      void playback.then(async () => {
         const canceled = local.controller.signal.aborted;
-        await close(job, false);
-        done?.(canceled ? 'canceled' : 'completed');
-      }, async error => {
-        const canceled = local.controller.signal.aborted;
-        await close(job, true);
-        if (!canceled) report(error);
-        done?.(canceled ? 'canceled' : 'failed');
-      }).catch(report);
+        if (!canceled) await close(job, false);
+        if (failure) report(failure);
+        done?.(failure ? 'failed' : canceled ? 'canceled' : 'completed');
+      }).finally(() => signal?.removeEventListener('abort', abort)).catch(report);
       return { mode: intent.mode, turns: lines, bubbleQueued: true, sessionId: binding.sessionId,
         provider: binding.provider, reply: lines.map(t => cast.find(m => m.id === t.role).name + '：' + t.text).join('\n') };
     } finally {
-      signal?.removeEventListener('abort', abort);
-      if (!playing) await close(job, true);
+      if (!playing) {
+        signal?.removeEventListener('abort', abort);
+        await close(job, true);
+      }
     }
   }
 
   return { roster, status, start, receive, stop, get active() { return Boolean(active); },
     get assignedPrompt() { return active?.responding ? active.prompt : undefined; },
     context: binding => active?.session === voiceSession(binding) ? active.prompt : undefined,
-    wantsStop: (text, interrupted) => Boolean((active || interrupted) && stopWords.test(text.trim())) };
+    wantsStop: (text, interrupted) => Boolean((active || interrupted) && groupStopRequest(text)) };
 }

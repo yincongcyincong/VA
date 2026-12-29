@@ -70,8 +70,8 @@ test('unknown speakers, ambiguous names, overlong or incomplete scenes never rea
   assert.equal(parseScene({turns: Array(6).fill(lines).flat()}, cast, 'theater').length, 12);
 });
 
-function room(t, generate, play, target = binding, delegates = {}) {
-  const calls = [], played = [], prepared = [], errors = [];
+function room(t, generate, play, target = binding, delegates = {}, prepare) {
+  const calls = [], played = [], prepared = [], errors = [], cues = [];
   const peers = new Map();
   const targets = new Map(cast.map(member => [member.id, target]));
   const members = cast.map(m => {
@@ -91,12 +91,16 @@ function room(t, generate, play, target = binding, delegates = {}) {
         calls.push(args);
         return generate ? generate(...args) : JSON.stringify({turns:lines});
       },
-      play: async (line, _, signal) => {
+      cue: (pid, text) => cues.push([member.id, text]),
+      play: async (line, _, signal, speak, announce) => {
         assert.equal(member.id, line.role);
         played.push(line);
-        if (play) await play(line, signal);
+        if (play) await play(line, signal, announce);
       },
-      prepare: async text => prepared.push([member.id, text]),
+      prepare: async (text, signal) => {
+        prepared.push([member.id, text]);
+        await prepare?.(text, signal);
+      },
       interrupt: async () => {}, report: e => errors.push(e),
     });
     peers.set(member.id, instance);
@@ -107,27 +111,133 @@ function room(t, generate, play, target = binding, delegates = {}) {
     const members = await lead.roster(target);
     return lead.start({ binding: target, members, intent: groupIntent(message, members), message });
   };
-  return { lead, peers, calls, played, prepared, targets, errors, start };
+  return { lead, peers, calls, played, prepared, targets, errors, start, cues };
 }
 
-test('one shared session generates one script, plays in order and prepares the next actor', async t => {
+test('only the microphone receives spoken words, never the raw bubble or another prepared line', async t => {
   const gate = Promise.withResolvers();
-  const r = room(t, undefined, async line => { if (line.role === 'lab') await gate.promise; });
+  const r = room(t, undefined, async (line, _, announce) => {
+    if (line.role === 'lab') {
+      await announce('出发');
+      await gate.promise;
+    }
+  });
+  await r.start();
+  await setImmediate();
+  assert.deepEqual(r.cues, [['default', '出发']]);
+  gate.resolve();
+  await setImmediate();
+  assert.deepEqual(r.cues[1], ['default', undefined]);
+  assert.deepEqual(r.cues.filter(([, text]) => text), [['default', '出发']]);
+  assert.deepEqual(r.errors, []);
+});
+
+test('one shared script starts voice preparation across the cast but plays strictly in order', async t => {
+  const gate = Promise.withResolvers();
+  const script = [...lines, { role: 'default', text: '我也来。' }, { role: 'dog', text: '快来！' }];
+  const ready = [];
+  const r = room(t, () => ({ turns: script }), async line => { if (line.role === 'lab') await gate.promise; },
+    binding, {}, async text => {
+      if (text === lines[0].text) await gate.promise;
+      ready.push(text);
+    });
   const roster = await r.lead.status(true);
   assert.deepEqual(roster.members.map(m => m.id), ['default','lab','dog']);
-  const result = await r.start();
+  const result = await r.start('大家聊聊');
   await setImmediate();
   assert.equal(r.calls.length, 1);
-  assert.doesNotMatch(r.calls[0][2], /小蝶的人设/);
-  assert.deepEqual(result.turns, lines);
+  assert.deepEqual(result.turns, script);
   assert.deepEqual(r.played, [lines[0]]);
-  assert.deepEqual(r.prepared, [['dog', '收到。']]);
+  assert.deepEqual(r.prepared, script.map(line => [line.role, line.text]));
+  assert.deepEqual(ready, ['收到。', '我也来。', '快来！']);
   assert.equal((await r.peers.get('dog').status()).active.speaker, 'lab');
   gate.resolve();
   await setImmediate();
-  assert.deepEqual(r.played, lines);
+  assert.deepEqual(r.played, script);
   assert.ok([...r.peers.values()].every(p => !p.active));
   assert.deepEqual(r.errors, []);
+});
+
+test('a child can speak while the next one writes, preserving the active child prompt and exact order', async t => {
+  const gate = Promise.withResolvers();
+  const r = room(t, () => ({ turns: lines }), undefined, binding, {
+    lab: async () => '第一句',
+    dog: async (_, prompt) => {
+      assert.match(prompt, /第一句/);
+      await gate.promise;
+      return '第二句';
+    },
+  });
+  const run = r.start();
+  await setImmediate();
+  assert.doesNotMatch(r.calls[0][2], /小蝶的人设/);
+  assert.deepEqual(r.played, [{ role: 'lab', text: '第一句' }]);
+  assert.match(r.peers.get('dog').assignedPrompt, /第一句/);
+  assert.equal((await r.lead.status()).active.total, 2);
+  gate.resolve();
+  const result = await run;
+  await setImmediate();
+  assert.deepEqual(r.played, result.turns);
+  assert.equal(r.played[1].text, '第二句');
+  assert.deepEqual(r.errors, []);
+});
+
+test('stopping a pipeline aborts speech, pending synthesis and generation without playing a late answer', async t => {
+  const pending = Promise.withResolvers();
+  const signals = [];
+  const wait = async (_, signal) => {
+    signals.push(signal);
+    await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+  };
+  const r = room(t, undefined, wait, binding, {
+    dog: async (_, __, signal) => {
+      signals.push(signal);
+      await pending.promise;
+      return '来迟了';
+    },
+  }, wait);
+  const members = await r.lead.roster(binding);
+  const run = r.lead.start({ binding, members, intent: {mode:'group', cast:members}, orders:[
+    lines[0], { role:'default', text:'不要播放' }, { role:'dog', instruction:'请回答' },
+  ] });
+  await setImmediate();
+  assert.equal(signals.length, 4);
+  assert.deepEqual(r.played, [lines[0]]);
+  await r.peers.get('lab').stop();
+  assert.ok(signals.every(signal => signal.aborted));
+  pending.resolve();
+  await assert.rejects(run, { name: 'AbortError' });
+  await setImmediate();
+  assert.deepEqual(r.played, [lines[0]]);
+  assert.ok([...r.peers.values()].every(p => !p.active));
+  assert.deepEqual(r.errors, []);
+});
+
+test('a failed speaker interrupts the next child and reports the original playback error', async t => {
+  const failure = new Error('speaker lost');
+  const r = room(t, () => ({ turns: lines }), async () => { throw failure; }, binding, {
+    dog: async (_, __, signal) => {
+      await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+      signal.throwIfAborted();
+    },
+  });
+  await assert.rejects(r.start(), failure);
+  assert.deepEqual(r.played, [lines[0]]);
+  assert.ok([...r.peers.values()].every(p => !p.active));
+});
+
+test('a caller can cancel after the script returns, and silent scenes skip synthesis', async t => {
+  const r = room(t, undefined, async (_, signal) => new Promise(resolve => signal.addEventListener('abort', resolve)));
+  const controller = new AbortController();
+  const members = await r.lead.roster(binding);
+  await r.lead.start({ binding, members, intent:{ mode:'group', cast: members }, turns: lines, speak:false,
+    signal: controller.signal });
+  await setImmediate();
+  controller.abort();
+  await setImmediate();
+  assert.deepEqual(r.prepared, []);
+  assert.deepEqual(r.played, [lines[0]]);
+  assert.ok([...r.peers.values()].every(p => !p.active));
 });
 
 test('DeepSeek can ask any participant for the shared prompt only during script generation', async t => {

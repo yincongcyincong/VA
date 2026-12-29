@@ -1,16 +1,18 @@
 import { matchWakeName } from './wake-name.js';
+import { createSpeechEcho, speechWords } from './speech-echo.js';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 export function createAgentVoice({
   binary, send, onState, launch = spawn, resumeDelay = 450, capture, interrupt, resolveAddress,
-  interruptionTimeout = 8000, echoTail = 5000, peerSpeaking, hasPendingSpeech,
+  interruptionTimeout = 8000, echoTail = 5000, peerSpeaking, hasPendingSpeech, stopGroup,
 }) {
   let target;
   let wakeName;
   let wakeTimer;
   let wakeAddress;
   let resolving = Promise.resolve();
+  let addressRevision = 0;
   function resetWake() {
     clearTimeout(wakeTimer);
     wakeTimer = undefined;
@@ -27,10 +29,7 @@ export function createAgentVoice({
   let playing = false;
   let peerPaused = false;
   let peerMonitor;
-  let spoken = '';
-  let echoUntil = 0;
-  let peerLine = '';
-  let peerTail = 0;
+  const echo = createSpeechEcho(echoTail);
   let interrupted;
   let pendingInput;
   let retry;
@@ -96,15 +95,16 @@ export function createAgentVoice({
   async function forward(text, address) {
     const recipient = target;
     recognitionRestarts = 0;
-    sending = new AbortController();
+    const request = new AbortController();
+    sending = request;
     if (!pcm?.ready) release();
     update({ text, message: '正在发送给本地 Agent…', problem: '' });
     try {
-      await send(text, recipient, sending.signal, address);
-      if (target === recipient && !interrupted) update({ message: pcm?.ready
+      await send(text, recipient, request.signal, address);
+      if (!request.signal.aborted && target === recipient && !interrupted) update({ message: pcm?.ready
         ? listeningMessage() : '已发送。等待角色回复结束。' });
     } catch (error) {
-      if (target !== recipient) return;
+      if (target !== recipient || request.signal.aborted) return;
       if (['AGENT_SESSION_CHANGED', 'AGENT_SESSION_ARCHIVED', 'INTEGRATION_MODE', 'DEEPSEEK_RESTART'].includes(error.code)) stop(error.message);
       else update({ problem: error.message });
     } finally {
@@ -115,8 +115,6 @@ export function createAgentVoice({
       else resume();
     }
   }
-
-  const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
   function listeningMessage() {
     if (wakeTimer) return '已唤醒，请在 8 秒内说出指令。';
@@ -132,8 +130,16 @@ export function createAgentVoice({
   }
 
   function discardSpeech() {
-    sending?.abort();
     interrupt?.();
+    sending?.abort();
+  }
+
+  function startInterruption() {
+    if (interrupted) return interrupted.refresh();
+    interrupted = setTimeout(() => finishInterruption({ message: listeningMessage() }), interruptionTimeout);
+    interrupted.unref();
+    update({ message: '已停止上一轮朗读，正在听你说…', problem: '' });
+    discardSpeech();
   }
 
   function checkPeer() {
@@ -159,22 +165,35 @@ export function createAgentVoice({
     if (!text) return;
     if (pcm && !pcm.ready) return;
     if (checkPeer()) return;
-    const words = normalize(text);
-    if (pcm?.ready && (!words || ((playing || Date.now() < echoUntil) && spoken.includes(words)) ||
-        (Date.now() < peerTail && peerLine.includes(words)))) return;
+    const words = speechWords(text);
+    const stopRequested = (final || words.length >= 2) && stopGroup?.(text);
+    if ((pcm?.ready && !words) || echo.matches(words, stopRequested)) {
+      if (final && !pcm && !continuous) { release(); resume(); }
+      return;
+    }
+    if (stopRequested) {
+      addressRevision++;
+      resetWake();
+      pendingInput = undefined;
+      startInterruption();
+      if (final) finishInterruption({ text: '', message: listeningMessage(), problem: '' });
+      if (final && !pcm && !continuous) { release(); resume(); }
+      return;
+    }
     if (final && !words && resolveAddress) {
       if (!pcm && !continuous) { release(); resume(); }
       return;
     }
     if (final && resolveAddress) {
       const current = child;
+      const revision = addressRevision;
       resolving = resolving.then(async () => {
-        if (child !== current || checkPeer()) return;
+        if (child !== current || revision !== addressRevision || checkPeer()) return;
         const result = await resolveAddress(text, target, wakeAddress, Boolean(wakeName));
-        if (child !== current || checkPeer()) return;
+        if (child !== current || revision !== addressRevision || checkPeer()) return;
         acceptTranscript(text, final, words, result);
       }).catch(error => {
-        if (child !== current) return;
+        if (child !== current || revision !== addressRevision) return;
         if (error.code === 'AGENT_SESSION_CHANGED') return stop(error.message);
         resetWake();
         update({ problem: error.message, text: '' });
@@ -222,13 +241,7 @@ export function createAgentVoice({
     }
     if (playing || interrupted || sending || hasPendingSpeech?.()) {
       if (!final && words.length < (/\p{Script=Han}/u.test(words) ? 2 : 3)) return;
-      if (interrupted) interrupted.refresh();
-      else {
-        interrupted = setTimeout(() => finishInterruption({ message: listeningMessage() }), interruptionTimeout);
-        interrupted.unref();
-        update({ message: '已停止上一轮朗读，正在听你说…', problem: '' });
-        discardSpeech();
-      }
+      startInterruption();
       if (!final) return;
       if (sending) {
         pendingInput = { target, text, address };
@@ -336,19 +349,17 @@ export function createAgentVoice({
       if (pcm?.id === id) fallback(child);
     },
     setPeerLine(text) {
-      if (text) peerLine = normalize(text);
-      peerTail = text ? Infinity : Date.now() + echoTail;
+      echo.update('peer', text);
     },
     setPlayback(value, text = '') {
       if (playing === value) return;
       playing = value;
+      echo.update('self', playing ? text : undefined);
       if (!playing) {
-        echoUntil = Date.now() + echoTail;
         if (pcm?.ready && !interrupted) update({ message: listeningMessage() });
         resume();
         return;
       }
-      spoken = normalize(text);
       if (target) {
         if (pcm) {
           if (pcm.ready) update({ message: listeningMessage() });

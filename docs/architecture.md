@@ -40,9 +40,9 @@ flowchart LR
 
 [`desktop/profiles.js`](../desktop/profiles.js) 管理角色列表、启动和配置目录。默认角色沿用原数据目录，其他角色使用 `profiles/role-<编号>`。[`lib/control.js`](../lib/control.js) 按编号选择 macOS 套接字或 Windows 命名管道。[`desktop/agent-activity.js`](../desktop/agent-activity.js) 从会话事件提取工作状态，[`desktop/wake-name.js`](../desktop/wake-name.js) 匹配语音开头的角色名。
 
-[`desktop/group-chat.js`](../desktop/group-chat.js) 通过当前 Agent 和会话的摘要识别同组角色。主角色通过 `group-join` 打开并加入其他角色。加入者在自己的 `agent.json` 中记录 `groupHost`，关闭独立接入。纯共享群聊由主角色调用一次 Agent。独立角色通过 `group-assign` 把 `groupAgent` 保存到各自的配置中。子会话只响应主角色的发言任务，关闭独立监听。主会话可以直接调用 `group-direct`，或先由主 Agent 编排发言任务。每次只向当前子会话传递该任务和最近四句对白，复用本机 Agent 的请求和取消逻辑，校验受邀成员、台词和动作后按顺序分发。每次发言前重新校验会话。
+[`desktop/group-chat.js`](../desktop/group-chat.js) 通过当前 Agent 和会话的摘要识别同组角色。主角色通过 `group-join` 打开并加入其他角色。加入者在自己的 `agent.json` 中记录 `groupHost`，关闭独立接入。纯共享群聊由主角色调用一次 Agent。独立角色通过 `group-assign` 把 `groupAgent` 保存到各自的配置中。子会话只响应主角色的发言任务，关闭独立监听。主会话可以直接调用 `group-direct`，或先由主 Agent 编排发言任务。每次只向当前子会话传递该任务和最近四句对白，复用本机 Agent 的请求和取消逻辑，先校验完整的发言计划，再按顺序请求子会话。每句就绪后就把合成请求发给对应角色，播放队列只在上一句结束后才切换发言者。每次发言前重新校验会话。打断时通过本轮编号向全组发送取消信号，迟到的台词不会进入下一轮。
 
-[`desktop/team-speech.js`](../desktop/team-speech.js) 用共享数据目录中的临时票据协调本机角色。票据只保存排序、进程号和随机编号。只有实际朗读需要排队，动作和 Agent 推理可以并行。用 `npm run test:team` 在两个隔离的 Electron 实例上验证 CLI、MCP 和会话分派。
+[`desktop/team-speech.js`](../desktop/team-speech.js) 用共享数据目录中的临时票据协调本机角色。票据只保存排序、进程号和随机编号。只有实际朗读需要排队，动作和 Agent 推理可以并行。发言者取得播放权后，用 `group-audio` 将朗读文本发给本组开着麦克风的角色。监听端在本机用 [`desktop/speech-echo.js`](../desktop/speech-echo.js) 比对当前和结束后 5 秒内的台词，先过滤回声，再处理唤醒和插话。只显示气泡或预合成时不发送此通知。用 `npm run test:team` 在三个隔离的 Electron 实例上验证 CLI、MCP、会话分派和中途打断。
 
 ### 模型与动作
 

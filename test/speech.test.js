@@ -232,6 +232,29 @@ test('only matching final speech can consume pending audio and its buffered pref
   assert.deepEqual(heard, ['A', 'B']);
 });
 
+test('late preparation reuses active playback synthesis and canceled work cannot replace a new round', async () => {
+  const cache = createSpeechCache();
+  const active = new AbortController();
+  const late = new AbortController();
+  const gate = Promise.withResolvers();
+  const playback = cache.get('重复', ['same'], active.signal, () => gate.promise);
+  const warm = cache.get('重复', ['same'], late.signal, assert.fail, late);
+  gate.resolve(Buffer.from('shared'));
+  assert.deepEqual(await warm, await playback);
+
+  const stale = new AbortController(), next = new AbortController();
+  const oldAudio = Promise.withResolvers(), newAudio = Promise.withResolvers();
+  const old = cache.get('下一句', [], stale.signal, () => oldAudio.promise, stale);
+  stale.abort();
+  const current = cache.get('下一句', [], next.signal, () => newAudio.promise, next);
+  oldAudio.resolve(Buffer.from('old'));
+  await assert.rejects(old, { name:'AbortError' });
+  const heard = cache.get('下一句', [], active.signal, assert.fail);
+  newAudio.resolve(Buffer.from('new'));
+  assert.equal((await heard).audio.toString(), 'new');
+  await current;
+});
+
 test('failed prefetch is retried only before any sound has played', async () => {
   for (const audible of [false, true]) {
     const cache = createSpeechCache();

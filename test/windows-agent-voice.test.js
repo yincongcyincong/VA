@@ -254,6 +254,35 @@ test('Windows system and SenseVoice drop peer speech even when it includes the w
   }
 });
 
+test('Windows system and SenseVoice support group interruption without a wake name during echo-cancelled playback', async t => {
+  for (const engine of ['system', 'sensevoice']) {
+    let mic;
+    const interrupt = t.mock.fn();
+    const voice = createWindowsAgentVoice({
+      captureBinary: 'capture.exe', senseVoiceScript: 'worker.py',
+      capture: { start: async () => true, stop() {} }, interrupt,
+      stopGroup: text => text === '都停下', send: assert.fail, onState() {},
+      launch() {
+        mic = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stdin: new PassThrough(), kill() {} });
+        return mic;
+      },
+    });
+    t.after(() => { voice.stop(); mic.stdout.end(); });
+    voice.start({ sessionId: 'bound' }, { wakeName: '小蝶', engine, python: 'python.exe', modelDirectory: 'model' });
+    mic.stdout.write('{"type":"ready"}\n');
+    await setTimeout(0);
+    voice.setPeerLine('小蝶，快看那边的树。');
+    voice.setPeerLine('好呀。');
+    mic.stdout.write('{"type":"user-partial","text":"小碟"}\n');
+    mic.stdout.write('{"type":"user-input","text":"小蝶快看那边的树好呀"}\n');
+    assert.equal(interrupt.mock.callCount(), 0);
+    voice.setPeerLine();
+    voice.setPlayback(true, '先听我的建议。');
+    mic.stdout.write('{"type":"user-input","text":"都停下"}\n');
+    assert.equal(interrupt.mock.callCount(), 1);
+  }
+});
+
 test('Windows system and SenseVoice pass name wake settings to the shared recognition gate', async t => {
   for (const engine of ['system', 'sensevoice']) {
     const sent = [];
