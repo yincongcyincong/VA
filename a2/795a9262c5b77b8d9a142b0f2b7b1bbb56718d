@@ -1,0 +1,39 @@
+test/team-smoke.mjs
+  s_81f0acf3dd8e52::t_2d3ea88d80177d 122,124-127,264-274
+desktop/main.js
+  s_81f0acf3dd8e52::t_d1a35ef00eb747 43,598-616,670-671,1515,1573-1577,1579,2450,2455,2466,2858,3885
+desktop/windows-agent-voice.js
+  s_81f0acf3dd8e52::t_21c24c7841a2be 80,92
+desktop/group-chat.js
+  s_81f0acf3dd8e52::t_d0f38e404b55f8 9,175,205,210-213,215-220,225-237,242,244-249,252,272,293,317-337,340-347,350,352-355,359-362,369
+desktop/speech-cache.js
+  s_81f0acf3dd8e52::t_8dbdd38f8df54a 7,19-20,22,43-48,54-56
+test/agent-voice.test.js
+  s_81f0acf3dd8e52::t_1f5729cee4aade 7,56-140
+test/group-chat.test.js
+  s_81f0acf3dd8e52::t_7334f3e54d924b 73-74,94-95,98,100-102,114,117-135,137-143,146,149,151-152,156,161-211,216-242
+desktop/agent-voice.js
+  s_81f0acf3dd8e52::t_87faae7de1f8fa 2,8,15,32,98-99,103-104,107,137-142,168-182,189,191,193,196,244,352,357
+test/speech.test.js
+  s_81f0acf3dd8e52::t_f0c43ac1bcaf4c 235-257
+test/windows-agent-voice.test.js
+  s_81f0acf3dd8e52::t_e84ab4900dd2c5 257-285
+desktop/speech-echo.js
+  s_81f0acf3dd8e52::t_dbc86669a6938c 1-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "a2795a9262c5b77b8d9a142b0f2b7b1bbb56718d",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
