@@ -1,6 +1,6 @@
 {
   "repository": "yincongcyincong/VA-models",
-  "revision": "6a052e4d874cfdcac377b0139ce7d0fb6ac2ef7a",
+  "revision": "480190d2c9dc1cf24e3d70e0e3f00d3fad0a4f81",
   "models": [
     {
       "id": "01_DeepSeek_V7",
@@ -94,32 +94,32 @@
       "id": "13_DeepSeek泳装混元_V3",
       "label": "DeepSeek泳装混元 V3",
       "file": "assets/optional-models/deepseek-hunyuan-v3/DeepSeek-Swimwear-Hunyuan-V3.vrm",
-      "size": 76965476,
-      "sha256": "848b2e06ae96a5b7502e1f3388e926c9a26dff6e45a1e662dbba40fba10e611a",
+      "size": 77459540,
+      "sha256": "7c83f060a39121644f3d8608d9294a78b3b7ae9d5c1ec73811280d94bf01d353",
       "mouthSync": true
     },
     {
       "id": "14_DeepSeek珍珠白蕾丝内衣混元_V3",
       "label": "DeepSeek珍珠白蕾丝内衣混元 V3",
       "file": "assets/optional-models/deepseek-hunyuan-v3/DeepSeek-Pearl-Lace-Hunyuan-V3.vrm",
-      "size": 61607584,
-      "sha256": "b009d32ae660df36c9ba70c6ce8d2d307dafa1ecf9e7d8b8b2651a7832b379a5",
+      "size": 60997940,
+      "sha256": "68f6e05565d4247ad60a6f7eaf01b6ad39b316144f90724dd5beec40f673f63e",
       "mouthSync": true
     },
     {
       "id": "yin-yue",
       "label": "银月",
       "file": "assets/models/yin-yue/Yin-Yue.vrm",
-      "size": 18333992,
-      "sha256": "6b90d1dcecd96cdcc2189eadc4164bd65bf21446fed30152d3953f8c090cc9e5",
+      "size": 36089352,
+      "sha256": "d6f932c29f0b10f80fea5d12c9c836f220ba031a81cd573ee9a6c33dc8c9d918",
       "mouthSync": true
     },
     {
       "id": "song-yu",
       "label": "宋玉",
       "file": "assets/models/song-yu/Song-Yu.vrm",
-      "size": 16423368,
-      "sha256": "b3c9fff708cd9f2ea4df75b531461052d2371ac76d33b733933eff014683a456",
+      "size": 35421580,
+      "sha256": "db77efdb5b7d476dfacb9a6ff5a55736554ba21b07e5cf2d631700a3cf9731f3",
       "mouthSync": true
     }
   ]
