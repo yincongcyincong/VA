@@ -1,0 +1,19 @@
+test/hunyuan-profile.test.js
+  s_9d613379e93c40::t_042caa2a370d90 40,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "53513e44fdcf1b217105ee583e6a783bf635e8bb",
+  "prompts": {},
+  "sessions": {
+    "s_9d613379e93c40": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6e6-0bba-73a0-afec-659ff6bc53c9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
