@@ -58,7 +58,7 @@ flowchart LR
 
 ### 对话与角色设定
 
-一次启用一种对话接入。Codex、Claude Code、DeepSeek Harness、OMP、Antigravity 和自定义 Agent 由本机适配器管理。Antigravity 绑定前通过 ACP 验证 CLI 会话，使用 JSON 流接收由 VA 发起的对话回复。主进程将桌面角色的 Prompt、动作说明和回复语言要求交给 Agent，默认内容随界面语言选择。明确的动作请求可先在本机处理，Agent 的回复也可附动作与表情。[Antigravity 接入](../README.zh-CN.md#接入-google-antigravity)
+一次启用一种对话接入。Codex、Claude Code、DeepSeek Harness、OMP、Antigravity 和自定义 Agent 由本机适配器管理。Antigravity 绑定前通过 ACP 验证 CLI 会话，使用 JSON 流接收由 VA 发起的对话回复。主进程将桌面角色的 Prompt、动作说明和回复语言要求交给 Agent，默认内容随界面语言选择。明确的动作请求可先在本机处理，Agent 的回复也可附动作与表情。[Antigravity 接入](sessions.zh-CN.md#接入-google-antigravity)
 
 接入模式切换、Agent 配置修改和本机会话发送目标切换按请求顺序执行。修改接入配置后，同一次操作会更新运行态与回复监听。切换模式时，主进程停止旧接入的麦克风和自动表演，并清除待播放内容。切换本地会话时停止旧监听，保留历史记录并让加入的角色跟随新会话。
 
@@ -66,7 +66,7 @@ AstrBot 和 OpenClaw 负责模型调用和频道收发。插件转交入站动�
 
 ### 回复与语音播放
 
-动作和朗读可同时播放。动作命令静默执行，台词由 Agent 回复提供。启用回复朗读后，VA 可用 ZipVoice 或本机回环地址上的服务提前合成首段。主进程收到最终回复并核对文本、音色与合成参数后才播放。远程语音服务只接收已确认的回复。播放长回复时，VA 会提前准备下一段。[语音和口型](../README.zh-CN.md#语音和口型)
+动作和朗读可同时播放。动作命令静默执行，台词由 Agent 回复提供。启用回复朗读后，VA 可用 ZipVoice 或本机回环地址上的服务提前合成首段。主进程收到最终回复并核对文本、音色与合成参数后才播放。远程语音服务只接收已确认的回复。播放长回复时，VA 会提前准备下一段。[语音和口型](voice.zh-CN.md#语音和口型)
 
 ### 麦克风、系统音频与屏幕
 

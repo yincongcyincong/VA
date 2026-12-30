@@ -73,7 +73,7 @@ Windows 音乐检测使用 `voice.musicDetection`，先用 `config run music-det
 
 `chat-sessions` 返回绑定记录及其 `ref`。可用 `chat-open-session` 打开记录、用 `chat-unbind-session` 解除绑定，或用 `chat-clear-sessions` 按 `ref` 或 `provider` 清理 VA 的记录。绑定和清理前核对会话所属的 Agent。AstrBot 和 OpenClaw 的部署、频道配对和 Docker 桥接见 [机器人接入指南](integrations/README.md)。
 
-绑定 Antigravity 时，先用 `agy conversations list` 确认用户指定的 CLI 会话完整 ID。用 `va integration local` 和 `va chat-use antigravity` 选择接入，再用 `va chat-bind <完整ID>` 绑定。MCP 对应 `va_config_set` 的 `agent` 配置组和 `va_config_run` 的 `chat-bind`。发消息前退出终端中打开的同一会话。App 导入、文字和语音接入见 [Antigravity 接入指南](README.zh-CN.md#接入-google-antigravity)。
+绑定 Antigravity 时，先用 `agy conversations list` 确认用户指定的 CLI 会话完整 ID。用 `va integration local` 和 `va chat-use antigravity` 选择接入，再用 `va chat-bind <完整ID>` 绑定。MCP 对应 `va_config_set` 的 `agent` 配置组和 `va_config_run` 的 `chat-bind`。发消息前退出终端中打开的同一会话。App 导入、文字和语音接入见 [Antigravity 接入指南](docs/sessions.zh-CN.md#接入-google-antigravity)。
 
 ## 开发与打包
 
