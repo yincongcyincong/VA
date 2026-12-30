@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -29,15 +30,51 @@ function run(argv, { input, signal, timeout = 85_000 } = {}) {
   });
 }
 
+async function directoryRequest(folder, input, signal, timeout = 85_000) {
+  if (!isAbsolute(folder)) throw new Error('请填写容器内的绝对路径。');
+  const deadline = Date.now() + timeout;
+  const session = await readFile(join(folder, '.va-session'), 'utf8').catch(() => {
+    throw new Error('VA 未就绪，请检查应用和目录挂载。');
+  });
+  const data = JSON.stringify({ ...input, deadline, session });
+  if (Buffer.byteLength(data) > 8192) throw new Error('机器人请求超过 8 KB。');
+  const base = join(folder, randomUUID().replaceAll('-', ''));
+  const request = base + '.request';
+  const response = base + '.response';
+  const temporary = base + '.tmp';
+  try {
+    signal?.throwIfAborted();
+    await writeFile(temporary, data, { mode: 0o600, flag: 'wx' });
+    await rename(temporary, request);
+    while (Date.now() < deadline) {
+      signal?.throwIfAborted();
+      try {
+        return await readFile(response, 'utf8');
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      await delay(75, undefined, { signal });
+    }
+    throw new Error('等待 VA 回复超时，请检查应用和目录挂载。');
+  } finally {
+    for (const path of [request, temporary, response]) await rm(path, { force: true });
+  }
+}
+
 function makeBridge(config) {
   const command = [...(config.command ?? ['va']), 'bridge'];
   const host = config.sshHost?.trim();
-  return async (input, signal, timeout) => {
+  async function invoke(input, signal, timeout) {
+    if (config.bridgeDirectory) return directoryRequest(config.bridgeDirectory, input, signal, timeout);
     if (host && !/^[A-Za-z0-9][A-Za-z0-9_.@-]*$/.test(host)) throw new Error('请填写有效的 SSH 主机别名。');
     const argv = host
       ? ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '--', host, command.map(quote).join(' ')]
       : command;
     const { output } = await run(argv, { input: JSON.stringify({ platform, ...input }), signal, timeout });
+    return output;
+  }
+  return async (input, signal, timeout) => {
+    const output = await invoke(input, signal, timeout);
     let reply;
     try {
       reply = JSON.parse(output);

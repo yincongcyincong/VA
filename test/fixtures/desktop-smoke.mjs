@@ -1,5 +1,6 @@
 import { checkGroupSettings } from './group-settings.mjs';
 import { checkAlertSettings } from './alert-settings.mjs';
+import { checkPetClick } from './pet-click.mjs';
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
@@ -445,6 +446,10 @@ async function prepare() {
     const changeAgent = value => command({ type: 'configuration', operation: 'set', target: 'agent', value });
     const getAgent = () => command({ type: 'configuration', operation: 'get', target: 'agent' });
     const beforeTransition = await getAgent();
+    await changeAgent({ mode: 'off' });
+    await checkPetClick(command, avatarWindow, waitFor);
+    assert.equal((await getAgent()).mode, 'off');
+    await changeAgent({ mode: 'local' });
     const marker = '并发切换验收人设';
     const promptWrite = Promise.withResolvers();
     const resumeWrite = Promise.withResolvers();

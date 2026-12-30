@@ -15,3 +15,8 @@ export const expressions = Object.fromEntries(Object.entries(presets.expressions
 export const facePresets = Object.fromEntries(Object.entries(presets.expressions).map(([id, { label, ...face }]) => [id, face]));
 
 export const performanceId = /^[a-z][a-z0-9-]{0,39}$/u;
+
+export function staticTimeline(action, mode) {
+  if (mode !== 'static' || action.clip || action.bones || action.timeline) return;
+  return presets.staticTimelines[action.motion];
+}

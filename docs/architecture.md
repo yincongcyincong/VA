@@ -62,7 +62,7 @@ flowchart LR
 
 接入模式切换、Agent 配置修改和本机会话发送目标切换按请求顺序执行。修改接入配置后，同一次操作会更新运行态与回复监听。切换模式时，主进程停止旧接入的麦克风和自动表演，并清除待播放内容。切换本地会话时停止旧监听，保留历史记录并让加入的角色跟随新会话。
 
-AstrBot 和 OpenClaw 使用各自的模型和频道发送能力。插件通过 `va bridge` 转交入站动作、Prompt 请求与已发送的频道回复。直连和 SSH 走标准输入输出，Docker 方式先写共享目录，再由宿主机调用同一入口。频道绑定存放在 `agent.json`。
+AstrBot 和 OpenClaw 负责模型调用和频道收发。插件转交入站动作、Prompt 请求与已发送的频道回复。直连和 SSH 使用 `va bridge` 的标准输入输出。Docker 插件把请求写入各自的挂载目录，[VA 主进程](../desktop/docker-bots.js)监听目录并调用与 CLI 共用的 [executeBotCommand](../lib/bot-bridge.js)。频道绑定存放在 `agent.json`。
 
 ### 回复与语音播放
 

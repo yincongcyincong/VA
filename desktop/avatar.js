@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { actions, facePresets } from './actions.js';
+import { actions, facePresets, staticTimeline } from './actions.js';
 import { danceMotion } from './dance-motion.js';
 import { disposeModel, loadModel } from './model-loaders.js';
 import { blendMouthMotion, createSpeechMotion, smoothMouthWeight } from './speech-motion.js';
@@ -618,21 +618,24 @@ export async function loadAvatar(stage, model) {
     throw error;
   }
 
+  const mode = pmx ? 'pmx' : vrm ? 'vrm' : clips.length ? 'clips' : 'static';
   return {
     textureWarning,
     ...(windowsMotion ? { setWindowsMotionProfiles(profiles) { motionProfiles = profiles; } } : {}),
     media: {
       modelKey: (model.builtIn ? 'builtin:' : '') + (vrm?.meta?.name ?? vrm?.meta?.title ?? model.name),
-      mode: pmx ? 'pmx' : vrm ? 'vrm' : clips.length ? 'clips' : 'static',
+      mode,
       animationCount: clips.length,
       clips: clips.filter(clip => clip.name && clip.duration > 0).slice(0, 256).map(clip => clip.name),
       bones: [...bones.keys()].slice(0, 1024),
       morphs: [...(pmxMorphs?.keys() ?? (vrm ? vrmMorphs : genericMorphs.keys()))].slice(0, 512),
       footwork: Boolean(footwork),
       groundedFootwork: useGroundedFootwork,
-      motions: Object.entries(actions).filter(([, { animation }]) =>
-        animation.requires.every(name => bones.has(name)) &&
-        (!(animation.requiresFootwork || (useGroundedFootwork && animation.dance?.ground)) || footwork))
+      motions: Object.entries(actions).filter(([, action]) => {
+        const { animation } = action;
+        return staticTimeline(action, mode) || (animation.requires.every(name => bones.has(name)) &&
+          (!(animation.requiresFootwork || (useGroundedFootwork && animation.dance?.ground)) || footwork));
+      })
         .map(([id]) => id),
       mouthSync: pmx ? Object.hasOwn(mesh.morphTargetDictionary ?? {}, 'あ') : vrmMouthSync,
     },

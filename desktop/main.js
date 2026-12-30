@@ -20,6 +20,7 @@ import { createLogger, errorCode } from '../lib/logger.js';
 import { groupAssignment, mergeConfigEntries, parseConfigCommand, referenceVoicePreview, systemCaptionLanguages } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
 import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
+import { startDockerBots } from './docker-bots.js';
 import { installWindowsDeepSeekBridge } from './windows-deepseek.js';
 import { agentConfigSnapshot, legacyAgentPrompt, localAgentTargetChanged, normalizeAgentConfig, patchAgentConfig, removeLegacyAgentPrompts } from './agent-settings.js';
 import { clampAvatarPosition, desktopDefaults, isScale, minScale, maxScale, rolePromptLimit,
@@ -164,6 +165,7 @@ let nameplateBounds;
 let ignoringMouse;
 let tray;
 let server;
+let dockerBots;
 let defaultCharacter;
 let performanceCatalog = compilePerformance({});
 let idleMotionTimer;
@@ -837,8 +839,8 @@ ipcMain.on('va:preview-scale', (event, value) => {
   setAvatarBounds(resizedAvatarBounds(scalePreviewBounds, value));
 });
 ipcMain.on('va:pet', event => {
-  if (!authorized(event) || currentMode !== 'local' ||
-      desktopSettings.clickThrough || petting || activeMotion?.action === 'pet') return;
+  if (!authorized(event) || desktopSettings.clickThrough || petting || activeMotion?.action === 'pet' ||
+      changingModel || state.state !== 'ready' || !actionSupported(performanceCatalog.actions.pet, state.media)) return;
   petting = true;
   (async () => {
     if (activeMotion) await stopPerformance({ speech: false });
@@ -3670,6 +3672,7 @@ if (!app.requestSingleInstanceLock()) {
     void localAgent?.monitorReplies(false);
     senses?.update({ screenWatch: false, musicDance: false, shown: false });
     globalShortcut.unregisterAll();
+    dockerBots?.close();
     server?.close();
   });
 
@@ -3960,6 +3963,9 @@ if (!app.requestSingleInstanceLock()) {
         logger.write('warn', 'control.command_failed', { code: errorCode(error), mode: currentMode });
         throw error;
       }
+    });
+    dockerBots = await startDockerBots(join(dataDirectory, 'docker-bridge'), handle, error => {
+      logger.write('warn', 'docker.bridge_failed', { code: errorCode(error) });
     });
     logger.write('info', 'app.control_ready', { mode: currentMode });
   }).catch(error => {

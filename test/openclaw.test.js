@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { startDockerBots } from '../desktop/docker-bots.js';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -117,4 +118,27 @@ test('OpenClaw prompt updates preserve neighboring content and reject incomplete
   assert.equal(await readFile(path, 'utf8'), incomplete);
   assert.equal(await hooks.get('before_dispatch')({ content: 'hello' }, context), undefined);
   assert.match(warnings[0], /SSH 主机别名/);
+});
+
+test('OpenClaw shares a directory with VA without spawning a command', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'va-openclaw-directory-'));
+  const folder = join(root, 'openclaw');
+  await mkdir(folder, { mode: 0o700 });
+  const calls = [];
+  const host = await startDockerBots(root, async command => {
+    calls.push(command);
+    if (command.type === 'selfie') return { png: png.toString('base64') };
+    return { accepted: true, reply: '嗨！' };
+  });
+  t.after(async () => {
+    host.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const { hooks, tools } = await install(t, { config: { bridgeDirectory: folder, command: ['missing-command'] } });
+  assert.deepEqual(await hooks.get('before_dispatch')({ content: '挥手' }, context), { handled: true, text: '嗨！' });
+  const photo = await tools.get('va_desktop_selfie').execute('photo', {});
+  assert.equal(photo.content[0].data, png.toString('base64'));
+  assert.deepEqual(calls.map(c => [c.type, c.platform]), [['bot-input', 'openclaw'], ['selfie', 'openclaw']]);
+  host.close();
+  assert.equal((await tools.get('va_desktop_status').execute('status', {})).details.ok, false);
 });

@@ -2,6 +2,10 @@ import asyncio
 import json
 import re
 import shlex
+import os
+import time
+import uuid
+from pathlib import Path
 
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, MessageChain, filter
@@ -14,7 +18,7 @@ class VAError(Exception):
     pass
 
 
-@register("astrbot_plugin_va", "VA", "把 AstrBot 频道回复显示在 VA 桌面角色旁", "0.2.0")
+@register("astrbot_plugin_va", "VA", "把 AstrBot 频道回复显示在 VA 桌面角色旁", "0.3.0")
 class VAPlugin(Star):
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
@@ -37,9 +41,42 @@ class VAPlugin(Star):
             raise VAError("请填写有效的 SSH 主机别名。")
         return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "--", host, shlex.join(command)]
 
-    async def call(self, op, **kwargs):
-        payload = json.dumps({"op": op, "platform": "astrbot", **kwargs}, ensure_ascii=False).encode()
+    async def directory_request(self, folder, command, timeout):
+        if not folder.is_absolute():
+            raise VAError("请填写容器内的绝对路径。")
+        session = (folder / ".va-session").read_text(encoding="utf-8")
+        command = {**command, "deadline": int((time.time() + timeout) * 1000), "session": session}
+        payload = json.dumps(command, ensure_ascii=False).encode()
+        if len(payload) > 8192:
+            raise VAError("机器人请求超过 8 KB。")
+        base = folder / uuid.uuid4().hex
+        request = base.with_suffix(".request")
+        response = base.with_suffix(".response")
+        temporary = base.with_suffix(".tmp")
         try:
+            with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
+                stream.write(payload)
+            temporary.rename(request)
+            while True:
+                try:
+                    return await asyncio.to_thread(response.read_bytes)
+                except FileNotFoundError:
+                    await asyncio.sleep(0.075)
+        finally:
+            for path in (request, temporary, response):
+                path.unlink(missing_ok=True)
+
+    async def invoke(self, command, timeout):
+        directory = self.config.get("bridge_directory", "").strip()
+        if directory:
+            try:
+                return await asyncio.wait_for(self.directory_request(Path(directory), command, timeout), timeout)
+            except asyncio.TimeoutError as error:
+                raise VAError("等待 VA 回复超时，请检查应用和目录挂载。") from error
+            except OSError as error:
+                raise VAError("无法访问 VA 共享目录，请检查挂载和权限。") from error
+        try:
+            payload = json.dumps(command, ensure_ascii=False).encode()
             process = await asyncio.create_subprocess_exec(
                 *self.invocation(),
                 stdin=asyncio.subprocess.PIPE,
@@ -49,7 +86,7 @@ class VAPlugin(Star):
         except (OSError, ValueError) as error:
             raise VAError("无法运行 VA 命令，请检查路径和 SSH 设置。") from error
         try:
-            output, _ = await asyncio.wait_for(process.communicate(payload), 5 if op in {"input", "prompt"} else 85)
+            output, _ = await asyncio.wait_for(process.communicate(payload), timeout)
         except (asyncio.TimeoutError, asyncio.CancelledError) as error:
             if process.returncode is None:
                 process.kill()
@@ -57,6 +94,12 @@ class VAPlugin(Star):
             if isinstance(error, asyncio.CancelledError):
                 raise
             raise VAError("等待 VA 回复超时。") from error
+        return output
+
+    async def call(self, op, **kwargs):
+        timeout = 5 if op in {"input", "prompt"} else 85
+        command = {"op": op, "platform": "astrbot", **kwargs}
+        output = await self.invoke(command, timeout)
         try:
             result = json.loads(output)
         except (UnicodeError, ValueError) as error:

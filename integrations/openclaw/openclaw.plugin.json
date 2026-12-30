@@ -7,6 +7,7 @@
     "additionalProperties": false,
     "properties": {
       "command": { "type": "array", "items": { "type": "string" }, "minItems": 1, "default": ["va"] },
+      "bridgeDirectory": { "type": "string", "default": "", "description": "Docker 共享目录，例如 /va-bridge。留空使用命令或 SSH。" },
       "sshHost": { "type": "string", "default": "" },
       "workspacePrompt": { "type": "boolean", "default": false },
       "openclawCommand": { "type": "array", "items": { "type": "string" }, "minItems": 1, "default": ["openclaw"] }

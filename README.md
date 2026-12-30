@@ -182,7 +182,7 @@ Desktop control uses a per-user Unix socket on macOS and a named pipe on Windows
 
 ## Desktop Controls and Models
 
-Move the pointer near the avatar to reveal its name and controls. Drag the name or the bottom handle to move it. VA restores the last position after restart. Drag the model to rotate the view. Click the avatar to pet it when click-through is off. Open Settings from the gear, the VA menu, or `va settings`. On macOS, **Control + Option + V** also opens it. The size slider supports 40–110%, with a default of 68%. To change it from the CLI, run `va scale 55`.
+Move the pointer near the avatar to reveal its name and controls. Drag the name or the bottom handle to move it. VA restores the last position after restart. Drag the model to rotate the view. Turn off click-through and click the avatar to pet it, even with agent integration off. Rigged avatars such as Doberman tilt their heads. Static models such as Linglingyang bounce and sway. Open Settings from the gear, the VA menu, or `va settings`. On macOS, **Control + Option + V** also opens it. The size slider supports 40–110%, with a default of 68%. To change it from the CLI, run `va scale 55`.
 
 Choose **中文** or **English** from the **Interface language** dropdown in the Settings header. The interface, control bar, and menu update immediately, and VA remembers your choice across restarts. The next prompt uses that language for the default avatar description, action instructions, and expected reply. Custom persona text stays as written. Speech recognition has its own language settings. Use `va config set desktop '{"language":"en"}' --json` or the MCP tool `va_config_set` with the `desktop` section. Set the value to `zh-CN` for Chinese. Run `va prompt` or call `va_prompt` to inspect the current prompt. In an active Doubao call, use **Sync call prompt** to send the updated language instructions.
 
@@ -463,7 +463,7 @@ Upload `dist/integrations/astrbot_plugin_va.zip` from **Plugins → Install Plug
 | --- | --- |
 | ![OpenClaw target, channel, account ID, and session key](docs/screenshots/openclaw.png) | ![AstrBot target channel and reply narration](docs/screenshots/astrbot.png) |
 
-Run a local bot as the same macOS user as VA. Remote bots can use SSH, and Docker deployments can use the repository's directory bridge. If two bots share one Telegram token, enable only one Telegram adapter at a time. Restart the bot's container after updating a Docker plugin. [Bridge script](integrations/docker/bridge.py) · [Integration setup and troubleshooting (Chinese)](integrations/README.md)
+Run a local bot as the same user as VA. Remote bots can use SSH. Docker users can mount a private folder for each bot and set OpenClaw's `bridgeDirectory` or AstrBot's `bridge_directory` to `/va-bridge`. VA Desktop handles requests while running. Enable only one Telegram adapter per token. [Docker setup and migration](integrations/README.md#docker)
 
 OpenClaw uses its channel pairing and access policy. AstrBot allows administrators and users in `allowed_user_ids`. Authorized users can send these commands in the bound channel.
 

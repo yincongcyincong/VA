@@ -5,6 +5,12 @@
     "default": "va",
     "hint": "运行 VA 的命令。可以填绝对路径，或填写 Node 绝对路径加 VA/bin/va.js。"
   },
+  "bridge_directory": {
+    "description": "Docker 共享目录",
+    "type": "string",
+    "default": "",
+    "hint": "例如 /va-bridge。留空使用命令或 SSH。"
+  },
   "ssh_host": {
     "description": "VA Mac 的 SSH 主机别名",
     "type": "string",

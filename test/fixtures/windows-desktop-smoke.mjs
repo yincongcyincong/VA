@@ -1,5 +1,6 @@
 import { checkGroupSettings } from './group-settings.mjs';
 import { checkAlertSettings } from './alert-settings.mjs';
+import { checkPetClick } from './pet-click.mjs';
 import assert from 'node:assert/strict';
 import childProcess, { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -161,6 +162,8 @@ async function verify() {
     assert.notEqual(state.state, 'error', state.detail);
     return state.state === 'ready';
   }, 'the Windows renderer');
+  await checkPetClick(command, BrowserWindow.getAllWindows().find(window =>
+    window.webContents.getURL() === 'va-app://desktop/index.html'), until);
   await command({ type: 'settings' });
   const firstSettings = await until(() => BrowserWindow.getAllWindows().find(window =>
     window.webContents.getURL() === 'va-app://desktop/settings.html'), 'first settings window');

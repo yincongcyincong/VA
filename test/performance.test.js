@@ -18,6 +18,25 @@ import { blendMouthMotion, createSpeechMotion, smoothMouthWeight, textSpeechDura
 
 const model = { mode: 'vrm', clips: [], bones: ['head'], motions: Object.keys(actions), morphs: ['happy'] };
 
+test('static models can react to petting without inventing bones or overriding custom motions', () => {
+  const media = { mode: 'static', bones: [], clips: [], motions: [], morphs: [], footwork: false };
+  const catalog = compilePerformance({});
+  const supported = describePerformance(catalog, media).actions;
+  assert.equal(supported.pet.supported, true);
+  assert.equal(supported.wave.supported, false);
+  assert.equal(resolvePerformanceAction(catalog.actions.pet, model).timeline, undefined);
+  const { timeline } = resolvePerformanceAction(catalog.actions.pet, media);
+  const movement = createAnimationTimeline(timeline, new Map());
+  assert.deepEqual(movement.apply(0, 1).toArray(), [0, 0, 0, 0]);
+  assert.ok(movement.apply(.26, 1).y > 0);
+  assert.deepEqual(movement.apply(1, 1).toArray(), [0, 0, 0, 0]);
+  const custom = { keyframes: [{ at: .5, root: [0, .03, 0, 0] }] };
+  const override = compilePerformance({ actions: { pet: { timeline: custom } } });
+  assert.deepEqual(resolvePerformanceAction(override.actions.pet, media).timeline, custom);
+  const needsRig = compilePerformance({ actions: { pet: { bones: { head: [5, 0, 0] } } } });
+  assert.equal(describePerformance(needsRig, media).actions.pet.supported, false);
+});
+
 test('built-in catalog exposes nine dance actions and three choices in other categories', () => {
   const catalog = describePerformance(compilePerformance({}), model);
   assert.deepEqual(Object.entries(catalog.actions).filter(([, action]) => action.category === 'dance' && !action.alternate)

@@ -18,9 +18,26 @@ printf '%s\n' '{"op":"status"}' | va bridge
 printf '%s\n' '{"op":"route","platform":"astrbot"}' | va bridge
 ```
 
-Docker Desktop 可通过 [目录桥接脚本](docker/bridge.py) 访问 VA。宿主机运行 `python3 integrations/docker/bridge.py host <私有目录> --command <VA绝对路径>`，并把该目录下对应的 `astrbot` 或 `openclaw` 子目录单独挂载到容器的 `/va-bridge`。容器需只读挂载脚本到 `/opt/va-bridge.py`，插件命令填 `python3 /opt/va-bridge.py client /va-bridge`。两个 Bot 使用同一个 Telegram token 时，同一时间只开启一个 Telegram 适配器。
+## Docker
 
-更新插件后重启对应的机器人。Docker 方式还需重启宿主机的桥接进程。授权用户在 VA 配置的频道发「跳个舞吧」时，插件把请求交给 VA 本机处理，普通对话仍由机器人回复。OpenClaw 使用 `before_dispatch`，AstrBot 使用入站消息监听。
+VA Desktop 和两个插件都要更新。插件 0.3.0 起支持共享目录。普通 IM 对话仍由机器人处理，桌面动作、自拍和回复展示需要 VA 运行。未创建目录时 VA 不启动监听。
+
+1. 在运行 VA 的用户下创建需要的平台目录。默认角色在 macOS 上可以这样准备 OpenClaw 的目录。使用 AstrBot 时把 `openclaw` 换成 `astrbot`。
+
+   ```sh
+   root="$HOME/Library/Application Support/VA Desktop/docker-bridge"
+   (umask 077 && mkdir -p "$root/openclaw")
+   ```
+
+   macOS 上根目录和平台目录都需要当前用户所有、权限为 0700。Windows 的默认目录是 `%APPDATA%\VA Desktop\docker-bridge\openclaw`，仅授权当前用户和受信任的容器访问。其他角色使用对应的 `profiles/role-<编号>/docker-bridge`。
+2. 重启 VA，选择相应接入并绑定频道。平台目录出现 `.va-session` 表示 VA 已就绪。VA 退出时停止监听，重启会拒绝上一次运行留下的请求。
+3. 在容器中仅挂载对应平台的子目录，可读写。例如在创建容器时加入 `--mount "type=bind,src=$root/openclaw,dst=/va-bridge"`。能写入此目录的程序可以向 VA 发命令，请勿共享给其他容器。
+4. OpenClaw 的插件配置填 `{"bridgeDirectory":"/va-bridge"}`，AstrBot 的「Docker 共享目录」填 `/va-bridge`（`bridge_directory`）。目录配置优先于命令和 SSH。留空则使用原有命令或 SSH。
+5. 从旧版本迁移时，停止原宿主机脚本，移除脚本挂载和原客户端命令，保留机器人配置、工作区和凭据。按新挂载重建容器，安装新版插件。在授权频道执行 `/va act wave` 验证。两个 Bot 共用一个 Telegram token 时只开启一个 Telegram 适配器。
+
+## 频道操作
+
+更新插件后重启对应的机器人。授权用户在 VA 配置的频道发「跳个舞吧」时，插件把请求交给 VA 本机处理，普通对话仍由机器人回复。OpenClaw 使用 `before_dispatch`，AstrBot 使用入站消息监听。
 
 配对后就在 Bot 频道照常对话。授权账号可用 `/va selfie` 将角色 PNG 发回频道，也可用 `/va act dance` 让桌面角色跳舞。OpenClaw 工具策略可允许 `va_desktop_say`、`va_desktop_act`、`va_desktop_selfie` 和 `va_desktop_status`，AstrBot 也注册了 `va_desktop_selfie`。VA 关闭时跳过镜像，已错过的回复不补发。
 

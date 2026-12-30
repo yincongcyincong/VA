@@ -219,7 +219,7 @@ Windows 版的内置舞蹈都使用双腿交替落脚，并为长裙或鞋型不
 
 可以用 `make run` 启动已有的打包版本、`make build` 生成本机 `.app`、`make stop` 退出。
 
-鼠标靠近角色或底部控制条所在位置时，顶部显示角色名，底部显示拖动把手和设置齿轮。拖动名字或把手移动角色，重启后会回到上次摆放的位置。点击齿轮可打开设置，开启鼠标穿透时也可使用。还可以从菜单栏「VA」选「设置…」、按 **Control + Option + V** 或执行 `va settings`。设置里的「角色大小」滑块可实时调整 40–110%，也可以执行 `va scale 55`。默认大小为 68%，调整后会保存。关闭穿透时，单击角色触发摸摸反应。拖动模型仍可旋转视角。
+鼠标靠近角色或底部控制条所在位置时，顶部显示角色名，底部显示拖动把手和设置齿轮。拖动名字或把手移动角色，重启后会回到上次摆放的位置。点击齿轮可打开设置，开启鼠标穿透时也可使用。还可以从菜单栏「VA」选「设置…」、按 **Control + Option + V** 或执行 `va settings`。设置里的「角色大小」滑块可实时调整 40–110%，也可以执行 `va scale 55`。默认大小为 68%，调整后会保存。关闭鼠标穿透后，单击角色就能触发摸摸，无需接入智能体。杜兵等有头部骨骼的角色会歪头，羚羚羊等静态模型会整体轻跳、左右晃动。拖动模型仍可旋转视角。
 
 「桌面角色 → 界面主题」可在经典、樱花漫画、星夜霓虹之间切换。主题会同时应用到设置窗口和桌面对话气泡。
 
@@ -541,7 +541,7 @@ openclaw plugins install --link "$PWD/integrations/openclaw"
 | --- | --- |
 | ![OpenClaw 的目标频道、渠道、账号 ID 和会话 Key](docs/screenshots/openclaw.png) | ![AstrBot 的目标频道和机器人回复朗读开关](docs/screenshots/astrbot.png) |
 
-Bot 与 VA 同机运行时使用同一个 macOS 登录用户。远端 Bot 可通过 SSH 调用 VA，Docker 可使用仓库里的 [目录桥接](integrations/docker/bridge.py)。两个 Bot 共用一个 Telegram token 时，每次只开启一个 Bot 的 Telegram 适配器。[桥接参数和排查](integrations/README.md)
+同机运行时，Bot 与 VA 使用同一登录用户。远端 Bot 可通过 SSH 调用 VA。Docker 插件通过各自的共享目录与运行中的 VA 通信。两个 Bot 共用一个 Telegram token 时，每次只开启一个 Telegram 适配器。[Docker 配置与迁移](integrations/README.md#docker)
 
 OpenClaw 按频道的配对或访问策略授权，AstrBot 允许管理员或插件 `allowed_user_ids` 中的账号控制角色。配对后，授权账号可直接在频道输入以下命令。
 

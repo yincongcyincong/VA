@@ -1,4 +1,4 @@
-import { actionCategories, actions, expressions, facePresets, performanceId } from './actions.js';
+import { actionCategories, actions, expressions, facePresets, performanceId, staticTimeline } from './actions.js';
 import { mergeAnimation, validateAnimation } from './motion-config.js';
 
 const windowsMotion = process.platform === 'win32' ? await import('./windows-motion-config.js') : undefined;
@@ -188,7 +188,9 @@ export function compilePerformance(config) {
 export function resolvePerformanceAction(action, media) {
   const model = media?.modelKey;
   const variant = model && action.models && own(action.models, model) && action.models[model];
-  return variant ? { ...mergeTuning(action, variant), ...(variant.dialogue === null && { dialogue: action.dialogue }) } : action;
+  const resolved = variant ? { ...mergeTuning(action, variant), ...(variant.dialogue === null && { dialogue: action.dialogue }) } : action;
+  const timeline = staticTimeline(resolved, media?.mode);
+  return timeline ? { ...resolved, timeline } : resolved;
 }
 
 export function actionDialogue(action, media, defaults = []) {
