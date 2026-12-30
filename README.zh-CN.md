@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/app-icon.png" width="96" alt="VA 软件图标"></p>
+<p align="center"><img src="docs/gallery/cover-portrait.png" width="180" alt="银蓝色卷发、系深蓝围巾的 VA 默认角色"></p>
 <h1 align="center">VA · 桌面 3D 角色</h1>
 <p align="center">简体中文 · <a href="README.md">English</a></p>
 
@@ -41,14 +41,14 @@ VA 快速使用
 
 ## 默认形象
 
-首次启动 VA 时会显示 **VA 封面角色**。她梳着银蓝色双发髻，戴着银叶发夹，穿珍珠白立领外套。下图是当前内置 VRM 在 VA 中渲染的正面和背面。
+首次启动 VA 时，你会看到 **VA 封面角色**。她转身或跳舞时，卷发、围巾和衣摆会随动作摆动。页首特写和下方的正背面图都由 VA 用同一个模型渲染。
 
 <p align="center">
   <img src="docs/gallery/cover-avatar.png" width="246" alt="VA 默认 3D 角色的正面">
   <img src="docs/gallery/cover-avatar-back.png" width="246" alt="VA 默认 3D 角色的背面">
 </p>
 
-默认模型支持骨骼动作、表情和口型。新版用本机 Hunyuan3D-2mv 重建了完整头部，脸部、下颌、发色和手部的校色内嵌在 VRM 中，macOS 和 Windows 共用同一个文件。源码路径为 `assets/models/VA Cover.vrm`，打包后位于 `app.asar` 内的同一相对路径。运行 `va model --json` 查看当前模型，用 `va model default` 切回默认形象。[下载默认形象](assets/models/VA%20Cover.vrm) · [混元建模心得](docs/hunyuan3d-cover-notes.md) · [模型署名](assets/models/ATTRIBUTION.md)
+默认模型支持骨骼动作、表情和口型。新版用本机 Hunyuan3D-2mv 分别重建头部和身体。macOS 和 Windows 共用同一份内嵌贴图的 VRM。源码路径为 `assets/models/VA Cover.vrm`，打包后位于 `app.asar` 内的同一相对路径。运行 `va model --json` 查看当前模型，用 `va model default` 切回默认形象。[下载默认形象](assets/models/VA%20Cover.vrm) · [混元建模心得](docs/hunyuan3d-cover-notes.md) · [模型署名](assets/models/ATTRIBUTION.md)
 
 ## 3D 角色展示
 

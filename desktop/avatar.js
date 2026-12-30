@@ -7,6 +7,7 @@ import { blendMouthMotion, createSpeechMotion, smoothMouthWeight } from './speec
 import { armBindDrop, createHandGestures, handTiming } from './hand-gestures.js';
 import { createFootwork } from './footwork.js';
 import { createAnimationTimeline } from './animation-timeline.js';
+import { fitSpringCollisions } from './vrm-hair.js';
 import { compileAnimation } from './motion-rig.js';
 
 const smooth = value => {
@@ -90,6 +91,7 @@ export async function loadAvatar(stage, model) {
       wrapper.add(asset.object);
       scene.add(wrapper);
       bounds.setFromObject(wrapper);
+      if (asset.scaleSpringCollisions) fitSpringCollisions(asset.vrm.springBoneManager, factor);
       modelRoot = wrapper;
     }
   } catch (error) {

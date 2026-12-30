@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/app-icon.png" width="96" alt="VA app icon"></p>
+<p align="center"><img src="docs/gallery/cover-portrait.png" width="180" alt="The VA avatar with silver-blue curls and a navy scarf"></p>
 <h1 align="center">VA · 3D Desktop Avatar</h1>
 <p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 
@@ -41,14 +41,14 @@ Start VA on this computer, bind it to the session in which you are replying, and
 
 ## Default Avatar
 
-The first time you launch VA, it shows the **VA Cover Avatar**, with silver-blue twin buns, a silver leaf hair clip, and a pearl-white stand-collar coat. These front and back views show the current bundled VRM rendered in VA.
+VA starts with the **VA Cover Avatar**. Her curls, scarf and coat hem sway as she moves. The front and back views below come from the same model as the portrait at the top of this page.
 
 <p align="center">
   <img src="docs/gallery/cover-avatar.png" width="246" alt="Front view of the default VA avatar">
   <img src="docs/gallery/cover-avatar-back.png" width="246" alt="Back view of the default VA avatar">
 </p>
 
-The bundled model supports skeletal animation, lip sync, and facial expressions. The full head was rebuilt locally with Hunyuan3D-2mv. The face, jawline, hair, and hand color corrections are embedded in the VRM used by both macOS and Windows. The source path is `assets/models/VA Cover.vrm`, with the same relative path inside the packaged `app.asar`. Run `va model --json` to inspect the current model or `va model default` to return to the cover avatar. [Download the default avatar](assets/models/VA%20Cover.vrm) · [Hunyuan modeling notes (Chinese)](docs/hunyuan3d-cover-notes.md) · [Model credits](assets/models/ATTRIBUTION.md)
+The bundled model supports skeletal animation, lip sync, and facial expressions. We rebuilt the head and body separately with Hunyuan3D-2mv running locally. macOS and Windows use the same VRM with embedded textures. The source path is `assets/models/VA Cover.vrm`, with the same relative path inside the packaged `app.asar`. Run `va model --json` to inspect the current model or `va model default` to return to the cover avatar. [Download the default avatar](assets/models/VA%20Cover.vrm) · [Hunyuan modeling notes (Chinese)](docs/hunyuan3d-cover-notes.md) · [Model credits](assets/models/ATTRIBUTION.md)
 
 ## 3D Avatar Gallery
 

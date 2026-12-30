@@ -1,6 +1,14 @@
 # VA 封面角色的混元 3D 建模心得
 
-这是 2026 年 12 月 2 日更新默认角色时的实测记录。那次更新保留了原来的身体，用本机 Hunyuan3D-2mv 重新生成包含脸、耳朵、后脑、短颈和整套卷发的完整头部。初版见提交 [`bd7a4c5`](https://github.com/yincongcyincong/VA/commit/bd7a4c5)。当前的 [VA Cover.vrm](../assets/models/VA%20Cover.vrm) 在此基础上稍微放大眼睛，并内嵌脸部、下颌、发色和手部校色。[模型来源与署名](../assets/models/ATTRIBUTION.md)
+## 当前封面角色
+
+[VA Cover.vrm](../assets/models/VA%20Cover.vrm) 参考 [VA 应用图标](../assets/app-icon.png)，用本机 Hunyuan3D-2mv 分别重建头部和身体。卷发、围巾和衣摆各用独立的弹簧骨骼，双发髻跟随头部。双手沿用宋玉常服的手部网格，按袖口位置调整手腕和指节。[模型来源与署名](../assets/models/ATTRIBUTION.md)
+
+检查手臂时，先对照挥手和静止姿势的灰模。抬手时上臂出现凹槽，要检查袖子是否误绑到了胸部或脊柱。再切回贴图，核对缎面明暗和袖口边缘的颜色。
+
+## 初版建模记录
+
+以下记录来自 2026 年 12 月 2 日的[初版](https://github.com/yincongcyincong/VA/commit/bd7a4c5)。当时保留了原来的身体，用本机 Hunyuan3D-2mv 重新生成包含脸、耳朵、后脑、短颈和整套卷发的完整头部。
 
 ## 参考图怎么准备
 

@@ -95,7 +95,7 @@ const pages = new Set(['index.html', 'style.css', 'renderer.js', 'voice.js', 'av
   'hand-gestures.js', 'hand-rig.js', 'footwork.js', 'limb-ik.js',
   'motion-curves.js', 'motion-rig.js', 'animation-timeline.js',
   'bubble.html', 'bubble.css', 'bubble.js', 'chat.js', 'settings-tabs.js', 'preferences.js', 'i18n.js', 'ui-language.js', 'messages-en.js',
-  'model-loaders.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
+  'model-loaders.js', 'vrm-hair.js', 'settings.html', 'settings.css', 'settings.js', 'controls.html', 'controls.css', 'controls.js',
   'doubao-playback.js', 'model-gallery.js', 'camera.html', 'camera-frame.js',
   'agent-microphone.js', 'agent-pcm-worklet.js',
   ...(windows ? ['windows-settings.js', 'windows-relaxed-arms.js', 'windows-dance-motion.js',
