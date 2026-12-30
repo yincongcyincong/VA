@@ -34,10 +34,13 @@ async function loadGltf(manager, model, renderer) {
         if (object.isSkinnedMesh) object.frustumCulled = false;
       });
       const extensions = asset.parser.json.extensions;
-      const skirtMotion = model.builtIn && !extensions?.VRMC_springBone?.springs?.length ? createSkirtMotion(vrm) : undefined;
+      const hairPhysics = asset.parser.json.extras?.vaHairPhysics === 1;
+      const garmentPhysics = asset.parser.json.extras?.vaGarmentPhysics === 1;
+      const springSkirt = garmentPhysics || (!hairPhysics && extensions?.VRMC_springBone?.springs?.length);
+      const skirtMotion = model.builtIn && !springSkirt ? createSkirtMotion(vrm) : undefined;
       const expressions = extensions?.VRMC_vrm?.expressions;
       const vrmExpressions = expressions && { ...expressions.custom, ...expressions.preset };
-      return { object: vrm.scene, clips: asset.animations, vrm, vrmExpressions, skirtMotion };
+      return { object: vrm.scene, clips: asset.animations, vrm, vrmExpressions, skirtMotion, scaleSpringCollisions: hairPhysics || garmentPhysics };
     }
     const asset = await loader.loadAsync(model.url);
     return { object: asset.scene, clips: asset.animations };
