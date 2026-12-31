@@ -1,0 +1,19 @@
+docs/video-production.md
+  s_7e958a85449dba::t_a85efa2ee60328 35,42-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "c0d9b91330f15c7a2c432bb1f7837e1c84b293af",
+  "prompts": {},
+  "sessions": {
+    "s_7e958a85449dba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2ad80-ab2f-71a1-abf3-86915cdec008",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
