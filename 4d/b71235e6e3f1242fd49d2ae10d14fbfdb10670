@@ -1,0 +1,25 @@
+docs/releases/v1.0.6.md
+  s_81f0acf3dd8e52::t_bf2062906e65b0 1-23
+package.json
+  s_81f0acf3dd8e52::t_ef181bd6be2084 3
+package-lock.json
+  s_81f0acf3dd8e52::t_4468659d1fd220 3,9
+config/model-catalog.json
+  s_81f0acf3dd8e52::t_b873d386ca547d 3,18,113-114,121-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "4db71235e6e3f1242fd49d2ae10d14fbfdb10670",
+  "prompts": {},
+  "sessions": {
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
