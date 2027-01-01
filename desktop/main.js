@@ -17,6 +17,7 @@ import { createProfiles, initialPosition, profileDirectory, profilePrompt } from
 import { speechTurn, peerSpeaking, markSpeaking } from './team-speech.js';
 import { ControlError, startControl, profileId, request as requestProfile } from '../lib/control.js';
 import { createLogger, errorCode } from '../lib/logger.js';
+import { resolveLaunchDirectory } from '../lib/start.js';
 import { groupAssignment, mergeConfigEntries, parseConfigCommand, referenceVoicePreview, systemCaptionLanguages } from '../lib/configuration.js';
 import { readCodexSession } from '../lib/current-codex.js';
 import { readCurrentDeepSeekSession } from '../lib/current-deepseek.js';
@@ -40,7 +41,8 @@ import { createAnnouncer } from './announcements.js';
 import { createPresence } from './presence.js';
 import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
-import { createVoiceRouter, voiceMessage, voiceSession } from './voice-routing.js';
+import { createVoiceRouter, managementMessage, voiceMessage, voiceSession } from './voice-routing.js';
+import { isManagementRequest } from './management-intent.js';
 import { createGroupChat, groupIntent, groupStopRequest } from './group-chat.js';
 import { matchRole } from './wake-name.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
@@ -76,10 +78,7 @@ if (!mac && !windows) {
   throw new ControlError('UNSUPPORTED_PLATFORM', 'VA 桌面版目前支持 macOS 和 Windows。');
 }
 const appIconPath = join(root, 'assets', 'app-icon.png');
-const cwd = process.cwd();
-const launchDirectory = resolve(process.env.VA_START_CWD || (app.isPackaged && cwd === dirname(cwd)
-  ? (mac ? resolve(process.execPath, '../../../..') : dirname(process.execPath)) : cwd));
-const logger = createLogger(launchDirectory);
+const launchDirectory = resolveLaunchDirectory({ executable: app.isPackaged ? process.execPath : undefined });
 const pageURL = 'va-app://desktop/index.html';
 const bubbleURL = 'va-app://desktop/bubble.html';
 const settingsURL = 'va-app://desktop/settings.html';
@@ -114,6 +113,7 @@ protocol.registerSchemesAsPrivileged([{
 app.setName('VA');
 const profile = profileId();
 const baseDirectory = join(app.getPath('appData'), 'VA Desktop');
+const logger = createLogger(launchDirectory, { fallbackDirectory: baseDirectory, profile });
 const dataDirectory = profileDirectory(baseDirectory, profile);
 const speechDirectory = join(baseDirectory, 'speech-queue');
 mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
@@ -2513,12 +2513,19 @@ async function startAgentVoice() {
   return agentVoice.start(target, { language: config.agentMicLanguage, ...wakeSettings(config) });
 }
 
-async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoice = false, named = false, forcedMode, actor) {
+async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoice = false, named = false, forcedMode, address) {
   const mode = currentMode;
   const startedAt = Date.now();
   const trace = interactions.begin(mode, voiceTarget ? 'microphone' : 'text', voiceTarget ? 'recognized' : 'sending');
   const onDispatch = () => interactions.record(trace, 'waiting');
   const onGroupStage = stage => interactions.record(trace, stage);
+  async function dispatch(input, management = false) {
+    const result = await dispatchChat(input, speak, voiceTarget, { trace, onDispatch, onGroupStage, narrationSignal, sharedVoice, management });
+    if (narrationSignal?.aborted) interactions.record(trace, 'canceled', 'CANCELED');
+    if (result.handled) interactions.record(trace, 'action');
+    logger.write('info', 'chat.completed', { mode, durationMs: Date.now() - startedAt });
+    return result;
+  }
   try {
     if (mode === 'local' && typeof message === 'string') {
       const stop = group.wantsStop(message, voiceTarget && Date.now() - interruptedGroupAt < 8000);
@@ -2530,14 +2537,23 @@ async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoic
       }
       const binding = voiceTarget ?? await localTarget().catch(() => undefined);
       const members = binding ? await group.roster(binding) : [];
-      const invited = actor && members.find(m => m.id === actor.id && m.name === actor.name && m.voice.owner === profile);
-      if (actor && !invited) throw new ControlError('GROUP_CHANGED', '点名的角色已退出当前会话。');
+      const match = !voiceTarget && !forcedMode ? matchRole(message, members) : undefined;
+      const management = voiceTarget ? address?.management === true : !forcedMode &&
+        (isManagementRequest(message, members) || (match && isManagementRequest(match.command, members)));
+      if (management) {
+        const subject = address?.subject ?? match?.peer.id ?? profile;
+        if (subject !== profile && !members.some(m => m.id === subject)) {
+          throw new ControlError('GROUP_CHANGED', '点名的角色已退出当前会话。');
+        }
+        return await dispatch(managementMessage(profile, subject, message, desktopSettings.language), true);
+      }
+      const invited = address && members.find(m => m.id === address.id && m.name === address.name && m.voice.owner === profile);
+      if (address && !invited) throw new ControlError('GROUP_CHANGED', '点名的角色已退出当前会话。');
       const input = named ? (invited?.name ?? characterName) + '，' + message : message;
       let intent = group.intent(input, members, desktopSettings.groupMode, named);
       if (forcedMode && !(forcedMode === 'group' && intent?.introductions)) intent = { mode: forcedMode, cast: members };
       if (!intent && invited) intent = { mode: 'solo', cast: [invited] };
       if (!intent && !voiceTarget && members.length > 1) {
-        const match = matchRole(message, members);
         const peer = match?.peer;
         if (peer && peer.voice.owner === profile) intent = { mode: 'solo', cast: [peer] };
         else if (peer && peer.id !== profile) {
@@ -2555,11 +2571,7 @@ async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoic
         return result;
       }
     }
-    const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch, onGroupStage, narrationSignal, sharedVoice });
-    if (narrationSignal?.aborted) interactions.record(trace, 'canceled', 'CANCELED');
-    if (result.handled) interactions.record(trace, 'action');
-    logger.write('info', 'chat.completed', { mode, durationMs: Date.now() - startedAt });
-    return result;
+    return await dispatch(message);
   } catch (error) {
     interactions.record(trace, error.code === 'CANCELED' ? 'canceled' : 'failed', errorCode(error));
     logger.write('warn', 'chat.failed', { mode, durationMs: Date.now() - startedAt, code: errorCode(error) });
@@ -2571,10 +2583,10 @@ async function dispatchChat(message, speak, voiceTarget, progress) {
   if (voiceTarget) requireMode('local');
   requireChatInput();
   if (currentMode === 'local') {
-    const requestedEffect = requestedPerformance(message, characterName, performanceSnapshot());
+    const requestedEffect = progress.management ? undefined : requestedPerformance(message, characterName, performanceSnapshot());
     ensureDanceRequest(requestedEffect);
     try {
-      const input = progress.sharedVoice ? voiceMessage(profile, characterName, message, desktopSettings.language) : message;
+      const input = progress.sharedVoice && !progress.management ? voiceMessage(profile, characterName, message, desktopSettings.language) : message;
       return await localAgent.send(input, { speak, requestedEffect, voiceTarget, ...progress });
     } catch (error) {
       if (error.code !== 'AGENT_SESSION' || !requestedEffect || currentMode !== 'local') throw error;

@@ -109,7 +109,9 @@ export function createAgentVoice({
     sending = request;
     if (!pcm?.ready) release();
     update({ text, message: '正在发送给本地 Agent…', problem: '' });
-    followUp = !wakeName && address?.named && address.shared ? { address, until: Date.now() + 120_000 } : undefined;
+    if (!address?.management) {
+      followUp = !wakeName && address?.named && address.shared ? { address, until: Date.now() + 120_000 } : undefined;
+    }
     try {
       const result = await send(text, recipient, request.signal, address);
       if (result?.mode === 'group' || result?.mode === 'theater' || result?.stopped) clearFollowUp();
@@ -117,7 +119,7 @@ export function createAgentVoice({
         ? listeningMessage() : '已发送。等待角色回复结束。' });
     } catch (error) {
       if (target !== recipient || request.signal.aborted) return;
-      clearFollowUp();
+      if (!address?.management) clearFollowUp();
       if (['AGENT_SESSION_CHANGED', 'AGENT_SESSION_ARCHIVED', 'INTEGRATION_MODE'].includes(error.code)) stop(error.message);
       else update({ message: pcm?.ready ? listeningMessage() : '正在恢复麦克风监听…', problem: error.message });
     } finally {

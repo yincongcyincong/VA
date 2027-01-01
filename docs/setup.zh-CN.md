@@ -51,7 +51,9 @@ ln -s "$PWD/bin/va.js" ~/.local/bin/va
 
 在 macOS 26 的桌面会话中运行 `npm run test:desktop`，用临时配置和模拟麦克风测试模型升级与会话绑定。通过 `VA_TEST_ASAR` 指定打包后的 `app.asar`，同一命令也会测试包内代码和模型清单。
 
-VA 将运行日志写到启动目录下的 `logs/va.log`。通过 `va start` 启动时，以执行命令时所在的目录为准。直接打开打包应用且系统提供的工作目录是磁盘根目录时，以 `.app` 的所在目录为准。可运行 `tail -f logs/va.log` 跟踪日志。
+VA 将运行日志写到启动目录下的 `logs/va.log`。通过 `va start` 启动时，以执行命令时所在的目录为准。工作目录是磁盘根目录时，打包版使用 `.app` 或 `VA.exe` 所在的目录。从 VA 打开的其他角色沿用主角色的启动目录。可用每条记录中的 `profile` 区分角色。
+
+如果启动目录无法写入日志，VA 会将出错的那条记录和后续日志改写到用户数据目录。macOS 上可运行 `tail -f "$HOME/Library/Application Support/VA Desktop/logs/va.log"`，Windows 上可打开 `%APPDATA%\VA Desktop\logs\va.log`。
 
 日志每行一条 JSON，记录启动、模型检查、接入切换、对话结果、豆包绑定、动作和传感器状态。错误按错误码记录，聊天正文、截图、录音和 API 密钥仅用于各自的功能。日志达到约 2 MiB 时轮换，上一份保存在 `logs/va.log.1`。
 

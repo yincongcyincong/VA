@@ -123,6 +123,8 @@ When the host switches sessions, the cast follows. Joining disables the avatar�
 
 One microphone is enough. In Automatic mode with name wake-up off, the host answers the first unaddressed question. Say “Ray, can you fly?” and then “How high?” Ray answers both. Each follow-up restarts a two-minute window. If the window expires, you start a group chat or theater scene, or you stop listening, the next unaddressed question goes to the host. With name wake-up on, start each request with a name.
 
+**The host agent handles management requests.** While talking to Ray, try “Open settings” or “Ray, change your voice to Amy.” Ray still answers “How high?” if the two-minute window is open and Ray is still in the same team. Management requests do not extend that window. When switching teams, VA asks the host agent to verify the new team is ready before closing the old host. The agent needs access to VA through MCP or the CLI to make changes.
+
 To switch speakers, start with a name or say “Ask Ray to answer.” For Mandarin names, you can call 杜兵警员 by the shorter name 杜兵. The router also recognizes 杜冰, 杜宾 and 杜斌. Use the full name if two avatars share a nickname.
 
 - “Ray, where should we go?” Only Ray replies.

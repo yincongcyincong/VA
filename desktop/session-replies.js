@@ -160,7 +160,7 @@ function startsUserQuery(provider, event) {
 function isDirectVoiceQuery(event) {
   const content = event.payload?.message ?? event.data?.content ?? event.message?.content;
   const text = Array.isArray(content) ? content.find(part => part?.type === 'text')?.text : content;
-  return typeof text === 'string' && /^\[VA voice @[a-z0-9_\u4e00-\u9fff-]{1,24}\] /mu.test(text);
+  return typeof text === 'string' && /^\[VA (?:voice|management) @[a-z0-9_\u4e00-\u9fff-]{1,24}\] /mu.test(text);
 }
 
 export function createSessionReplies({ present, prepare, onActivity, paused = () => false, onError = () => {}, env = process.env, interval = 750 }) {

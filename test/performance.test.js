@@ -213,6 +213,8 @@ test('the current character and supported catalog drive input and reply actions'
   const shared = language => chatPerformancePrompt({ name: 'Luna' }, catalog, '', 'text', language, { sharedSession: true });
   assert.match(shared('zh-CN'), /每人一次.*台词已排队/u);
   assert.match(shared('en'), /every invited avatar once.*queues playback/u);
+  assert.match(shared('zh-CN'), /VA management.*va_profile_open.*va_profile_close.*最后退出旧主角色/u);
+  assert.match(shared('en'), /VA management.*Close the old host last/u);
   assert.doesNotMatch(prompt, /台词已排队/u);
   assert.doesNotMatch(chatPerformancePrompt({ name: '星神', prompt: '' }, catalog, '', 'text', 'zh', { outcomeFirst: false }), /回复的第一句先写结果/u);
   assert.doesNotMatch(prompt, /\[\[va /u);

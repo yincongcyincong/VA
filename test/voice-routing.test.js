@@ -143,6 +143,28 @@ officer.voice.owner = 'lab';
 const team = [member('lab', '拉布拉多警长', true), officer, member('sheep', '零羚羊'), member('butterfly', '小蝶')];
 const routeTeam = (text, roster = team) => addressVoice(text, roster, 'lab', session);
 
+test('management respects the wake gate and microphone owner before routing to the host', async () => {
+  const router = createVoiceRouter({ profile: 'lab', list: async () => team });
+  const request = '现在关闭所有的超级飞侠，然后打开彩虹护卫队的所有人';
+  const wake = await router.resolve('杜兵', target, undefined, true);
+  assert.equal((await router.resolve(request, target, undefined, true)).ignore, true);
+  for (const route of [
+    await router.resolve(request, target, wake.address, true),
+    await router.resolve('杜兵，' + request, target),
+    await router.resolve(request, target, undefined, false, wake.address),
+  ]) {
+    assert.equal(route.address.id, 'lab');
+    assert.equal(route.address.management, true);
+    assert.equal(route.address.subject, 'doberman');
+    assert.ok(route.text.endsWith(request));
+  }
+  const other = member('other', '小青', true);
+  const second = createVoiceRouter({ profile: 'other', list: async () => [...team, other] });
+  assert.equal((await second.resolve(request, target)).ignore, true);
+  const changed = createVoiceRouter({ profile: 'lab', list: async () => [team[0], member('other', '小青', false, 'different')] });
+  await assert.rejects(changed.resolve('小青，打开设置', target), { code: 'VOICE_ROUTE' });
+});
+
 test('spoken nicknames and invitations keep the command and the host binding', () => {
   for (const [input, command] of [
     ['杜冰听见没', '听见没'], ['杜兵，你好', '你好'], ['杜宾警员，你好', '你好'],
@@ -228,6 +250,13 @@ for (const [platform, create] of [['macOS', createAgentVoice], ['Windows', creat
       assert.notEqual(mic, previous);
     };
     await say('乐迪，你会飞吗');
+    await say('现在关闭所有的铁铁什么飞侠 ，然后打开彩虹护卫队的所有人');
+    await say('你喜欢彩虹护卫队吗');
+    await say('小爱，打开设置');
+    await say('你能飞多高');
+    assert.deepEqual(sent, ['jett', 'paul', 'jett', 'paul', 'jett']);
+    sent.length = 0;
+    await say('乐迪，你会飞吗');
     t.mock.timers.tick(90000);
     await say('那你能飞多高');
     t.mock.timers.tick(90000);
@@ -239,7 +268,9 @@ for (const [platform, create] of [['macOS', createAgentVoice], ['Windows', creat
     assert.deepEqual(sent, ['jett', 'jett', 'jett', 'dizzy', 'dizzy', 'paul', 'paul']);
     sent.length = 0;
     await say('乐迪，你好');
-    t.mock.timers.tick(120001);
+    t.mock.timers.tick(100000);
+    await say('Open settings');
+    t.mock.timers.tick(20001);
     await say('在吗');
     await say('乐迪，你好');
     await say('停下');
@@ -248,6 +279,6 @@ for (const [platform, create] of [['macOS', createAgentVoice], ['Windows', creat
     voice.stop();
     voice.start(target);
     await say('在吗');
-    assert.deepEqual(sent, ['jett', 'paul', 'jett', 'paul', 'jett', 'paul']);
+    assert.deepEqual(sent, ['jett', 'paul', 'paul', 'jett', 'paul', 'jett', 'paul']);
   });
 }

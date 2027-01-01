@@ -89,7 +89,7 @@ AstrBot 和 OpenClaw 负责模型调用和频道收发。插件转交入站动�
 
 Electron 渲染窗口启用沙箱和上下文隔离，使用 preload 暴露受控 IPC。CLI 在 macOS 通过用户独占的 Unix socket 接入，在 Windows 通过命名管道接入。机器人频道的身份来自机器人平台，VA 主进程提供频道路由和接入模式判断。
 
-主进程通过 [lib/logger.js](../lib/logger.js) 把运行事件写入启动目录的 `logs/va.log`。调用方只传入诊断字段，例如动作编号、接入方式、状态和错误码。运行日志和单测文件会在应用打包时排除。
+主进程与子角色通过 [lib/start.js](../lib/start.js) 确定启动目录。[lib/logger.js](../lib/logger.js) 将事件写入启动目录的 `logs/va.log`，写入失败时改用用户数据目录下的 `VA Desktop/logs/va.log`。每条记录包含角色编号 `profile` 和进程号 `pid`。调用方只传入诊断字段，例如动作编号、接入方式、状态和错误码。运行日志和单测文件会在应用打包时排除。
 
 ## 开发入口
 

@@ -40,7 +40,11 @@ Run `npm test` or `make test`. The tests use temporary settings, mock screenshot
 
 Run `npm run test:desktop` in a macOS 26 desktop session to test upgrades and session binding with temporary settings and mocked microphone input. Set `VA_TEST_ASAR` to a packaged `app.asar` to test the packaged code and model catalog.
 
-Runtime logs go to `logs/va.log` under the launch directory. `va start` uses the working directory of the command. If the OS starts the packaged app with the filesystem root as its working directory, VA uses the directory containing the app. Use `tail -f logs/va.log` to watch the log. It stores one JSON event per line and rotates at about 2 MiB to `logs/va.log.1`. Events record status and error codes instead of chat text, screenshots, audio recordings, or API keys.
+Runtime logs go to `logs/va.log` under the launch directory. `va start` uses the working directory of the command. If the working directory is a filesystem root, the packaged app uses the directory containing the app. Avatars opened from VA inherit this directory. Use the `profile` field to identify each avatar.
+
+If VA cannot write a log entry there, it writes that entry and subsequent entries to `~/Library/Application Support/VA Desktop/logs/va.log` on macOS or `%APPDATA%\VA Desktop\logs\va.log` on Windows.
+
+The log stores one JSON event per line and rotates at about 2 MiB to `logs/va.log.1`. Events record status and error codes instead of chat text, screenshots, audio recordings, or API keys.
 
 ## CLI and MCP
 

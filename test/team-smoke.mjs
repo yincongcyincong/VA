@@ -5,7 +5,7 @@ import { EventEmitter, once } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { appendFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -31,13 +31,13 @@ test('one host shares a session and directs two independent Electron avatars wit
     await rm(base, { recursive: true, force: true });
   });
   const roles = [];
-  async function until(check, timeout = 15000) {
+  async function until(check, timeout = 15000, description = check) {
     const end = Date.now() + timeout;
     do {
       if (await check()) return;
       await wait(100);
     } while (Date.now() < end);
-    throw Error('Unmet check: ' + check);
+    throw Error('Unmet check: ' + description);
   }
   for (const provider of ['codex', 'claude', 'codex']) {
     const profile = provider + randomUUID().slice(0, 8);
@@ -49,7 +49,8 @@ test('one host shares a session and directs two independent Electron avatars wit
     const run = async (...args) => JSON.parse((await promisify(execFile)(process.execPath,
       [cli, '--profile', profile, ...args, '--json'], { cwd: base, env, timeout: 6000 })).stdout);
     const child = spawn(electron, [fixture, base, '--va-hidden'], {
-      env: { ...env, VA_PROFILE: profile }, cwd: base, stdio: ['ignore', 'ignore', 'inherit'],
+      env: { ...env, VA_PROFILE: profile, VA_START_CWD: roles.length ? parse(base).root : base },
+      cwd: base, stdio: ['ignore', 'ignore', 'inherit'],
     });
     cleanup.push(async () => {
       if (child.exitCode !== null || child.signalCode) return;
@@ -84,6 +85,7 @@ test('one host shares a session and directs two independent Electron avatars wit
   await Promise.all([a.run('say', '第一位角色正在朗读。'), b.run('say', '第二位角色正在朗读。')]);
   await until(async () => !(await a.status()).speechPerformance && !(await b.status()).speechPerformance, 30000);
   const events = (await readFile(join(base, 'logs', 'va.log'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(events.filter(e => e.event === 'app.start').map(e => e.profile), roles.map(role => role.profile));
   const spoken = events.filter(e => e.event === 'speech.first_playback' ||
     (e.event === 'performance.completed' && e.source === 'manual'));
   assert.deepEqual(spoken.map(e => e.event), ['speech.first_playback', 'performance.completed',
@@ -119,11 +121,16 @@ test('one host shares a session and directs two independent Electron avatars wit
   await until(async () => (await b.status()).speech === 'Beta result');
   assert.equal((await a.run('chat-status')).sessionId, a.id);
   assert.equal((await b.run('chat-status')).sessionId, b.id);
+  const switchTeam = '现在关闭所有的超级飞侠，然后打开彩虹护卫队的所有人';
   const script = join(base, 'mock.mjs');
   await writeFile(script, `
     import { execFileSync } from 'node:child_process';
     import { readFileSync, writeFileSync } from 'node:fs';
     const { sessionId, message, prompt } = JSON.parse(readFileSync(0, 'utf8'));
+    if (message.startsWith('[VA management @') && message.includes(${JSON.stringify(switchTeam)})) {
+      process.stdout.write(JSON.stringify({ reply: 'Managed by ' + sessionId, sessionId }));
+      process.exit(0);
+    }
     if (message.includes('queue the cast')) {
       const turns = ${JSON.stringify([{ role: a.profile, text: 'I am Luna.' }, { role: b.profile, text: 'I am Ray.' }])};
       execFileSync(process.execPath, [${JSON.stringify(cli)}, '--profile', ${JSON.stringify(a.profile)}, 'config',
@@ -204,11 +211,15 @@ test('one host shares a session and directs two independent Electron avatars wit
   });
   t.after(() => conversation.stop());
   conversation.start({ sharedSession: voice.session });
-  for (const [text, expected] of [['Ray, Hello', 'Voice from Ray'], ['How high can you fly?', 'Still Ray']]) {
+  for (const [text, speaker, expected] of [
+    ['Ray, Hello', b, 'Voice from Ray'],
+    ['Ray，' + switchTeam, a, 'Managed by test-' + a.profile],
+    ['How high can you fly?', b, 'Still Ray'],
+  ]) {
     await until(() => !!input);
     input.stdout.write(JSON.stringify({ type: 'user-input', text }) + '\n');
-    await until(async () => (await b.status()).speech === expected);
-    assert.notEqual((await a.status()).speech, expected);
+    await until(async () => (await speaker.status()).speech === expected, 15000, text + ' → ' + expected);
+    assert.notEqual((await (speaker === a ? b : a).status()).speech, expected);
     await until(async () => !(await a.run('config', 'run', 'group-status')).active);
   }
   conversation.stop();
@@ -275,6 +286,9 @@ test('one host shares a session and directs two independent Electron avatars wit
   await until(async () => (await b.status()).speech === 'First turn');
   await a.run('config', 'run', 'group-stop');
   assert.equal((await groupStatus()).members.find(m => m.id === b.profile).agent.sessionId, 'child-created');
+  const managed = await a.run('chat', 'Ray，' + switchTeam);
+  assert.equal(managed.reply, 'Managed by switched-session');
+  assert.equal((await groupStatus()).active, undefined);
   assert.equal((await a.run('chat', 'Ray, second task')).turns[0].text, 'Resumed child-created');
   await a.run('config', 'run', 'group-stop');
   await assign({ provider: 'custom', sessionId: 'existing-child' });

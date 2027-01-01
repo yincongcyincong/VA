@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import * as zlib from 'node:zlib';
 import { createLocalAgent } from '../desktop/local-agent.js';
 import { createSessionReplies } from '../desktop/session-replies.js';
-import { voiceMessage } from '../desktop/voice-routing.js';
+import { managementMessage, voiceMessage } from '../desktop/voice-routing.js';
 import { replyPerformance } from '../desktop/character-performance.js';
 import { splitReplySpeech } from '../desktop/speech.js';
 import { readCodexSession } from '../lib/current-codex.js';
@@ -214,7 +214,8 @@ test('all monitored Agents mute binding confirmations and routed voice turns but
     const spoken = voiceMessage('sheep', '羚羚羊', '你好', 'zh-CN');
     await append(user(provider === 'deepseekharness' ? '角色设定\n用户消息：\n' + spoken : spoken), ...metadata);
     await setTimeout(30);
-    await append(final(5, '已经由羚羚羊直接回答'), user('普通文字消息'), final(6, '普通文字回复'));
+    await append(final(5, '已经由羚羚羊直接回答'), user(managementMessage('lab', 'sheep', '把你的音量调低', 'zh-CN')),
+      final(6, '主角色已经播报管理结果'), user('普通文字消息'), final(7, '普通文字回复'));
     await waitForCount(before + 4);
     assert.deepEqual(delivered.slice(before), [
       [provider, '绑定前的普通回复'], [provider, '正常朗读'], [provider, '继续朗读'],

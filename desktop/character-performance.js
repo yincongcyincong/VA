@@ -117,6 +117,9 @@ function characterPerformancePrompt(character, catalog, { style, language, outco
     sharedSession && (language === 'en'
       ? 'For introductions, schedule every invited avatar once in one call, in the requested order or host first then roster order. A successful call queues playback. Do not announce completion while anyone is still speaking.'
       : '轮流自我介绍时，一次安排所有受邀角色，每人一次。按用户指定的顺序，未指定时主角色先说，再按成员列表顺序。工具返回成功表示台词已排队，播放结束前不要宣布介绍完毕。'),
+    sharedSession && (language === 'en'
+      ? 'For [VA management @host] requests, use VA tools or the CLI as the host. Check profiles and settings before making changes. Use va_profile_open with settings=false and va_profile_close for existing profiles. When switching teams, start and verify the new team before closing the old one. Close the old host last. Preserve bindings. Verify the result and report any failure without claiming success.'
+      : '收到 [VA management @主角色编号] 时，由主会话使用 VA 工具或 CLI 实际处理。先查角色和配置，已有角色用 va_profile_open（settings=false）和 va_profile_close 开关。换队先打开并确认新队就绪，再关闭旧队，最后退出旧主角色。保留原绑定。核实后再报告结果，失败时说明原因，不能只用台词表示已完成。'),
     responseLanguage(language),
   ].filter(Boolean).join('\n\n');
 }
