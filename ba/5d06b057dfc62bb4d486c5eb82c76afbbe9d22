@@ -1,0 +1,61 @@
+desktop/group-chat.js
+  s_a9c6255cd65800::t_a06af8ebe528e0 13-15,33,39-44,55,69-71,77-79,91,101,113,120-130,315,317-321,327,337-344,384,401
+desktop/speech-echo.js
+  s_71337d9c9f90a9::t_4afba12f69f77c 28-58,92-93
+desktop/config.js
+  s_f9f79e61245344::t_497b00cb52f4a0 13
+test/configuration.test.js
+  s_f9f79e61245344::t_25c454a74667a7 50-63
+desktop/voice-routing.js
+  s_529c765873f37c::t_3567e2a4fc5aa1 41,67,69-75
+test/voice-routing.test.js
+  s_529c765873f37c::t_8dd814264d725b 9,96-113,178,192,196-251
+desktop/agent-voice.js
+  s_529c765873f37c::t_f3c4960a0b5a08 14-17,84,112,114-115,191,207-208,215,228-231,242,365
+test/agent-voice.test.js
+  s_71337d9c9f90a9::t_458378de1c5d3a 8,87-130
+test/windows-agent-voice.test.js
+  s_71337d9c9f90a9::t_8586996f298c5e 345,365-369
+test/group-chat.test.js
+  s_a9c6255cd65800::t_7da9105d209530 52-68,90,93-95,97,126,130,135-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "ba5d06b057dfc62bb4d486c5eb82c76afbbe9d22",
+  "prompts": {},
+  "sessions": {
+    "s_529c765873f37c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfab-a85b-7ca3-9bac-c96a4aedaa8e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_71337d9c9f90a9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfa3-555b-7bb1-8a5a-bb8d9ec9cadb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_a9c6255cd65800": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfa3-73f5-7bc3-a6a2-32d732602d65",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_f9f79e61245344": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cf9e-57df-7551-b839-a8ffac263974",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
