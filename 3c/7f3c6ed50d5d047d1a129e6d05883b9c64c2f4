@@ -1,0 +1,51 @@
+test/deepseek-integration.test.js
+  s_47c64c83bade1b::t_31a4790078eb02 7,126-180
+  s_81f0acf3dd8e52::t_b5536aab06ce41 230-231,236-239
+test/agent-voice.test.js
+  s_56b2ea75f1000d::t_414efea9c1ae92 304-306,308-311,313-343,345-371,374-394
+  s_81f0acf3dd8e52::t_d048bfac7a3d9d 455-477,486-488,495
+test/windows-agent-voice.test.js
+  s_739670b8863407::t_b6aa17597b058d 177-181,186-223
+test/windows-deepseek.test.js
+  s_739670b8863407::t_147e8b780918da 4,89-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "3c7f3c6ed50d5d047d1a129e6d05883b9c64c2f4",
+  "prompts": {},
+  "sessions": {
+    "s_47c64c83bade1b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfb6-a4a3-7c80-bc91-c19861346287",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_56b2ea75f1000d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfb6-7058-70a1-8382-f4add4ca47cc",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_739670b8863407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfb6-87d3-7593-8254-cab4222ddd73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
