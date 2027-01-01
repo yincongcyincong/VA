@@ -115,7 +115,7 @@ If you already use the DeepSeek desktop plugin, sync the role again and restart 
 
 When the host switches sessions, the cast follows. Joining disables the avatar’s previous connection and preserves its history. Removing it leaves that connection off. Avatars already linked to the same session join automatically. Use **Follow this session** to let the host control future switches. The host can choose **Automatic**, **Group chat**, **Theater** or **Opt out**.
 
-One microphone is enough. If name wake-up is enabled, start with an avatar’s name.
+One microphone is enough. In Automatic mode with name wake-up off, the host answers ordinary questions. To switch speakers, start with a name or say “Ask Ray to answer.” For Mandarin names, you can call 杜兵警员 by the shorter name 杜兵. The router also recognizes 杜冰, 杜宾 and 杜斌. Use the full name if two avatars share a nickname.
 
 - “Ray, where should we go?” Only Ray replies.
 - “Luna, what do you all think? Everyone gets a turn.” Group chat allows up to six lines.

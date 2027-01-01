@@ -356,3 +356,15 @@ test('direct orders avoid calling the host again, reject impersonation and can b
   assert.deepEqual(r.played, []);
   assert.ok([...r.peers.values()].every(p => !p.active));
 });
+
+test('natural requests select the hosted speaker, preserving multi-role requests', () => {
+  const dog = actor('dog', '杜兵警员');
+  dog.voice.owner = 'lab';
+  const roster = [cast[1], dog, cast[0]];
+  for (const text of ['你让杜兵回答一下', '警长，麻烦让杜斌讲个笑话', '我想听杜冰说话', '请杜宾警员介绍自己']) {
+    assert.deepEqual(groupIntent(text, roster), { mode:'solo', cast:[dog] }, text);
+  }
+  assert.deepEqual(groupIntent('请杜兵和小蝶轮流回答', roster).cast, [dog, cast[0]]);
+  for (const text of ['今天吃什么', '别让杜兵说话', '我刚才让杜兵回答了', '如果你让杜兵说话呢'])
+    assert.equal(groupIntent(text, roster), undefined);
+});

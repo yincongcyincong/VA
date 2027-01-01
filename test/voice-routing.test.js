@@ -118,3 +118,62 @@ test('a changed binding or name rejects a forwarded turn, and interruptions reac
   await pending;
   assert.ok(narration.aborted);
 });
+
+const officer = member('doberman', '杜兵警员');
+officer.voice.owner = 'lab';
+const team = [member('lab', '拉布拉多警长', true), officer, member('sheep', '零羚羊'), member('butterfly', '小蝶')];
+const routeTeam = (text, roster = team) => addressVoice(text, roster, 'lab', session);
+
+test('spoken nicknames and invitations keep the command and the host binding', () => {
+  for (const [input, command] of [
+    ['杜冰听见没', '听见没'], ['杜兵，你好', '你好'], ['杜宾警员，你好', '你好'],
+    ['杜斌别再睡懒觉了', '别再睡懒觉了'], ['你让杜兵回答一下', '回答一下'],
+    ['我想让杜冰说话', '说话'], ['能不能请杜宾，讲个故事', '讲个故事'],
+    ['嗯，麻烦杜兵警员回答', '回答'], ['杜兵', ''],
+  ]) {
+    const route = routeTeam(input);
+    assert.equal(route.address.id, 'doberman', input);
+    assert.equal(route.address.owner, 'lab');
+    assert.equal(route.text, command);
+  }
+  assert.equal(routeTeam('羚羊，早上好').address.id, 'sheep');
+  assert.equal(routeTeam('警长，你呢').text, '你呢');
+  assert.equal(routeTeam('拉布拉多，早上好').text, '早上好');
+  assert.equal(routeTeam('小碟，早上好').address.id, 'butterfly');
+});
+
+test('mentions stay with the lead and ambiguous aliases never guess a speaker', () => {
+  for (const input of ['你好','我喜欢杜兵','不要让杜兵说话','如果让杜兵回答呢','杜兵的帽子是什么颜色','杜兵警员的帽子是什么颜色','小爹，你好']) {
+    const route = routeTeam(input);
+    assert.equal(route.address.id, 'lab', input);
+    assert.equal(route.address.named, false, input);
+    assert.equal(route.text, input);
+  }
+  const extra = member('other', '杜宾');
+  assert.equal(routeTeam('杜宾，你好', [...team, extra]).address.id, 'other');
+  assert.throws(() => routeTeam('杜兵，你好', [...team, member('other', '杜兵队长')]), { code: 'VOICE_ROUTE' });
+  assert.throws(() => routeTeam('让杜斌回答', [team[0], member('other', '杜兵警员', false, 'elsewhere')]), { code: 'VOICE_ROUTE' });
+});
+
+for (const [platform, create] of [['macOS', createAgentVoice], ['Windows', createWindowsAgentVoice]]) {
+  test(platform + ' sends nicknames to the invited actor and ordinary speech to the host without a wake gate', async t => {
+    const sent = [];
+    const router = createVoiceRouter({
+      profile: 'lab', list: async () => team,
+      send: async (text, binding, signal, shared, named, speak, actor) => sent.push([actor?.id ?? 'lab', text]),
+      request: async () => assert.fail('must use the lead session'),
+    });
+    const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill() {} });
+    const voice = create({ send: router.forward, resolveAddress: router.resolve, launch: () => child, onState() {},
+      capture: { start: async () => true, stop() {} } });
+    t.after(() => { voice.stop(); child.stdout.end(); });
+    voice.start(target, {});
+    child.stdout.write('{"type":"ready","continuous":true}\n');
+    await setImmediate();
+    for (const text of ['杜冰听见没', '你让杜斌回答一下', '杜宾警员', '你好', '今天吃什么']) {
+      child.stdout.write(JSON.stringify({ type: 'user-input', text, continuous: true }) + '\n');
+      await setImmediate();
+    }
+    assert.deepEqual(sent, [['doberman','听见没'], ['doberman','回答一下'], ['doberman','你好'], ['lab','今天吃什么']]);
+  });
+}

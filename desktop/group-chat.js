@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ControlError } from '../lib/control.js';
 import { voiceSession } from './voice-routing.js';
-import { matchWakeName } from './wake-name.js';
+import { matchRole } from './wake-name.js';
 
 const fail = (code, message) => { throw new ControlError(code, message); };
 const limit = mode => mode === 'solo' ? 1 : mode === 'theater' ? 12 : 6;
@@ -11,17 +11,13 @@ const theater = /剧场|演(?:个|一[个段场出]|一演|一下|绎|戏|出|�
 const plural = /你们|大家|各位|群聊|一起(?:聊|说|谈|讨论|跳|唱|回答|讲|演|表演)|轮流|分别(?:说|回答|聊|讲)|\b(?:everyone|everybody|all of you|you (?:both|two|three)|group chat|take turns|together)\b/iu;
 const hypothetical = /^(?:假如|如果|假设|要是|当|等到|不要|不用|别|不想|我不|if\b|when\b|do not\b|don't\b)/iu;
 
-function invited(text, members) {
-  let input = text.replace(/^(?:请让|请|让|麻烦|叫|ask\s+|please\s+)\s*/iu, '');
+function invited(first, members) {
   const cast = [];
-  for (;;) {
-    const matches = members.filter(m => matchWakeName(input, m.name) !== undefined)
-      .sort((a, b) => b.name.length - a.name.length);
-    const member = matches[0];
-    if (!member || cast.includes(member)) break;
-    if (matches[1]?.name.length === member.name.length) break;
-    cast.push(member);
-    input = matchWakeName(input, member.name).replace(/^(?:和|跟|与|还有|and\b|&)\s*/iu, '');
+  let match = first;
+  while (match && !cast.includes(match.peer)) {
+    cast.push(match.peer);
+    const rest = match.command.replace(/^(?:和|跟|与|还有|and\b|&)\s*/iu, '');
+    match = rest && matchRole(rest, members);
   }
   return cast;
 }
@@ -29,14 +25,15 @@ function invited(text, members) {
 export function groupIntent(message, members, mode = 'auto', directed = false) {
   const text = clean(message);
   if (mode === 'off' || members.length < 2 || !text) return;
-  const addressed = members.filter(m => matchWakeName(text, m.name) !== undefined)
-    .sort((a, b) => b.name.length - a.name.length)[0];
-  const rest = addressed ? matchWakeName(text, addressed.name) : text;
-  const request = /^(?:请|让|叫|麻烦|ask\b|please\b)/iu.test(rest);
-  const named = invited(addressed && request ? rest : text, members);
+  const first = matchRole(text, members);
+  const addressed = first && !first.requested;
+  const rest = addressed ? first.command : text;
+  const next = addressed && matchRole(rest, members);
+  const request = next?.requested ? next : first;
+  const named = invited(request, members);
   const pair = named.length >= 2;
   if (hypothetical.test(rest) || /(?:不要|别|不用)(?:你们|大家|一起|再)?(?:演|表演|群聊|互动|讨论)/u.test(text)) return;
-  if (request && named.length === 1 && named[0].voice?.owner && !plural.test(rest))
+  if (request?.requested && named.length === 1 && named[0].voice?.owner && !plural.test(rest))
     return { mode: 'solo', cast: named };
   const stage = theater.test(rest) && !/(?:跳舞|舞步|跳一段舞)/u.test(rest);
   if ((directed || addressed) && !pair && !plural.test(rest) && !/剧场|角色扮演|role[ -]?play/iu.test(rest)) return;

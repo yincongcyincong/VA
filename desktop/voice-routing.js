@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { ControlError } from '../lib/control.js';
-import { matchWakeName } from './wake-name.js';
+import { matchRole } from './wake-name.js';
 
 export function voiceSession({ provider, sessionId, sharedSession }) {
   if (sharedSession) return sharedSession;
@@ -9,23 +9,11 @@ export function voiceSession({ provider, sessionId, sharedSession }) {
 }
 
 const changed = () => new ControlError('VOICE_ROUTE', '点名的角色或会话已变更，本次未发送。');
-const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 export function addressVoice(text, peers, current, session, previous, requireName) {
   const shared = peers.filter(peer => peer.voice?.session === session);
   if (!shared.some(peer => peer.id === current)) throw new ControlError('AGENT_SESSION_CHANGED', '本地 Agent 会话已变更，请重新开启语音输入。');
-  const matches = peers.flatMap(peer => {
-    if (!peer.name) return [];
-    const command = matchWakeName(text, peer.name);
-    if (command === undefined) return [];
-    const name = normalize(peer.name);
-    const exact = normalize(text).endsWith(name + normalize(command));
-    return [{ peer, command, score: name.length * 2 + Number(exact) }];
-  }).sort((a, b) => b.score - a.score);
-  if (matches.length && matches[0].score === matches[1]?.score) {
-    throw new ControlError('VOICE_ROUTE', '有多个角色名字相同或读音相近，请先区分角色名。');
-  }
-  const match = matches[0];
+  const match = matchRole(text, peers);
   const peer = match?.peer ?? (previous && shared.find(p => p.id === previous.id && p.name === previous.name));
   if (!match && previous && !peer) throw changed();
   if (match && !shared.includes(peer)) {

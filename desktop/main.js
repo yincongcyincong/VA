@@ -42,7 +42,7 @@ import { createAgentVoice } from './agent-voice.js';
 import { createWindowsAgentVoice } from './windows-agent-voice.js';
 import { createVoiceRouter, voiceMessage, voiceSession } from './voice-routing.js';
 import { createGroupChat, groupIntent, groupStopRequest } from './group-chat.js';
-import { matchWakeName } from './wake-name.js';
+import { matchRole } from './wake-name.js';
 import { installDeepSeekRole } from './deepseek-profile.js';
 import { deepSeekNavigation } from './deepseek-navigation.js';
 import { createSystemVoiceCatalog, defaultSystemVoice, displayDialogue, pcmToWav, speechSegments, splitReplySpeech, systemSpeech } from './speech.js';
@@ -2531,14 +2531,11 @@ async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoic
         : groupIntent(input, members, desktopSettings.groupMode, named);
       if (!intent && invited) intent = { mode: 'solo', cast: [invited] };
       if (!intent && !voiceTarget && members.length > 1) {
-        const matches = members.filter(m => matchWakeName(message, m.name) !== undefined)
-          .sort((a, b) => b.name.length - a.name.length);
-        const peer = matches[0];
-        if (peer && peer.name.length === matches[1]?.name.length)
-          throw new ControlError('VOICE_ROUTE', '有多个角色名字相同或读音相近，请先区分角色名。');
+        const match = matchRole(message, members);
+        const peer = match?.peer;
         if (peer && peer.voice.owner === profile) intent = { mode: 'solo', cast: [peer] };
         else if (peer && peer.id !== profile) {
-          const reply = await voiceRouter.forward(matchWakeName(message, peer.name) || message, binding,
+          const reply = await voiceRouter.forward(match.command || message, binding,
             new AbortController().signal, { id: peer.id, name: peer.name, session: voiceSession(binding), named: true, speak, owner: peer.voice.owner });
           interactions.record(trace, 'completed');
           return reply;
