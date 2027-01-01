@@ -88,7 +88,9 @@ Windows 在「设置 → 语音 → 语音识别」选择 Windows 系统识别�
 
 macOS 的可插话模式检测到约 720 毫秒的连续静音时，会请求本机识别器提前输出最终转写。运行 `va config run agent-voice-status --json`，或用 MCP 的 `va_config_run` 调用 `agent-voice-status`，可查看当前设备是否可以插话（`canInterrupt`）以及是否正在处理插话（`interrupting`）。
 
-macOS 上，DeepSeek Harness 的桌面 `standard` 会话由已打开的桌面客户端继续处理。首次使用或升级后如果 VA 提示同步角色能力，点「同步角色能力」，退出并重新打开 DeepSeek Harness，再开启监听。桌面会话沿用自身的权限和审批设置。
+识别服务在监听中意外中断时，VA 会保留会话和唤醒设置，自动重试，重试间隔最长 30 秒。恢复后可以继续插话。如果设备暂时无法消除回声，VA 会先切到轮流说话，30 秒后在下一次切换话轮时重试可插话模式。手动停止监听会取消重试。
+
+DeepSeek Harness 桌面桥接短暂断开时，VA 会在发送前重试连接 3 次。仍未连上时，麦克风保持开启，下一句话会重新连接。VA 不会重发已经写入桥接的消息。首次使用或升级后若仍提示桥接不可用，点「同步角色能力」，再退出并重新打开 DeepSeek Harness。macOS 的 `standard` 会话沿用桌面客户端的权限和审批设置。
 
 监听默认关闭，退出 VA 或变更 Agent、会话绑定时会停止。也可以在设置页点「停止监听」，或从 VA 菜单栏点「停止 Agent 语音输入」。
 

@@ -88,6 +88,10 @@ va config run agent-voice-status --json
 va config run agent-voice-stop --json
 ```
 
+If speech recognition stops unexpectedly, VA keeps the session and wake settings and retries with up to 30 seconds between attempts. Once recognition recovers, you can interrupt again. If echo cancellation fails, VA takes turns with you and tries to restore interruption at the next turn boundary after 30 seconds. Stopping the microphone cancels retries.
+
+If VA loses the DeepSeek Harness desktop bridge before sending a message, it retries the connection three times. If the bridge stays offline, the microphone stays on and VA tries again with your next utterance. VA never resends a message it has already written to the bridge.
+
 ## Multiple avatars and agent activity
 
 Link the host avatar to a session in **Settings → Agent Integration → Local Agent**. Under **Multi-avatar conversations**, select an existing avatar or choose **New avatar** and enter a profile ID. Click **Add to this session**. Use **Open avatar settings** to choose a model and voice.

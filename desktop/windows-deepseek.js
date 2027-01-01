@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { ControlError } from '../lib/control.js';
 
 export const deepSeekPresetUnsupported = error =>
@@ -49,17 +50,30 @@ export async function installWindowsDeepSeekBridge({
   return { restart: !configured || updated };
 }
 
-export async function runWindowsDeepSeek(agent, input, signal, { endpoint = windowsDeepSeekEndpoint() } = {}) {
-  signal.throwIfAborted();
-  const info = await readFile(endpoint, 'utf8').then(JSON.parse).catch(() => undefined);
-  if (!/^\\\\\.\\pipe\\va-deepseek-[a-f0-9-]{36}$/i.test(info?.pipe ?? '') || !/^[a-f0-9]{64}$/.test(info?.token ?? '')) {
-    await installWindowsDeepSeekBridge({ endpoint });
-    throw new ControlError('DEEPSEEK_RESTART', '已安装 Windows 会话桥接，请退出并重新打开 DeepSeek Harness，再开启监听。');
+export async function runWindowsDeepSeek(agent, input, signal, {
+  endpoint = windowsDeepSeekEndpoint(), connectSignal = signal,
+} = {}) {
+  connectSignal.throwIfAborted();
+  for (const wait of [250, 500, 1000, 0]) {
+    const info = await readFile(endpoint, 'utf8').then(JSON.parse).catch(() => undefined);
+    connectSignal.throwIfAborted();
+    if (/^\\\\\.\\pipe\\va-deepseek-[a-f0-9-]{36}$/i.test(info?.pipe ?? '') && /^[a-f0-9]{64}$/.test(info?.token ?? '')) {
+      const result = await sendWindowsTurn(info, input, signal, connectSignal);
+      if (result) return result;
+    } else if (!wait && (await installWindowsDeepSeekBridge({ endpoint })).restart) {
+      throw new ControlError('DEEPSEEK_RESTART', '已安装 Windows 会话桥接，请重新打开 DeepSeek Harness 后再说一次。');
+    }
+    if (wait) await delay(wait, undefined, { signal: connectSignal });
   }
+  throw new ControlError('DEEPSEEK_RESTART', '暂时无法连接 DeepSeek 桌面会话桥接，请确认 DeepSeek Harness 已启动后再说一次。');
+}
+
+function sendWindowsTurn(info, input, signal, connectSignal) {
   return new Promise((resolve, reject) => {
     const socket = createConnection({ path: info.pipe, signal });
     let output = '';
     let settled = false;
+    let sent = false;
     const finish = (error, result) => {
       if (settled) return;
       settled = true;
@@ -68,7 +82,11 @@ export async function runWindowsDeepSeek(agent, input, signal, { endpoint = wind
     };
     socket.setEncoding('utf8');
     socket.setTimeout(80_000, () => finish(new ControlError('AGENT_TIMEOUT', '等待 DeepSeek 回复超时。')));
-    socket.once('connect', () => socket.write(JSON.stringify({ token: info.token, requestId: randomUUID(), input }) + '\n'));
+    socket.once('connect', () => {
+      if (connectSignal.aborted) return finish(connectSignal.reason);
+      sent = true;
+      socket.write(JSON.stringify({ token: info.token, requestId: randomUUID(), input }) + '\n');
+    });
     socket.on('data', chunk => {
       output += chunk;
       if (Buffer.byteLength(output) > 1024 * 1024) return finish(new ControlError('AGENT_OUTPUT', 'DeepSeek 回复过长。'));
@@ -82,8 +100,12 @@ export async function runWindowsDeepSeek(agent, input, signal, { endpoint = wind
         finish(null, { reply: reply.reply, sessionId: reply.sessionId });
       } catch { finish(new ControlError('AGENT_OUTPUT', 'DeepSeek 桥接响应无效。')); }
     });
-    socket.once('error', () => finish(signal.aborted ? signal.reason : new ControlError('DEEPSEEK_RESTART',
-      '无法连接 DeepSeek 桌面会话桥接，请重新打开 DeepSeek Harness。')));
-    socket.once('close', () => finish(signal.aborted ? signal.reason : new ControlError('AGENT_FAILED', 'DeepSeek 桥接在回复前断开。')));
+    const disconnected = () => {
+      if (signal.aborted) return finish(signal.reason);
+      if (!sent) return finish();
+      finish(new ControlError('AGENT_FAILED', 'DeepSeek 桥接在回复前断开。'));
+    };
+    socket.once('error', disconnected);
+    socket.once('close', disconnected);
   });
 }

@@ -84,7 +84,7 @@ export function createWindowsAgentVoice({
     send: async (...args) => {
       try { return await send(...args); }
       catch (error) {
-        if (['DEEPSEEK_RESTART', 'DEEPSEEK_PROFILE'].includes(error.code)) {
+        if (error.code === 'DEEPSEEK_PROFILE') {
           throw new ControlError('AGENT_SESSION_CHANGED', error.message);
         }
         throw error;

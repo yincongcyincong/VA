@@ -572,6 +572,14 @@ export const english = {
   '已停止上一轮朗读，正在听你说…': 'Previous narration stopped. Listening…',
   '已识别插话，等待上一条消息发送完成。': 'Interruption recognized. Waiting for the previous message to send.',
   '正在启动本机语音识别…': 'Starting on-device speech recognition…',
+  '正在恢复麦克风监听…': 'Restoring microphone input…',
+  'DeepSeek 桌面桥接暂不可用，请确认 DeepSeek Harness 已打开。若持续失败，请在 VA 同步角色能力并重新打开 DeepSeek Harness。':
+    'DeepSeek is unavailable. Check that DeepSeek Harness is running. If this persists, sync avatar capabilities in VA and reopen DeepSeek Harness.',
+  '已安装 Windows 会话桥接，请重新打开 DeepSeek Harness 后再说一次。':
+    'Windows session bridge installed. Reopen DeepSeek Harness and speak again.',
+  '暂时无法连接 DeepSeek 桌面会话桥接，请确认 DeepSeek Harness 已启动后再说一次。':
+    'Could not connect to DeepSeek. Check that DeepSeek Harness is running and speak again.',
+  'DeepSeek 桌面会话通信失败。': 'Lost the connection to the DeepSeek desktop session.',
   '正在启动 Windows 本机语音识别…': 'Starting Windows speech recognition…',
   '等待麦克风就绪…': 'Waiting for the microphone…',
   'VA 正在说话，语音输入已暂停。': 'VA is speaking. Voice input is paused.',

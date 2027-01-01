@@ -1,8 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { lstat, mkdir, open, rename, rm, writeFile } from 'node:fs/promises';
 import { createConnection, createServer } from 'node:net';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const socketName = /^dsh-[a-f0-9]{24}\.sock$/u;
 const requestLimit = 16 * 1024;
@@ -12,11 +14,11 @@ const requestIdPattern = new RegExp('^' + uuid + '$', 'iu');
 const uid = process.getuid?.();
 const defaultDirectory = '/tmp/va-desktop-' + uid;
 const error = (code, message) => Object.assign(new Error(message), { code });
-const restart = () => error('DEEPSEEK_RESTART', '请在 VA 同步 DeepSeek 角色能力，退出并重新打开 DeepSeek Harness，再开启监听。');
+const restart = () => error('DEEPSEEK_RESTART', 'DeepSeek 桌面桥接暂不可用，请确认 DeepSeek Harness 已打开。若持续失败，请在 VA 同步角色能力并重新打开 DeepSeek Harness。');
 
 async function verifyDirectory(directory) {
-  const info = await lstat(directory).catch(() => undefined);
-  if (uid === undefined || !info?.isDirectory() || info.uid !== uid || (info.mode & 0o077)) throw restart();
+  const info = await lstat(directory);
+  if (uid === undefined || !info.isDirectory() || info.uid !== uid || (info.mode & 0o077)) throw restart();
 }
 
 export async function continueDesktopTurn(controller, input, signal, prepare) {
@@ -125,11 +127,9 @@ export async function startDeepSeekDesktopBridge(controller, directory = default
   return close;
 }
 
-export async function requestDeepSeekDesktopTurn(input, signal, directory = defaultDirectory, prepare) {
-  signal.throwIfAborted();
+async function desktopSocketPath(directory) {
   await verifyDirectory(directory);
-  const handle = await open(join(directory, 'deepseek.endpoint'), constants.O_RDONLY | constants.O_NOFOLLOW)
-    .catch(() => { throw restart(); });
+  const handle = await open(join(directory, 'deepseek.endpoint'), constants.O_RDONLY | constants.O_NOFOLLOW);
   let name;
   try {
     const file = await handle.stat();
@@ -140,17 +140,36 @@ export async function requestDeepSeekDesktopTurn(input, signal, directory = defa
   }
   if (!socketName.test(name)) throw restart();
   const path = join(directory, name);
-  const info = await lstat(path).catch(() => undefined);
-  if (!info?.isSocket() || info.uid !== uid) throw restart();
-  signal.throwIfAborted();
+  const info = await lstat(path);
+  if (!info.isSocket() || info.uid !== uid) throw restart();
+  return path;
+}
+
+async function connectDesktopBridge(directory, signal, connectSignal) {
+  for (const wait of [0, 250, 500, 1000]) {
+    connectSignal.throwIfAborted();
+    try {
+      if (wait) await delay(wait, undefined, { signal: connectSignal });
+      const path = await desktopSocketPath(directory);
+      connectSignal.throwIfAborted();
+      const socket = createConnection({ path, signal });
+      await once(socket, 'connect');
+      return socket;
+    } catch (problem) {
+      connectSignal.throwIfAborted();
+      if (!['ENOENT', 'ECONNREFUSED'].includes(problem.code)) throw restart();
+    }
+  }
+  throw restart();
+}
+
+export async function requestDeepSeekDesktopTurn(input, signal, directory = defaultDirectory, prepare, connectSignal = signal) {
+  const socket = await connectDesktopBridge(directory, signal, connectSignal);
   return new Promise((resolve, reject) => {
-    const socket = createConnection({ path, signal });
     let output = '';
     const fail = problem => { reject(problem); socket.destroy(); };
     socket.setEncoding('utf8');
-    socket.once('connect', () => socket.write(JSON.stringify({ ...input, prepare: Boolean(prepare), requestId: randomUUID() }) + '\n'));
-    socket.once('error', problem => fail(signal.aborted ? signal.reason :
-      ['ENOENT', 'ECONNREFUSED'].includes(problem.code) ? restart() : error('AGENT_FAILED', '无法连接 DeepSeek 桌面会话。')));
+    socket.once('error', () => fail(signal.aborted ? signal.reason : error('AGENT_FAILED', 'DeepSeek 桌面会话通信失败。')));
     socket.once('close', () => reject(error('AGENT_FAILED', 'DeepSeek 桌面会话在回复前断开。')));
     socket.on('data', chunk => {
       output += chunk;
@@ -176,5 +195,7 @@ export async function requestDeepSeekDesktopTurn(input, signal, directory = defa
         fail(error('AGENT_OUTPUT', 'DeepSeek 桌面会话响应无效。'));
       }
     });
+    if (connectSignal.aborted) return fail(connectSignal.reason);
+    socket.write(JSON.stringify({ ...input, prepare: Boolean(prepare), requestId: randomUUID() }) + '\n');
   });
 }

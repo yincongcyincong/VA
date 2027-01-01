@@ -23,7 +23,8 @@ export function createAgentVoice({
   let continuous = false;
   let captureId = 0;
   let pcm;
-  let useCapture = Boolean(capture);
+  let captureRetryAt = 0;
+  const canCapture = () => capture && Date.now() >= captureRetryAt;
   let fallbackNote = '';
   let sending;
   let playing = false;
@@ -33,7 +34,7 @@ export function createAgentVoice({
   let interrupted;
   let pendingInput;
   let retry;
-  let recognitionRestarts = 0;
+  let recoveryDelay = 0;
   let view = { enabled: false, text: '', message: '', problem: '',
     ...(capture && { canInterrupt: false, interrupting: false }) };
 
@@ -71,6 +72,7 @@ export function createAgentVoice({
 
   function stop(problem = '') {
     target = undefined;
+    sending?.abort();
     clearInterval(peerMonitor);
     peerMonitor = undefined;
     peerPaused = false;
@@ -83,18 +85,21 @@ export function createAgentVoice({
     return update({ text: '', message: '', problem });
   }
 
-  function resume() {
-    if (!target || child || sending || peerPaused || (playing && !useCapture) || retry) return;
+  function canListen() {
+    return target && !child && !peerPaused && (canCapture() || (!playing && !sending));
+  }
+
+  function resume(delay = resumeDelay) {
+    if (!canListen() || retry) return;
     retry = setTimeout(() => {
       retry = undefined;
       listen();
-    }, resumeDelay);
+    }, delay);
     retry.unref();
   }
 
   async function forward(text, address) {
     const recipient = target;
-    recognitionRestarts = 0;
     const request = new AbortController();
     sending = request;
     if (!pcm?.ready) release();
@@ -105,8 +110,8 @@ export function createAgentVoice({
         ? listeningMessage() : '已发送。等待角色回复结束。' });
     } catch (error) {
       if (target !== recipient || request.signal.aborted) return;
-      if (['AGENT_SESSION_CHANGED', 'AGENT_SESSION_ARCHIVED', 'INTEGRATION_MODE', 'DEEPSEEK_RESTART'].includes(error.code)) stop(error.message);
-      else update({ problem: error.message });
+      if (['AGENT_SESSION_CHANGED', 'AGENT_SESSION_ARCHIVED', 'INTEGRATION_MODE'].includes(error.code)) stop(error.message);
+      else update({ message: pcm?.ready ? listeningMessage() : '正在恢复麦克风监听…', problem: error.message });
     } finally {
       sending = undefined;
       const next = pendingInput;
@@ -151,7 +156,7 @@ export function createAgentVoice({
         release();
         finishInterruption({ text: '' });
       } else {
-        update({ message: playing && !useCapture ? 'VA 正在说话，语音输入已暂停。' : '正在恢复麦克风监听…' });
+        update({ message: playing && !canCapture() ? 'VA 正在说话，语音输入已暂停。' : '正在恢复麦克风监听…' });
         resume();
       }
     }
@@ -165,6 +170,7 @@ export function createAgentVoice({
     if (!text) return;
     if (pcm && !pcm.ready) return;
     if (checkPeer()) return;
+    if (final) recoveryDelay = 0;
     const words = speechWords(text);
     const stopRequested = (final || words.length >= 2) && stopGroup?.(text);
     if ((pcm?.ready && !words) || echo.matches(words, stopRequested)) {
@@ -257,29 +263,24 @@ export function createAgentVoice({
 
   function fallback(current) {
     if (child !== current || !pcm) return;
-    useCapture = false;
+    captureRetryAt = Date.now() + 30_000;
     fallbackNote = '当前设备的回声消除不可用，朗读结束后恢复监听。';
     release();
     update({ message: fallbackNote });
     if (!playing && !sending) listen();
   }
 
-  function recoverRecognition(message) {
-    if (recognitionRestarts >= 2) return stop(message);
-    recognitionRestarts++;
-    clearTimeout(interrupted);
-    interrupted = undefined;
-    if (recognitionRestarts === 2 && useCapture) {
-      useCapture = false;
-      fallbackNote = '系统语音识别反复中断，已切换为轮流说话。';
-    }
+  function recoverRecognition() {
+    recoveryDelay = Math.min(30_000, Math.max(1, resumeDelay, recoveryDelay * 2));
     release();
-    update({ message: '正在恢复麦克风监听…', problem: '' });
-    resume();
+    finishInterruption({ message: '正在恢复麦克风监听…', problem: '' });
+    resume(recoveryDelay);
   }
 
   function listen() {
-    if (!target || child || sending || (playing && !useCapture) || peerPaused || checkPeer()) return;
+    if (!canListen() || checkPeer()) return;
+    const useCapture = canCapture();
+    let started = false;
     const current = launch(binary, [useCapture ? '--agent-pcm' : '--agent-microphone',
       ...(recognitionLanguage ? ['--language', recognitionLanguage] : [])],
       { stdio: ['pipe', 'pipe', 'ignore'] });
@@ -288,10 +289,15 @@ export function createAgentVoice({
     current.stdin.on('error', () => {});
     current.on('error', () => {
       if (child !== current) return;
+      if (started) return recoverRecognition();
       if (pcm && !pcm.starting) fallback(current);
       else stop('无法启动本机语音输入组件。');
     });
-    current.on('close', () => { if (child === current) stop('本机语音输入已结束，请重新开启。'); });
+    current.on('close', () => {
+      if (child !== current) return;
+      if (started) recoverRecognition();
+      else stop('本机语音输入已结束，请重新开启。');
+    });
     const lines = createInterface({ input: current.stdout, crlfDelay: Infinity });
     update({ message: '正在启动本机语音识别…' });
     lines.on('line', line => {
@@ -299,8 +305,9 @@ export function createAgentVoice({
       let event;
       try { event = JSON.parse(line); } catch { return; }
       if (event?.type === 'error') {
-        return event.retryable === true ? recoverRecognition(event.message) : stop(event.message);
+        return (event.retryable ?? started) ? recoverRecognition() : stop(event.message);
       }
+      if (event?.type === 'ready') started = true;
       if (event?.type === 'ready' && pcm && !pcm.starting) {
         const input = pcm;
         input.starting = true;
@@ -328,9 +335,9 @@ export function createAgentVoice({
         target = session;
         wakeName = name;
         recognitionLanguage = language;
-        useCapture = Boolean(capture);
+        captureRetryAt = 0;
         fallbackNote = '';
-        recognitionRestarts = 0;
+        recoveryDelay = 0;
         update({ text: '', message: '等待麦克风就绪…', problem: '' });
         if (peerSpeaking) {
           peerMonitor = setInterval(checkPeer, 100);
@@ -365,8 +372,8 @@ export function createAgentVoice({
           if (pcm.ready) update({ message: listeningMessage() });
           return;
         }
-        if (useCapture) return resume();
-        release();
+        if (child) release();
+        if (canCapture()) return resume();
         update({ message: 'VA 正在说话，语音输入已暂停。' });
       }
     },

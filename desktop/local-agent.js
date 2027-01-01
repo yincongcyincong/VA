@@ -382,7 +382,7 @@ async function runOmp(agent, input, signal) {
   }
 }
 
-function dispatch(agent, input, signal, runDeepSeekDesktop = requestDeepSeekDesktopTurn) {
+function dispatch(agent, input, signal, runDeepSeekDesktop = requestDeepSeekDesktopTurn, narrationSignal) {
   if (agent.provider === 'codex') return runCodex(agent, input, signal);
   if (agent.provider === 'omp') return runOmp(agent, input, signal);
   if (agent.provider === 'antigravity') {
@@ -407,18 +407,16 @@ function dispatch(agent, input, signal, runDeepSeekDesktop = requestDeepSeekDesk
       return { reply: final.text, sessionId: final.sessionId };
     });
     if (!input.sessionId) return run;
-    if (windows) return run.catch(error => {
-      if (deepSeekPresetUnsupported(error)) return runWindowsDeepSeek(agent, input, signal);
-      throw error;
-    });
-    if (process.platform !== 'darwin') return run;
+    if (!windows && process.platform !== 'darwin') return run;
     return run.catch(async error => {
       if (!deepSeekPresetUnsupported(error)) throw error;
-      signal.throwIfAborted();
+      const connectSignal = narrationSignal ? AbortSignal.any([signal, narrationSignal]) : signal;
+      connectSignal.throwIfAborted();
+      if (windows) return runWindowsDeepSeek(agent, input, signal, { connectSignal });
       try {
-        return await runDeepSeekDesktop({ sessionId: input.sessionId, message: input.message }, signal, undefined, input.prepareReply);
+        return await runDeepSeekDesktop({ sessionId: input.sessionId, message: input.message }, signal, undefined, input.prepareReply, connectSignal);
       } catch (problem) {
-        signal.throwIfAborted();
+        connectSignal.throwIfAborted();
         throw new ControlError(problem.code || 'AGENT_FAILED', problem.message);
       }
     });
@@ -1049,7 +1047,7 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         try {
           const dispatchSignal = options.sceneSignal ? AbortSignal.any([signal, options.sceneSignal]) : signal;
           dispatchSignal.throwIfAborted();
-          result = await dispatch(agent, input, dispatchSignal, runDeepSeekDesktop);
+          result = await dispatch(agent, input, dispatchSignal, runDeepSeekDesktop, options.narrationSignal);
         } catch (error) {
           onActivity?.(signal.aborted || options.sceneSignal?.aborted ? 'stopped' : 'failed', target);
           throw error;
