@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createConnection } from 'node:net';
+import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -84,6 +84,49 @@ test('DeepSeek bridge installer preserves user configuration and is idempotent',
   assert.match(await readFile(join(profile, 'va-harness', 'client.js'), 'utf8'), /openSession/);
   assert.deepEqual(await installWindowsDeepSeekBridge({ home, endpoint }), { restart: false });
   assert.equal(await readFile(path, 'utf8'), installed);
+});
+
+test('Windows bridge re-reads a rotated endpoint but never repeats a written request', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'va-dsh-rotate-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const endpoint = join(directory, 'endpoint.json');
+  const pipe = () => String.raw`\\.\pipe\va-deepseek-${randomUUID()}`;
+  const fresh = { pipe: pipe(), token: 'b'.repeat(64) };
+  const mic = new AbortController();
+  const received = [];
+  const server = createServer(socket => socket.once('data', chunk => {
+    const request = JSON.parse(chunk);
+    received.push([request.token, request.input.message]);
+    mic.abort();
+    if (received.length === 1) socket.end(JSON.stringify({ ok: true, sessionId, reply: '已恢复' }) + '\n');
+    else socket.end();
+  }));
+  try {
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(fresh.pipe, resolve); });
+  } catch (error) {
+    if (['EPERM', 'EACCES'].includes(error.code) && error.syscall === 'listen') return t.skip('Pipe listen restricted');
+    throw error;
+  }
+  t.after(() => server.close());
+  await writeFile(endpoint, JSON.stringify({ pipe: pipe(), token: 'a'.repeat(64) }));
+  const { signal } = new AbortController();
+  const [reply] = await Promise.all([
+    runWindowsDeepSeek({}, input, signal, { endpoint, connectSignal: mic.signal }),
+    setTimeout(30).then(() => writeFile(endpoint, JSON.stringify(fresh))),
+  ]);
+  assert.equal(reply.reply, '已恢复');
+  await assert.rejects(runWindowsDeepSeek({}, { ...input, message: '下一句' }, signal, { endpoint }), { code: 'AGENT_FAILED' });
+  assert.deepEqual(received, [[fresh.token, '你好'], [fresh.token, '下一句']]);
+});
+
+test('Windows bridge cancels a pending reconnect when the user stops listening', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'va-dsh-abort-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const endpoint = join(directory, 'endpoint.json');
+  const controller = new AbortController();
+  await writeFile(endpoint, JSON.stringify({ pipe: String.raw`\\.\pipe\va-deepseek-${randomUUID()}`, token: 'a'.repeat(64) }));
+  const pending = runWindowsDeepSeek({}, input, new AbortController().signal, { endpoint, connectSignal: controller.signal });
+  await Promise.all([assert.rejects(pending, { name: 'AbortError' }), setTimeout(20).then(() => controller.abort())]);
 });
 
 test('Windows bridge uses an authenticated pipe and rejects invalid tokens before admission',

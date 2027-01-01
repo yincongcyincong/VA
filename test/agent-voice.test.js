@@ -301,22 +301,97 @@ test('a recognition interruption resumes on the same Agent without resending the
   assert.deepEqual(sent, [['第一句', target], ['第二句', target]]);
 });
 
-test('repeated native recognition interruptions fall back once and then stop retrying', async t => {
+test('repeated speech service interruptions back off and restore barge-in on the same session', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sent = [], interrupt = t.mock.fn();
   const capture = { start: async () => true, stop() {} };
-  const { voice, children } = fixture(t, () => assert.fail('no transcript was recognized'), { capture });
-  voice.start({ sessionId: 'bound' });
+  const { voice, children } = fixture(t, async (text, session) => sent.push([text, session]),
+    { capture, interrupt, resumeDelay: 450 });
+  const target = { sessionId: 'bound' };
+  voice.start(target, { language: 'zh-CN', wakeName: '小蝶' });
   const failed = { type: 'error', message: '识别已中断', retryable: true };
-  children[0].emitLine(failed);
-  await setTimeout(15);
-  assert.deepEqual(children[1].args, ['--agent-pcm']);
-  children[1].emitLine(failed);
-  await setTimeout(15);
-  assert.deepEqual(children[2].args, ['--agent-microphone']);
-  children[2].emitLine(failed);
-  await setTimeout(15);
+  for (const delay of [450, 900, 1800, 3600, 7200, 14400, 28800, 30000, 30000]) {
+    const mic = children.at(-1);
+    mic.emitLine({ type: 'ready' });
+    await Promise.resolve();
+    mic.emitLine(failed);
+    mic.emit('close', 1);
+    assert.equal(voice.state().enabled, true);
+    assert.equal(voice.state().canInterrupt, false);
+    t.mock.timers.tick(delay - 1);
+    assert.equal(children.at(-1), mic);
+    t.mock.timers.tick(1);
+    assert.notEqual(children.at(-1), mic);
+    assert.deepEqual(children.at(-1).args, ['--agent-pcm', '--language', 'zh-CN']);
+  }
+  const recovered = children.at(-1);
+  recovered.emitLine({ type: 'ready' });
+  await Promise.resolve();
+  assert.equal(voice.state().canInterrupt, true);
+  voice.setPlayback(true, '我在朗读');
+  recovered.emitLine({ type: 'user-partial', text: '小蝶，等一下' });
+  recovered.emitLine({ type: 'user-input', text: '小蝶，等一下' });
+  await Promise.resolve();
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, [['等一下', target]]);
+  recovered.emit('close', 1);
+  t.mock.timers.tick(450);
+  assert.notEqual(children.at(-1), recovered);
+  const last = children.at(-1);
+  last.emitLine(failed);
+  voice.stop();
+  t.mock.timers.tick(60000);
   assert.equal(voice.state().enabled, false);
-  assert.equal(voice.state().problem, failed.message);
-  assert.equal(children.length, 3);
+  assert.equal(children.at(-1), last);
+});
+
+test('capture loss retries PCM at a turn boundary without cutting off the fallback microphone', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const capture = { start: async () => true, stop() {} };
+  const sent = [];
+  const { voice, children } = fixture(t, async text => sent.push(text), { capture });
+  voice.start({ sessionId: 'local' });
+  children[0].emitLine({ type: 'ready' });
+  await Promise.resolve();
+  voice.captureLost(1);
+  assert.deepEqual(children[1].args, ['--agent-microphone']);
+  children[1].emitLine({ type: 'ready', continuous: true });
+  t.mock.timers.tick(31000);
+  assert.equal(children[1].kill.mock.callCount(), 0);
+  children[1].emitLine({ type: 'user-input', text: '继续' });
+  await Promise.resolve();
+  t.mock.timers.tick(1);
+  assert.deepEqual(sent, ['继续']);
+  assert.deepEqual(children[2].args, ['--agent-pcm']);
+  children[2].emitLine({ type: 'ready' });
+  await Promise.resolve();
+  assert.equal(voice.state().canInterrupt, true);
+  children[2].emitLine({ type: 'error', retryable: false, message: '权限已撤销' });
+  assert.equal(voice.state().enabled, false);
+  assert.equal(voice.state().problem, '权限已撤销');
+});
+
+test('a recovered microphone can interrupt an outstanding request before it replies', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const first = Promise.withResolvers();
+  const sent = [];
+  const { voice, children } = fixture(t, (text, target, signal) => {
+    sent.push({ text, signal });
+    if (sent.length === 1) return first.promise;
+  }, { capture: { start: async () => true, stop() {} } });
+  voice.start({ sessionId: 'bound' });
+  children[0].emitLine({ type: 'ready' });
+  await Promise.resolve();
+  children[0].emitLine({ type: 'user-input', text: '第一个问题' });
+  children[0].emit('error', new Error('microphone disconnected'));
+  t.mock.timers.tick(1);
+  children[1].emitLine({ type: 'ready' });
+  await Promise.resolve();
+  children[1].emitLine({ type: 'user-input', text: '换个问题' });
+  assert.equal(sent[0].signal.aborted, true);
+  first.resolve();
+  await Promise.resolve();
+  assert.deepEqual(sent.map(item => item.text), ['第一个问题', '换个问题']);
 });
 
 test('VA forwards a final microphone transcript only once and pauses until playback ends', async t => {
@@ -377,15 +452,29 @@ test('VA stops listening when the bound Agent changes and reports native microph
   assert.equal(voice.state().enabled, false);
 });
 
-test('VA stops listening until the DeepSeek desktop bridge has been restarted', async t => {
-  const { voice, children } = fixture(t, async () => {
-    throw new ControlError('DEEPSEEK_RESTART', '请重新打开 DeepSeek Harness。');
-  });
-  voice.start({ key: 'deepseekharness', sessionId: 'bound-session' });
-  children[0].emitLine({ type: 'user-input', text: '测试' });
-  await setTimeout(10);
-  assert.equal(voice.state().enabled, false);
-  assert.equal(voice.state().problem, '请重新打开 DeepSeek Harness。');
+test('DeepSeek bridge downtime keeps the same microphone binding and permits interruption after recovery', async t => {
+  const target = { key: 'deepseekharness', sessionId: 'bound-session' };
+  const interrupt = t.mock.fn();
+  const sent = [];
+  const { voice, children } = fixture(t, async (text, recipient) => {
+    sent.push([text, recipient]);
+    if (sent.length === 1) throw new ControlError('DEEPSEEK_RESTART', '桥接暂不可用');
+  }, { capture: { start: async () => true, stop() {} }, interrupt });
+  voice.start(target);
+  children[0].emitLine({ type: 'ready' });
+  await setTimeout(0);
+  children[0].emitLine({ type: 'user-input', text: '第一次' });
+  await setTimeout(0);
+  assert.equal(voice.state().enabled, true);
+  assert.equal(voice.state().problem, '桥接暂不可用');
+  assert.doesNotMatch(voice.state().message, /正在发送/);
+  children[0].emitLine({ type: 'user-input', text: '第二次' });
+  await setTimeout(0);
+  assert.equal(voice.state().problem, '');
+  voice.setPlayback(true, '第二条的回复');
+  children[0].emitLine({ type: 'user-partial', text: '换个话题' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, [['第一次', target], ['第二次', target]]);
   assert.equal(children.length, 1);
 });
 
@@ -394,13 +483,16 @@ test('stopping during a send discards the old result before listening to a new b
   const next = { key: 'codex', sessionId: 'new-session' };
   const firstSend = Promise.withResolvers();
   const sent = [];
-  const { voice, children } = fixture(t, (text, target) => {
+  let firstSignal;
+  const { voice, children } = fixture(t, (text, target, signal) => {
+    firstSignal ??= signal;
     sent.push([text, target]);
     return target === previous ? firstSend.promise : Promise.resolve();
   });
   voice.start(previous);
   children[0].emitLine({ type: 'user-input', text: '旧会话中的消息' });
   voice.stop();
+  assert.equal(firstSignal.aborted, true);
   assert.equal(voice.state().text, '');
   voice.start(next);
   assert.equal(children.length, 1);

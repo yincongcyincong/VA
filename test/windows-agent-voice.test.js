@@ -174,16 +174,53 @@ test('Windows changed bindings discard pending recognition and old send failures
   assert.deepEqual(sent, [['第一句', oldTarget], ['第二句', nextTarget]]);
 });
 
-test('Windows microphone stops after a DeepSeek bridge restart requirement instead of repeatedly sending', async t => {
-  const { voice, children } = fixture(t, async () => {
-    throw Object.assign(new Error('请重新打开 DeepSeek Harness'), { code: 'DEEPSEEK_RESTART' });
+test('Windows microphone keeps the same binding after a bridge outage without resending old speech', async t => {
+  const sent = [];
+  const { voice, children } = fixture(t, async (text, target) => {
+    sent.push([text, target.sessionId]);
+    if (sent.length === 1) throw Object.assign(new Error('请重新打开 DeepSeek Harness'), { code: 'DEEPSEEK_RESTART' });
   });
   voice.start({ key: 'deepseekharness', sessionId: 'bound-session' });
   children[0].emitLine({ type: 'user-input', text: '测试' });
   await setTimeout(15);
-  assert.equal(voice.state().enabled, false);
-  assert.equal(voice.state().problem, '请重新打开 DeepSeek Harness');
-  assert.equal(children.length, 1);
+  assert.equal(voice.state().enabled, true);
+  assert.match(voice.state().problem, /DeepSeek/);
+  children[1].emitLine({ type: 'user-input', text: '下一句' });
+  await setTimeout(0);
+  assert.deepEqual(sent, [['测试', 'bound-session'], ['下一句', 'bound-session']]);
+  assert.equal(voice.state().problem, '');
+});
+
+test('Windows recognizers recover after a runtime interruption and allow barge-in again', async t => {
+  for (const engine of ['system', 'sensevoice']) {
+    const children = [], sent = [], interrupt = t.mock.fn();
+    const voice = createWindowsAgentVoice({
+      captureBinary: 'capture.exe', senseVoiceScript: 'worker.py', resumeDelay: 1,
+      capture: { start: async () => true, stop() {} }, interrupt,
+      send: async text => sent.push(text), onState() {},
+      launch(program, args) {
+        assert.equal(args.at(-1), '--agent-pcm');
+        const mic = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stdin: new PassThrough(), kill() {} });
+        children.push(mic);
+        return mic;
+      },
+    });
+    t.after(() => { voice.stop(); for (const mic of children) mic.stdout.end(); });
+    voice.start({ sessionId: 'bound' }, { engine, python: 'python.exe', modelDirectory: 'model' });
+    children[0].stdout.write('{"type":"ready"}\n');
+    await setTimeout(0);
+    children[0].stdout.write('{"type":"error","message":"识别意外结束"}\n');
+    children[0].emit('close', 1);
+    await setTimeout(15);
+    assert.equal(children.length, 2);
+    children[1].stdout.write('{"type":"ready"}\n');
+    await setTimeout(0);
+    assert.equal(voice.state().canInterrupt, true);
+    voice.setPlayback(true, '我在回答上一个问题');
+    children[1].stdout.write('{"type":"user-input","text":"等一下，先听我说"}\n');
+    assert.equal(interrupt.mock.callCount(), 1);
+    assert.deepEqual(sent, ['等一下，先听我说']);
+  }
 });
 
 test('Windows native helper can probe recognizers without opening the microphone',

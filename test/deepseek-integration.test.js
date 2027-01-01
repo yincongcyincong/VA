@@ -4,6 +4,7 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import * as zlib from 'node:zlib';
 import { installDeepSeekRole } from '../desktop/deepseek-profile.js';
 import { deepSeekNavigation, navigateDeepSeek } from '../desktop/deepseek-navigation.js';
@@ -122,6 +123,61 @@ test('the DeepSeek desktop continuation correlates the reply with its own submit
   assert.equal(api.prompt.mock.callCount(), 1);
 });
 
+test('the DeepSeek bridge follows a replaced endpoint but never retries a submitted turn',
+  { skip: process.platform !== 'darwin' }, async t => {
+    const directory = await mkdtemp('/tmp/va-dsh-');
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const input = { sessionId: 'session-' + randomUUID(), message: '你好' };
+    const controller = desktopController(t);
+    let close;
+    try { close = await startDeepSeekDesktopBridge(controller, directory); }
+    catch (error) {
+      if (['EPERM', 'EACCES'].includes(error.code) && error.syscall === 'listen') return t.skip('Unix socket listen is restricted');
+      throw error;
+    }
+    try {
+      const endpoint = join(directory, 'deepseek.endpoint');
+      const current = await readFile(endpoint, 'utf8');
+      await writeFile(endpoint, 'dsh-000000000000000000000000.sock');
+      const { signal } = new AbortController();
+      const narration = new AbortController();
+      const connectSignal = AbortSignal.any([signal, narration.signal]);
+      controller.state = async () => {
+        narration.abort();
+        return { running: false };
+      };
+      const [reply] = await Promise.all([
+        requestDeepSeekDesktopTurn(input, signal, directory, undefined, connectSignal),
+        delay(60).then(() => writeFile(endpoint, current)),
+      ]);
+      assert.deepEqual(reply, { sessionId: input.sessionId, reply: '在原会话里回复' });
+      assert.equal(connectSignal.aborted, true);
+      assert.equal(controller.prompt.mock.callCount(), 1);
+      controller.prompt = t.mock.fn(async () => {
+        throw Object.assign(new Error('bridge lost after delivery'), { code: 'DEEPSEEK_RESTART' });
+      });
+      await assert.rejects(requestDeepSeekDesktopTurn(input, signal, directory), { code: 'DEEPSEEK_RESTART' });
+      assert.equal(controller.prompt.mock.callCount(), 1);
+    } finally {
+      await close();
+    }
+  });
+
+test('canceling a DeepSeek turn interrupts reconnection while its endpoint is missing',
+  { skip: process.platform !== 'darwin' }, async t => {
+    const directory = await mkdtemp('/tmp/va-dsh-');
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const input = { sessionId: 'session-' + randomUUID(), message: '你好' };
+    const { signal } = new AbortController();
+    const narration = new AbortController();
+    const connectSignal = AbortSignal.any([signal, narration.signal]);
+    const reason = new Error('interrupted');
+    const timer = setTimeout(() => narration.abort(reason), 50);
+    t.after(() => clearTimeout(timer));
+    await assert.rejects(requestDeepSeekDesktopTurn(input, signal, directory, undefined, connectSignal),
+      failure => failure === reason);
+  });
+
 test('the DeepSeek bridge uses a private Unix socket and reports stale endpoints',
   { skip: process.platform !== 'darwin' }, async t => {
     const directory = await mkdtemp('/tmp/va-dsh-');
@@ -171,11 +227,16 @@ test('macOS sends DeepSeek voice input to the bound desktop session after a one-
     });
     await agent.bind(sessionId);
     const target = await agent.voiceTarget();
-    const result = await agent.send('语音转写', { voiceTarget: target });
+    const narration = new AbortController();
+    const result = await agent.send('语音转写', { voiceTarget: target, narrationSignal: narration.signal });
     assert.equal(result.sessionId, sessionId);
     assert.equal(result.reply, '在原会话里回复');
     assert.equal(runDeepSeekDesktop.mock.callCount(), 1);
     assert.deepEqual(runDeepSeekDesktop.mock.calls[0].arguments[0], { sessionId, message: '语音转写' });
+    const [, turnSignal, , , connectSignal] = runDeepSeekDesktop.mock.calls[0].arguments;
+    narration.abort();
+    assert.equal(connectSignal.aborted, true);
+    assert.equal(turnSignal.aborted, false);
   });
 
 test('DeepSeek navigation waits for the matching acknowledgement and cleans up failed requests', async () => {
