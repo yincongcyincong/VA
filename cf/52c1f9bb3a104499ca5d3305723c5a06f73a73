@@ -1,0 +1,64 @@
+docs/setup.md
+  s_81f0acf3dd8e52::t_ad9fed9aa23781 43-47
+test/management-intent.test.js
+  s_39367ef39757ff::t_4aa1b7f4d92b35 1-14,17-26,28-42,44-49
+docs/setup.zh-CN.md
+  s_81f0acf3dd8e52::t_a9d1c26fd8afad 54-56
+lib/logger.js
+  s_9b8cdb728131a8::t_42b52bd330b1e4 10-11,15,18-28,31-39
+docs/architecture.md
+  s_81f0acf3dd8e52::t_c8803ee5992755 92
+desktop/management-intent.js
+  s_39367ef39757ff::t_a8a48b8849a36d 2-3,5-13,15,19-25,27-41,43-45
+desktop/main.js
+  s_81f0acf3dd8e52::t_b957b2f7658e31 20,81,116
+test/launch-directory.test.js
+  s_81f0acf3dd8e52::t_4ba9e6071669ea 1-23
+test/team-smoke.mjs
+  s_316c4a56da6928::t_d25df05a2d056c 34,40,124,130-133,214-218,221-222,289-291
+  s_81f0acf3dd8e52::t_b9fa2296dc821e 8,52-53,88
+test/logging.test.js
+  s_9b8cdb728131a8::t_5202149a0c7062 2,54-107
+lib/start.js
+  s_81f0acf3dd8e52::t_965560eaef89a1 4,13-23,46-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "cf52c1f9bb3a104499ca5d3305723c5a06f73a73",
+  "prompts": {},
+  "sessions": {
+    "s_316c4a56da6928": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfc3-f900-7ae3-9b57-908f5b22889c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_39367ef39757ff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfc3-dc85-7461-84df-7cd905605a60",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_9b8cdb728131a8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfce-7d4f-78f3-97d2-7db1ec587740",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
