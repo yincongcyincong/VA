@@ -642,3 +642,48 @@ test('name wake expires after eight seconds and never forwards late speech', asy
   mic.emitLine({ type: 'user-input', text: '旁边的谈话' });
   assert.equal(voice.state().text, '');
 });
+
+test('near-sounding peer fragments do not interrupt, but a new request still interrupts mid-line', async t => {
+  const sent = [], interrupt = t.mock.fn();
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt, hasPendingSpeech: () => true,
+    stopGroup: groupStopRequest,
+  });
+  voice.start({ sessionId: 'bound' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  voice.setPeerLine('哎哟哟，来啦来啦——肥牛串趁热，我开动啦！');
+  for (const text of ['哎呦', '哎呦呦', '哎呦呦来啦来啦']) {
+    mic.emitLine({ type: 'user-partial', text });
+    assert.equal(interrupt.mock.callCount(), 0, text);
+  }
+  mic.emitLine({ type: 'user-input', text: '哎呦呦' });
+  voice.setPeerLine('杜兵警员收到！');
+  mic.emitLine({ type: 'user-input', text: '杜宾警员' });
+  mic.emitLine({ type: 'user-input', text: '哎呦呦' });
+  assert.equal(interrupt.mock.callCount(), 0);
+  assert.deepEqual(sent, []);
+  mic.emitLine({ type: 'user-partial', text: '等等' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  mic.emitLine({ type: 'user-input', text: '等等，换个话题' });
+  assert.deepEqual(sent, ['等等，换个话题']);
+});
+
+test('similar-sounding speech does not swallow a stop command or a changed request', async t => {
+  const sent = [], interrupt = t.mock.fn();
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt, hasPendingSpeech: () => true,
+    stopGroup: groupStopRequest,
+  });
+  voice.start({ sessionId: 'bound' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  voice.setPeerLine('都挺好。哎哟哟，来啦来啦！');
+  mic.emitLine({ type: 'user-input', text: '都停下' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, []);
+  mic.emitLine({ type: 'user-input', text: '哎呦呦，别吃了' });
+  assert.deepEqual(sent, ['哎呦呦，别吃了']);
+});

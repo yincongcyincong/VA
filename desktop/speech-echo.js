@@ -1,10 +1,12 @@
 import { pinyin } from 'pinyin-pro';
+import { matchSyllables } from './wake-name.js';
 
 export const speechWords = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 function sounds(words) {
   if (!/\p{Script=Han}/u.test(words)) return [...words];
-  return pinyin(words, { type: 'array', nonZh: 'spaced' });
+  // Recognizers often spell the same interjection 哟 / 呦, even in partials.
+  return pinyin(words.replace(/[呦唷]/gu, '哟'), { type: 'array', toneType: 'num', nonZh: 'spaced' });
 }
 
 function matchesFragment(heard, spoken, tolerance) {
@@ -47,7 +49,16 @@ export function createSpeechEcho(tail) {
     const heard = sounds(words);
     const tolerance = Math.min(4, Math.floor(heard.length / 6));
     if (!tolerance && !/\p{Script=Han}/u.test(words)) return false;
-    return matchesFragment(heard, lines.flatMap(line => line.sounds ??= sounds(line.words)), tolerance);
+    const syllables = lines.flatMap(line => line.sounds ??= sounds(line.words));
+    // Require two matching syllables around a single near sound. Never stack
+    // this allowance with the edit distance used for longer transcripts.
+    if (!tolerance && heard.length >= 3 && /^\p{Script=Han}+$/u.test(words)) {
+      for (let i = 0; i <= syllables.length - heard.length; i++) {
+        if (matchSyllables(heard, syllables, i)) return true;
+      }
+      return false;
+    }
+    return matchesFragment(heard, syllables, tolerance);
   }
   return { update, matches };
 }

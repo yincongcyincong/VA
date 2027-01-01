@@ -304,3 +304,31 @@ test('Windows system and SenseVoice pass name wake settings to the shared recogn
     assert.deepEqual(sent, ['check my code', '帮我看看今天的天气']);
   }
 });
+
+test('Windows filters peer interjections without disabling open-mic barge-in', async t => {
+  for (const engine of ['system', 'sensevoice']) {
+    let mic;
+    const interrupt = t.mock.fn(), sent = [];
+    const voice = createWindowsAgentVoice({
+      captureBinary: 'capture.exe', senseVoiceScript: 'worker.py',
+      capture: { start: async () => true, stop() {} }, interrupt, hasPendingSpeech: () => true,
+      send: async text => sent.push(text), onState() {},
+      launch() {
+        mic = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stdin: new PassThrough(), kill() {} });
+        return mic;
+      },
+    });
+    t.after(() => { voice.stop(); mic.stdout.end(); });
+    voice.start({ sessionId: 'bound' }, { engine, python: 'python.exe', modelDirectory: 'model' });
+    mic.stdout.write('{"type":"ready"}\n');
+    await setTimeout(0);
+    voice.setPeerLine('哎哟哟，来啦来啦！');
+    mic.stdout.write('{"type":"user-partial","text":"哎呦"}\n');
+    mic.stdout.write('{"type":"user-input","text":"哎呦呦"}\n');
+    assert.equal(interrupt.mock.callCount(), 0);
+    assert.deepEqual(sent, []);
+    mic.stdout.write('{"type":"user-input","text":"等一下，先听我说"}\n');
+    assert.equal(interrupt.mock.callCount(), 1);
+    assert.deepEqual(sent, ['等一下，先听我说']);
+  }
+});
