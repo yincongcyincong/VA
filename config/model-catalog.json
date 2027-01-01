@@ -1,6 +1,6 @@
 {
   "repository": "yincongcyincong/VA-models",
-  "revision": "480190d2c9dc1cf24e3d70e0e3f00d3fad0a4f81",
+  "revision": "73a76d0d90a3335da96630ea57e5c9985e0fdb7a",
   "models": [
     {
       "id": "01_DeepSeek_V7",
@@ -15,7 +15,7 @@
       "label": "Claude",
       "file": "assets/models/ai-girls/02_Claude_V3/model.vrm",
       "size": 22693548,
-      "sha256": "68d45e31d4537fab19872629b2363b9971a7461e77d6a0c432fda4a5ea2a2f0c",
+      "sha256": "93044b6e4a2562b9aad8f8d9ccfb7395a27b81f3c50e853ee873f4a25e01e25b",
       "mouthSync": true
     },
     {
@@ -110,16 +110,16 @@
       "id": "yin-yue",
       "label": "银月",
       "file": "assets/models/yin-yue/Yin-Yue.vrm",
-      "size": 36089352,
-      "sha256": "d6f932c29f0b10f80fea5d12c9c836f220ba031a81cd573ee9a6c33dc8c9d918",
+      "size": 42421604,
+      "sha256": "b8b0b976fedd3a8f929764ca184e8f4abfe6a4db98e6f8c4433f08b83fae647f",
       "mouthSync": true
     },
     {
       "id": "song-yu",
       "label": "宋玉",
       "file": "assets/models/song-yu/Song-Yu.vrm",
-      "size": 35421580,
-      "sha256": "db77efdb5b7d476dfacb9a6ff5a55736554ba21b07e5cf2d631700a3cf9731f3",
+      "size": 40484564,
+      "sha256": "4ad0d80c8c270f2b386db197c1403dd7fb2361f4c2de9f3610cec5b33c156548",
       "mouthSync": true
     }
   ]
