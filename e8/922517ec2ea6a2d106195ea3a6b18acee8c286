@@ -1,0 +1,58 @@
+desktop/agent-voice.js
+  s_56b2ea75f1000d::t_2d440a1d2337e7 26-27,37,88-93,97,159,173,266,273-274,276-277,281-283,292,296-300,308,310,338,340,375-376
+  s_81f0acf3dd8e52::t_007b59e4c721fa 75,113-114
+desktop/messages-en.js
+  s_81f0acf3dd8e52::t_0a2caf502c3099 575-582
+desktop/local-agent.js
+  s_81f0acf3dd8e52::t_9e4da2ccf86f38 385,410,413-415,417,419,1050
+desktop/deepseek-desktop-bridge.mjs
+  s_47c64c83bade1b::t_c4d8df612472f6 2,7,17,20-21,130,132,143-167,172,198-199
+desktop/windows-deepseek.js
+  s_739670b8863407::t_8661728f9e4483 6,53-66,68-71,76,85-89,103-109
+desktop/windows-agent-voice.js
+  s_739670b8863407::t_9452e0ff564e17 87
+docs/sessions.zh-CN.md
+  s_81f0acf3dd8e52::t_c86f3e3e4d1f3c 91-93
+docs/sessions.md
+  s_81f0acf3dd8e52::t_e4ea8d3992efce 91-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "e8922517ec2ea6a2d106195ea3a6b18acee8c286",
+  "prompts": {},
+  "sessions": {
+    "s_47c64c83bade1b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfb6-a4a3-7c80-bc91-c19861346287",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_56b2ea75f1000d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfb6-7058-70a1-8382-f4add4ca47cc",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_739670b8863407": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cfb6-87d3-7593-8254-cab4222ddd73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    },
+    "s_81f0acf3dd8e52": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f991-bbed-7730-83cc-55e9e03487ad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
