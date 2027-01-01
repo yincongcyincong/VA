@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 export async function checkAlertSettings(evaluate, waitFor, getDesktop) {
   const fields = ['showAgentActivity', 'announceWaiting', 'outcomeFirst', 'quietInMeetings', 'quietWhileFocused'];
   const original = await getDesktop();
+  assert.equal(original.showAgentActivity, false);
   const previous = await evaluate("document.querySelector('#settings-tabs [aria-selected=true]').id");
   await evaluate("document.getElementById('tab-alerts').click()");
   await waitFor(() => evaluate("!document.getElementById('panel-alerts').hidden && !document.getElementById('show-activity').disabled"), 'agent alerts tab');

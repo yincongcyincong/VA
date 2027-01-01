@@ -11,6 +11,10 @@ export function createAgentVoice({
   let wakeName;
   let wakeTimer;
   let wakeAddress;
+  let followUp;
+  function clearFollowUp() {
+    followUp = undefined;
+  }
   let resolving = Promise.resolve();
   let addressRevision = 0;
   function resetWake() {
@@ -77,6 +81,7 @@ export function createAgentVoice({
     peerMonitor = undefined;
     peerPaused = false;
     resetWake();
+    clearFollowUp();
     wakeName = undefined;
     clearTimeout(interrupted);
     interrupted = undefined;
@@ -104,12 +109,15 @@ export function createAgentVoice({
     sending = request;
     if (!pcm?.ready) release();
     update({ text, message: '正在发送给本地 Agent…', problem: '' });
+    followUp = !wakeName && address?.named && address.shared ? { address, until: Date.now() + 120_000 } : undefined;
     try {
-      await send(text, recipient, request.signal, address);
+      const result = await send(text, recipient, request.signal, address);
+      if (result?.mode === 'group' || result?.mode === 'theater' || result?.stopped) clearFollowUp();
       if (!request.signal.aborted && target === recipient && !interrupted) update({ message: pcm?.ready
         ? listeningMessage() : '已发送。等待角色回复结束。' });
     } catch (error) {
       if (target !== recipient || request.signal.aborted) return;
+      clearFollowUp();
       if (['AGENT_SESSION_CHANGED', 'AGENT_SESSION_ARCHIVED', 'INTEGRATION_MODE'].includes(error.code)) stop(error.message);
       else update({ message: pcm?.ready ? listeningMessage() : '正在恢复麦克风监听…', problem: error.message });
     } finally {
@@ -180,6 +188,7 @@ export function createAgentVoice({
     if (stopRequested) {
       addressRevision++;
       resetWake();
+      clearFollowUp();
       pendingInput = undefined;
       startInterruption();
       if (final) finishInterruption({ text: '', message: listeningMessage(), problem: '' });
@@ -195,13 +204,15 @@ export function createAgentVoice({
       const revision = addressRevision;
       resolving = resolving.then(async () => {
         if (child !== current || revision !== addressRevision || checkPeer()) return;
-        const result = await resolveAddress(text, target, wakeAddress, Boolean(wakeName));
+        const prior = followUp?.until > Date.now() ? followUp.address : undefined;
+        const result = await resolveAddress(text, target, wakeAddress, Boolean(wakeName), prior);
         if (child !== current || revision !== addressRevision || checkPeer()) return;
         acceptTranscript(text, final, words, result);
       }).catch(error => {
         if (child !== current || revision !== addressRevision) return;
         if (error.code === 'AGENT_SESSION_CHANGED') return stop(error.message);
         resetWake();
+        clearFollowUp();
         update({ problem: error.message, text: '' });
         if (!pcm && !continuous) { release(); resume(); }
       });
@@ -214,7 +225,10 @@ export function createAgentVoice({
     const address = route?.address;
     if (wakeName || route || wakeTimer) {
       const command = route ? route.text : wakeName ? matchWakeName(text, wakeName) : undefined;
-      if (route?.ignore) resetWake();
+      if (route?.ignore) {
+        resetWake();
+        clearFollowUp();
+      }
       if (!words || (command === undefined && !wakeTimer)) {
         if (final && words && !sending && !playing && !interrupted) {
           update({ text: '', message: wakeName ? '句首未识别到角色名，未发送。正在等待唤醒。' : listeningMessage() });
@@ -225,6 +239,7 @@ export function createAgentVoice({
       if (command !== undefined) text = command;
       if (!text && final) {
         resetWake();
+        clearFollowUp();
         wakeAddress = address;
         wakeTimer = setTimeout(() => {
           resetWake();
@@ -347,7 +362,7 @@ export function createAgentVoice({
       }
       return view;
     },
-    stop,
+    stop, clearFollowUp,
     acceptAudio(id, buffer) {
       if (pcm?.id !== id || child.stdin.writableNeedDrain) return;
       child.stdin.write(buffer);

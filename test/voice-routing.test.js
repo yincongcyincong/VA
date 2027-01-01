@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { createAgentVoice } from '../desktop/agent-voice.js';
 import { createWindowsAgentVoice } from '../desktop/windows-agent-voice.js';
 import { addressVoice, createVoiceRouter, voiceMessage, voiceSession } from '../desktop/voice-routing.js';
+import { groupIntent, groupStopRequest } from '../desktop/group-chat.js';
 
 const target = { provider: 'deepseekharness', sessionId: 'session-test', key: 'a' };
 const session = voiceSession(target);
@@ -92,6 +93,24 @@ test('two live microphones pick the same sender for both single and two-part com
   assert.deepEqual(all.map((p, i) => addressVoice('讲故事', all, p.id, session, wake[i].address).address?.id), [undefined,'sheep']);
 });
 
+test('a remembered role cannot bypass microphone arbitration, name gating or a changed team', async () => {
+  const paul = member('paul', '包警长', true), jett = member('jett', '乐迪'), other = member('other', '小爱', true);
+  jett.voice.owner = 'paul';
+  const list = async () => [paul, jett, other];
+  const host = createVoiceRouter({ profile: 'paul', list });
+  const second = createVoiceRouter({ profile: 'other', list });
+  const prior = (await host.resolve('乐迪，你好', target)).address;
+  const follow = (router = host, requireName = false) => router.resolve('再说说', target, undefined, requireName, prior);
+  assert.equal((await follow()).address.id, 'jett');
+  assert.equal((await follow(second)).ignore, true);
+  assert.equal((await follow(host, true)).ignore, true);
+  for (const update of [{ name: '变更' }, { voice: { ...jett.voice, owner: 'other' } },
+    { voice: { ...jett.voice, session: 'other' } }, { running: false }]) {
+    const changed = createVoiceRouter({ profile: 'paul', list: async () => [paul, { ...jett, ...update }, other] });
+    assert.equal((await follow(changed)).address.id, 'paul');
+  }
+});
+
 test('a changed binding or name rejects a forwarded turn, and interruptions reach the target', async () => {
   let binding = target;
   let name = '零羚羊';
@@ -156,7 +175,7 @@ test('mentions stay with the lead and ambiguous aliases never guess a speaker', 
 });
 
 for (const [platform, create] of [['macOS', createAgentVoice], ['Windows', createWindowsAgentVoice]]) {
-  test(platform + ' sends nicknames to the invited actor and ordinary speech to the host without a wake gate', async t => {
+  test(platform + ' keeps the addressed role for follow-ups until another role is named', async t => {
     const sent = [];
     const router = createVoiceRouter({
       profile: 'lab', list: async () => team,
@@ -170,10 +189,65 @@ for (const [platform, create] of [['macOS', createAgentVoice], ['Windows', creat
     voice.start(target, {});
     child.stdout.write('{"type":"ready","continuous":true}\n');
     await setImmediate();
-    for (const text of ['杜冰听见没', '你让杜斌回答一下', '杜宾警员', '你好', '今天吃什么']) {
+    for (const text of ['杜冰听见没', '你让杜斌回答一下', '杜宾警员', '你好', '今天吃什么', '警长，你呢', '接着说']) {
       child.stdout.write(JSON.stringify({ type: 'user-input', text, continuous: true }) + '\n');
       await setImmediate();
     }
-    assert.deepEqual(sent, [['doberman','听见没'], ['doberman','回答一下'], ['doberman','你好'], ['lab','今天吃什么']]);
+    assert.deepEqual(sent, [['doberman','听见没'], ['doberman','回答一下'], ['doberman','你好'], ['doberman','今天吃什么'],
+      ['lab','你呢'], ['lab','接着说']]);
+  });
+
+  test(platform + ' reopens the microphone without losing the current speaker or overriding a group request', async t => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+    const paul = member('paul', '包警长', true), jett = member('jett', '乐迪'), dizzy = member('dizzy', '小爱');
+    jett.voice.owner = dizzy.voice.owner = 'paul';
+    const sent = [];
+    const router = createVoiceRouter({
+      profile: 'paul', list: async () => [paul, jett, dizzy],
+      isGroupRequest: (text, members) => Boolean(groupIntent(text, members)),
+      send: async (text, binding, signal, shared, named, speak, actor) => {
+        sent.push(actor?.id ?? 'paul');
+        return { mode: text.includes('大家') ? 'group' : 'solo' };
+      },
+    });
+    let mic;
+    const voice = create({ send: router.forward, resolveAddress: router.resolve, resumeDelay: 0, onState() {},
+      stopGroup: groupStopRequest,
+      launch() {
+        mic = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill() {} });
+        return mic;
+      },
+    });
+    t.after(() => voice.stop());
+    voice.start(target);
+    const say = async text => {
+      const previous = mic;
+      mic.stdout.write(JSON.stringify({ type: 'user-input', text }) + '\n');
+      await setImmediate();
+      t.mock.timers.tick(1);
+      assert.notEqual(mic, previous);
+    };
+    await say('乐迪，你会飞吗');
+    t.mock.timers.tick(90000);
+    await say('那你能飞多高');
+    t.mock.timers.tick(90000);
+    await say('还有呢');
+    await say('小爱，你呢');
+    await say('再说说');
+    await say('大家一起聊');
+    await say('现在呢');
+    assert.deepEqual(sent, ['jett', 'jett', 'jett', 'dizzy', 'dizzy', 'paul', 'paul']);
+    sent.length = 0;
+    await say('乐迪，你好');
+    t.mock.timers.tick(120001);
+    await say('在吗');
+    await say('乐迪，你好');
+    await say('停下');
+    await say('在吗');
+    await say('乐迪，你好');
+    voice.stop();
+    voice.start(target);
+    await say('在吗');
+    assert.deepEqual(sent, ['jett', 'paul', 'jett', 'paul', 'jett', 'paul']);
   });
 }

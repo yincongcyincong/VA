@@ -47,6 +47,20 @@ test('actions patches preserve existing options and remove specified overrides',
   assert.equal(before['quick-bow'].seconds, 2);
 });
 
+test('agent activity labels default to off and respect saved preferences', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'va-agent-activity-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, 'settings.json');
+  const save = settingsWriter(path);
+  assert.equal((await readSettings(path)).showAgentActivity, false);
+  await save({ scale: 83 });
+  assert.equal((await readSettings(path)).showAgentActivity, false);
+  for (const showAgentActivity of [true, false]) {
+    await save({ showAgentActivity });
+    assert.equal((await readSettings(path)).showAgentActivity, showAgentActivity);
+  }
+});
+
 test('interface language is validated and round-trips without losing other desktop settings', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'va-language-'));
   t.after(() => rm(directory, { recursive: true, force: true }));

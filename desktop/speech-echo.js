@@ -25,6 +25,37 @@ function matchesFragment(heard, spoken, tolerance) {
   return false;
 }
 
+function matchesPeerPart(heard, spoken, limit) {
+  let differences = 0;
+  for (const [i, sound] of heard.entries()) {
+    const expected = spoken[i];
+    if (sound === expected) continue;
+    if (++differences > limit || sound.length !== expected.length) return false;
+    // Ignore tone only for a one-letter pinyin substitution (e.g. xiao3 / qiao2).
+    if (!/\d$/u.test(expected) || !/\d$/u.test(sound)) return false;
+    if ([...sound.slice(0, -1)].filter((letter, k) => letter !== expected[k]).length > 1) return false;
+  }
+  return true;
+}
+
+// At a speaker change ASR can distort both the previous ending and the new
+// name. Anchor the next line on two exact syllables and allow no insertions.
+function matchesPeerHandoff(heard, lines) {
+  for (let i = 1; i < lines.length; i++) {
+    const previous = lines[i - 1], next = lines[i];
+    if (previous.source !== 'peer' || next.source !== 'peer') continue;
+    const left = previous.sounds, right = next.sounds;
+    const start = Math.max(6, heard.length - right.length);
+    const end = Math.min(left.length, heard.length - 4);
+    for (let split = start; split <= end; split++) {
+      if (heard[split] !== right[0] || heard[split + 1] !== right[1]) continue;
+      if (matchesPeerPart(heard.slice(0, split), left.slice(-split), 1) &&
+          matchesPeerPart(heard.slice(split), right, 2)) return true;
+    }
+  }
+  return false;
+}
+
 export function createSpeechEcho(tail) {
   let lines = [];
   function prune() {
@@ -58,7 +89,8 @@ export function createSpeechEcho(tail) {
       }
       return false;
     }
-    return matchesFragment(heard, syllables, tolerance);
+    if (matchesFragment(heard, syllables, tolerance)) return true;
+    return tolerance === 2 && /^\p{Script=Han}+$/u.test(words) && matchesPeerHandoff(heard, lines);
   }
   return { update, matches };
 }

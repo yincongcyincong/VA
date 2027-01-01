@@ -528,13 +528,12 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
   const history = new Map();
   let active;
   let pendingReply;
-  let pendingManualSpeech;
   let replyMonitorEnabled = false;
   let replyMonitorRevision = 0;
   let replyTargets = new Set();
   let forwardedReplies = [];
   const replies = createSessionReplies({
-    paused: session => pendingReply === session.scope,
+    paused: session => pendingReply?.scope === session.scope,
     onError: onReplyError, onActivity,
     prepare: prepareReply && (text => prepareReply(parseReply(text.slice(0, maxReply)).speech)),
     present(text, session) {
@@ -656,7 +655,6 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
       } finally {
         active = undefined;
         pendingReply = undefined;
-        pendingManualSpeech = undefined;
         onChange();
       }
     });
@@ -801,11 +799,19 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
       return refreshReplyMonitor();
     },
     trackManualSpeech(text, played) {
-      if (!pendingManualSpeech) return;
+      if (!pendingReply) return;
       const key = speechKey(text);
       if (!key) return;
-      const previous = pendingManualSpeech.get(key);
-      pendingManualSpeech.set(key, previous ? previous.then(heard => heard || played) : played);
+      const previous = pendingReply.manual.get(key);
+      pendingReply.manual.set(key, previous ? previous.then(heard => heard || played) : played);
+    },
+    async trackGroupPlayback(binding, start) {
+      const turn = pendingReply;
+      if (turn?.scope !== replySessionKey(binding.provider, binding.sessionId)) return start();
+      const result = await start(turn.onGroupStage);
+      turn.groupQueued = true;
+      turn.onGroupStage?.('queued');
+      return result;
     },
     async prepareObservation(options) {
       const agent = await pictureAgent(options);
@@ -1031,16 +1037,16 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         if (!options.scenePrompt && readAloud && prepareReply && ['codex', 'deepseekharness'].includes(agent.provider)) {
           let prepared = false;
           input.prepareReply = text => {
-            if (prepared || signal.aborted || options.narrationSignal?.aborted || typeof text !== 'string' || !text.trim()) return;
+            if (prepared || pendingReply?.groupQueued || signal.aborted || options.narrationSignal?.aborted || typeof text !== 'string' || !text.trim()) return;
             prepared = true;
             prepareReply(parseReply(text.slice(0, maxReply)).speech,
               options.narrationSignal ? AbortSignal.any([signal, options.narrationSignal]) : signal);
           };
         }
-        pendingReply = sessionId ? replySessionKey(agent.provider, sessionId) : undefined;
-        pendingManualSpeech = new Map();
+        pendingReply = { scope: sessionId ? replySessionKey(agent.provider, sessionId) : undefined,
+          manual: new Map(), onGroupStage: options.onGroupStage };
         options.onDispatch?.();
-        const target = { provider: agent.provider, scope: pendingReply ?? 'direct:' + agent.key,
+        const target = { provider: agent.provider, scope: pendingReply.scope ?? 'direct:' + agent.key,
           ref: sessions.history.find(entry => entry.provider === agent.provider && entry.id === sessionId)?.ref };
         onActivity?.('thinking', target);
         let result;
@@ -1070,10 +1076,10 @@ export function createLocalAgent({ getConfig, updateConfig, getPrompt, getLangua
         signal.throwIfAborted();
         if (options.scenePrompt) return { reply };
         history.set(agent.key, [...(history.get(agent.key) ?? []), { message, reply }].slice(-20));
-        const alreadySpoken = readAloud && reply && await pendingManualSpeech.get(speechKey(reply));
+        const alreadySpoken = readAloud && reply && await pendingReply.manual.get(speechKey(reply));
         signal.throwIfAborted();
         const scope = replySessionKey(agent.provider, result.sessionId);
-        const superseded = options.narrationSignal?.aborted;
+        const superseded = pendingReply.groupQueued || options.narrationSignal?.aborted;
         const bubbleQueued = !superseded && presentReply(reply, readAloud && !alreadySpoken, effect, scope, ...(options.trace ? [options.trace] : []));
         if (!options.sharedVoice && (bubbleQueued || superseded) && raw && replyMonitorEnabled) {
           forwardedReplies = [...forwardedReplies.slice(-9), { scope, text: fullReply, until: Date.now() + 15_000 }];

@@ -38,7 +38,7 @@ export function voiceMessage(profile, name, message, language) {
   return '[VA voice @' + profile + '] ' + instruction + '\n' + message;
 }
 
-export function createVoiceRouter({ profile, getName, getTarget, state, list, request, send }) {
+export function createVoiceRouter({ profile, getName, getTarget, state, list, request, send, isGroupRequest }) {
   const turns = new Map();
   async function peer() {
     const target = await getTarget().catch(() => undefined);
@@ -64,9 +64,15 @@ export function createVoiceRouter({ profile, getName, getTarget, state, list, re
   return {
     peer, receive,
     cancel(turn) { turns.get(turn)?.abort(); return {}; },
-    async resolve(text, target, previous, requireName) {
+    async resolve(text, target, previous, requireName, followUp) {
       const peers = (await list()).filter(p => p.running);
-      return addressVoice(text, peers, profile, voiceSession(target), previous, requireName);
+      const session = voiceSession(target);
+      const route = addressVoice(text, peers, profile, session, previous, requireName);
+      if (!route.address || route.address.named || requireName || followUp?.session !== session) return route;
+      const shared = peers.filter(p => p.voice?.session === session);
+      const peer = shared.find(p => p.id === followUp.id && p.name === followUp.name && p.voice.owner === followUp.owner);
+      if (!peer || isGroupRequest?.(text, shared)) return route;
+      return { text, address: followUp };
     },
     async forward(text, target, signal, address) {
       if (signal.aborted) return;

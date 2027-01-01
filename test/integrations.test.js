@@ -82,6 +82,41 @@ test('a local Agent reply is only shown as text when the same turn already playe
   assert.deepEqual(presented, [false, true, true, true].map(readAloud => ({ speech: line, readAloud })));
 });
 
+test('only a successfully queued group in the same turn owns the host narration', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'va-agent-group-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const presented = [], stages = [];
+  const agent = createLocalAgent({
+    getConfig: async () => ({ provider: 'custom', speakReplies: true, custom: {
+      command: process.execPath, args: ['-e', 'console.log(JSON.stringify({sessionId:"one",reply:"Done"}))'],
+    } }),
+    sessionPath: join(directory, 'sessions.json'), launchDirectory: directory,
+    getPrompt: async () => '角色', parseReply: speech => ({ speech }),
+    presentReply: speech => { presented.push(speech); return true; },
+  });
+  await agent.bind('one');
+  const send = async (sessionId, start) => {
+    let playback;
+    const result = await agent.send('安排发言', {
+      onGroupStage: stage => stages.push(stage),
+      onDispatch: () => {
+        playback = agent.trackGroupPlayback({ provider: 'custom', sessionId }, start).catch(error => error);
+      },
+    });
+    return [result.spoken, await playback];
+  };
+  const busy = new Error('busy');
+  assert.deepEqual(await send('one', async () => { throw busy; }), [true, busy]);
+  assert.deepEqual(await send('other', async () => 'other'), [true, 'other']);
+  let complete;
+  assert.deepEqual(await send('one', async done => { complete = done; return 'ok'; }), [false, 'ok']);
+  assert.deepEqual(stages, ['queued']);
+  complete('completed');
+  assert.deepEqual(stages, ['queued', 'completed']);
+  assert.equal((await agent.send('下一个问题')).spoken, true);
+  assert.deepEqual(presented, ['Done', 'Done', 'Done']);
+});
+
 test('local agent uses the selected executable, injects the prompt and resumes its session', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'va-agent-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));

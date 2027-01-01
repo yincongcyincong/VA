@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { createAgentVoice } from '../desktop/agent-voice.js';
 import { groupStopRequest } from '../desktop/group-chat.js';
+import { createSpeechEcho } from '../desktop/speech-echo.js';
 import { ControlError } from '../lib/control.js';
 
 function fixture(t, send, options = {}) {
@@ -81,6 +82,50 @@ test('late, joined and slightly mistranscribed actor lines never trigger wake, s
   mic.emitLine({ type:'user-input', text:'换个故事，讲讲海边吧' });
   assert.equal(interrupt.mock.callCount(), 1);
   assert.deepEqual(sent, ['换个故事，讲讲海边吧']);
+});
+
+test('a mistranscribed handoff between peers leaves the microphone open for stops and new requests', async t => {
+  const sent = [], interrupt = t.mock.fn();
+  const { voice, children } = fixture(t, async text => sent.push(text), {
+    capture: { start: async () => true, stop() {} }, interrupt, hasPendingSpeech: () => true,
+    stopGroup: groupStopRequest,
+  });
+  voice.start({ sessionId: 'bound' });
+  const [mic] = children;
+  mic.emitLine({ type: 'ready' });
+  await setTimeout(0);
+  voice.setPeerLine('我是乐迪，每时每刻，准时送达！');
+  voice.setPeerLine();
+  voice.setPeerLine('我是小爱，我就是救援飞侠！');
+  mic.emitLine({ type: 'user-partial', text: '我是乐迪每时每刻准时送拿我是乔安' });
+  assert.equal(interrupt.mock.callCount(), 0);
+  mic.emitLine({ type: 'user-input', text: '我是乐迪每时每刻准时送拿我是乔安我' });
+  assert.equal(interrupt.mock.callCount(), 0);
+  assert.deepEqual(sent, []);
+  mic.emitLine({ type: 'user-input', text: '都停下' });
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.deepEqual(sent, []);
+  mic.emitLine({ type: 'user-partial', text: '等等' });
+  assert.equal(interrupt.mock.callCount(), 2);
+  mic.emitLine({ type: 'user-input', text: '等等，换个故事' });
+  assert.deepEqual(sent, ['等等，换个故事']);
+});
+
+test('extra phonetic tolerance requires two recent peer lines and does not absorb a different ending', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 12000 });
+  const echo = createSpeechEcho(5000);
+  const first = '我是乐迪每时每刻准时送达', second = '我是小爱我就是救援飞侠';
+  const heard = '我是乐迪每时每刻准时送拿我是乔安';
+  echo.update('peer', first + second);
+  assert.equal(echo.matches(heard), false);
+  echo.update('peer', first);
+  echo.update('peer', second);
+  assert.equal(echo.matches(heard), true);
+  assert.equal(echo.matches(heard, true), false);
+  assert.equal(echo.matches('我是乐迪每时每刻准时送拿我是用户'), false);
+  assert.equal(echo.matches('我是乐迪每时每刻准时送达换个故事'), false);
+  t.mock.timers.tick(5001);
+  assert.equal(echo.matches(heard), false);
 });
 
 test('peer wake echoes expire and never consume an unrelated user stop', async t => {

@@ -1787,7 +1787,7 @@ function drainAutomaticMotion() {
 }
 
 function drainAutomaticSpeech() {
-  if (activeSpeech || agentVoice?.state().interrupting) return;
+  if (activeSpeech || group.active || agentVoice?.state().interrupting) return;
   const item = queuedReplies.find(item => item.lines.length);
   if (item) {
     const { lines, source, readAloud, scope, trace } = item;
@@ -2402,6 +2402,7 @@ const voiceRouter = createVoiceRouter({
   profile, getName: () => characterName, state: () => agentVoice?.state(),
   getTarget: groupTarget,
   list: async () => (await manageProfile('voice-list')).profiles,
+  isGroupRequest: (text, members) => ['group', 'theater'].includes(groupIntent(text, members, desktopSettings.groupMode)?.mode),
   request: requestProfile,
   send: (text, target, signal, shared, named, speak, actor) => sendChat(text, speak, target, signal, shared, named, undefined, actor),
 });
@@ -2417,7 +2418,11 @@ const group = createGroupChat({
   profile, target: groupTarget, owner: () => groupHost, mode: () => groupHost ? 'auto' : desktopSettings.groupMode, language: () => desktopSettings.language,
   list: async () => (await manageProfile('voice-list')).profiles,
   request: requestProfile, report: reportAutomaticError,
-  notify: () => settingsWindow?.webContents.send('va:group-changed'),
+  notify: startedMode => {
+    if (startedMode === 'group' || startedMode === 'theater') agentVoice?.clearFollowUp();
+    settingsWindow?.webContents.send('va:group-changed');
+    if (!group.active) queueMicrotask(drainAutomatic);
+  },
   async describe() {
     const character = await getCharacter();
     const catalog = performanceSnapshot();
@@ -2513,6 +2518,7 @@ async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoic
   const startedAt = Date.now();
   const trace = interactions.begin(mode, voiceTarget ? 'microphone' : 'text', voiceTarget ? 'recognized' : 'sending');
   const onDispatch = () => interactions.record(trace, 'waiting');
+  const onGroupStage = stage => interactions.record(trace, stage);
   try {
     if (mode === 'local' && typeof message === 'string') {
       const stop = group.wantsStop(message, voiceTarget && Date.now() - interruptedGroupAt < 8000);
@@ -2527,8 +2533,8 @@ async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoic
       const invited = actor && members.find(m => m.id === actor.id && m.name === actor.name && m.voice.owner === profile);
       if (actor && !invited) throw new ControlError('GROUP_CHANGED', '点名的角色已退出当前会话。');
       const input = named ? (invited?.name ?? characterName) + '，' + message : message;
-      let intent = forcedMode ? { mode: forcedMode, cast: members }
-        : groupIntent(input, members, desktopSettings.groupMode, named);
+      let intent = group.intent(input, members, desktopSettings.groupMode, named);
+      if (forcedMode && !(forcedMode === 'group' && intent?.introductions)) intent = { mode: forcedMode, cast: members };
       if (!intent && invited) intent = { mode: 'solo', cast: [invited] };
       if (!intent && !voiceTarget && members.length > 1) {
         const match = matchRole(message, members);
@@ -2544,12 +2550,12 @@ async function sendChat(message, speak, voiceTarget, narrationSignal, sharedVoic
       }
       if (intent) {
         const result = await group.start({ binding, members, intent, message: input, signal: narrationSignal, speak, onDispatch,
-          done: stage => interactions.record(trace, stage) });
+          done: onGroupStage });
         interactions.record(trace, 'queued');
         return result;
       }
     }
-    const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch, narrationSignal, sharedVoice });
+    const result = await dispatchChat(message, speak, voiceTarget, { trace, onDispatch, onGroupStage, narrationSignal, sharedVoice });
     if (narrationSignal?.aborted) interactions.record(trace, 'canceled', 'CANCELED');
     if (result.handled) interactions.record(trace, 'action');
     logger.write('info', 'chat.completed', { mode, durationMs: Date.now() - startedAt });
@@ -2767,7 +2773,9 @@ async function handleConfiguration(command) {
   }
   switch (target) {
     case 'group-status': return { ...(await group.status(value?.details)), host: groupHost };
-    case 'group-stop': return group.stop();
+    case 'group-stop':
+      agentVoice?.clearFollowUp();
+      return group.stop();
     case 'group-chat':
       requireMode('local');
       return sendChat(value.message, value.speak, undefined, undefined, false, false, value.mode);
@@ -2777,7 +2785,9 @@ async function handleConfiguration(command) {
       const cast = value.mode === 'solo' ? members.filter(m => m.id === value.turns[0].role.toLowerCase()) : members;
       if (!cast.length) throw new ControlError('GROUP_EMPTY', '未找到当前会话的角色。');
       await group.stop();
-      return group.start({ binding, members, intent: { mode: value.mode, cast }, turns: value.turns, speak: value.speak });
+      return localAgent.trackGroupPlayback(binding, done => group.start({
+        binding, members, intent: { mode: value.mode, cast }, turns: value.turns, speak: value.speak, done,
+      }));
     }
     case 'group-direct': {
       const binding = await localTarget();
@@ -2788,7 +2798,9 @@ async function handleConfiguration(command) {
         throw new ControlError('GROUP_INVALID', '请先添加在线的独立子会话角色，检查角色编号。');
       const mode = ids.size === 1 ? 'solo' : value.orders.length > 6 ? 'theater' : 'group';
       if (group.active) throw new ControlError('GROUP_BUSY', '当前还有角色在发言，请等待或停止互动。');
-      return group.start({ binding, members, intent: { mode, cast }, orders: value.orders, speak: value.speak ?? true });
+      return localAgent.trackGroupPlayback(binding, done => group.start({
+        binding, members, intent: { mode, cast }, orders: value.orders, speak: value.speak ?? true, done,
+      }));
     }
     case 'group-assign': case 'group-join': case 'group-leave': {
       const change = castEdits.then(() => manageCast(target, value));
@@ -3183,7 +3195,10 @@ async function applySettings(change) {
       }
       await writeSettings({ ...desktopSettings, ...patch });
       Object.assign(desktopSettings, patch);
-      if (desktopSettings.groupMode === 'off' && previous.groupMode !== 'off') await group.stop();
+      if (desktopSettings.groupMode !== previous.groupMode) {
+        agentVoice?.clearFollowUp();
+        if (desktopSettings.groupMode === 'off') await group.stop();
+      }
     } catch (error) {
       if (previousBounds && !window.isDestroyed()) {
         try { setAvatarBounds(previousBounds); }

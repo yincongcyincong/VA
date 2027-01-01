@@ -49,6 +49,23 @@ test('a hosted avatar can answer alone with the controller session', () => {
   assert.throws(() => parseScene('{broken', [actor], 'solo'), { code: 'GROUP_REPLY' });
 });
 
+test('group introductions require an invitation to introduce oneself', () => {
+  for (const message of ['那每一个成员都介绍一下吧。', '每个人介绍一下', '请每一位成员分别介绍一下自己',
+    '小蝶，让所有人轮流自我介绍', '大家做个自我介绍吧', '你们都介绍一下自己',
+    'Could each member introduce themselves?', 'Please introduce yourselves.', 'Everyone, introduce yourself!']) {
+    assert.deepEqual(groupIntent(message, cast), { mode: 'group', cast, introductions: true }, message);
+  }
+  for (const message of ['大家不要自我介绍', '别让每个人介绍自己', '杜兵，介绍一下自己', '杜兵，向大家介绍一下自己', '每个人介绍一下今天的安排',
+    '每个人都介绍过了吗？', '介绍一下每位成员', '重新介绍一下吧', 'Everyone, do not introduce yourselves.',
+    'Please introduce yourself.', 'You should not introduce yourselves.', 'Can each member introduce the project?']) {
+    assert.equal(groupIntent(message, cast), undefined, message);
+  }
+  const [alice, bob, carol] = ['Alice', 'Bob', 'Carol'].map(name => actor(name.toLowerCase(), name));
+  assert.deepEqual(groupIntent('Carol and Alice, introduce yourselves.', [alice, bob, carol]),
+    { mode: 'group', cast: [carol, alice], introductions: true });
+  assert.equal(groupIntent('每个人介绍一下', cast, 'off'), undefined);
+});
+
 test('personas and supported gestures are included without single-character tools or session keys', () => {
   const character = { name: '小蝶', prompt: createRolePrompt('{{name}}很活泼。') };
   assert.equal(groupPersona(character, 'zh-CN'), '小蝶很活泼。');
@@ -70,13 +87,14 @@ test('unknown speakers, ambiguous names, overlong or incomplete scenes never rea
   assert.equal(parseScene({turns: Array(6).fill(lines).flat()}, cast, 'theater').length, 12);
 });
 
-function room(t, generate, play, target = binding, delegates = {}, prepare) {
+function room(t, generate, play, target = binding, delegates = {}, prepare, roster = cast) {
   const calls = [], played = [], prepared = [], errors = [], cues = [];
   const peers = new Map();
-  const targets = new Map(cast.map(member => [member.id, target]));
-  const members = cast.map(m => {
+  const host = roster.find(m => m.voice.mic).id;
+  const targets = new Map(roster.map(member => [member.id, target]));
+  const members = roster.map(m => {
     const agent = delegates[m.id] && { provider: 'custom', sessionId: 'test-' + m.id };
-    return { ...m, agent, voice: { ...m.voice, session: voiceSession(target), ...(agent && { agent, owner: 'default' }) } };
+    return { ...m, agent, voice: { ...m.voice, session: voiceSession(target), ...(agent && { agent, owner: host }) } };
   });
   const list = async () => [...members, { ...actor('closed', '小雪'), running: false },
     { ...actor('other', '其他'), voice: { mode: 'auto', session: voiceSession({ ...target, provider: 'codex' }) } },
@@ -105,14 +123,66 @@ function room(t, generate, play, target = binding, delegates = {}, prepare) {
     });
     peers.set(member.id, instance);
   }
-  const lead = peers.get('default');
+  const lead = peers.get(host);
   t.after(() => lead.stop());
   const start = async (message = '让拉布拉多警长和杜兵演一段故事') => {
     const members = await lead.roster(target);
-    return lead.start({ binding: target, members, intent: groupIntent(message, members), message });
+    return lead.start({ binding: target, members, intent: lead.intent(message, members), message });
   };
   return { lead, peers, calls, played, prepared, targets, errors, start, cues };
 }
+
+test('six introductions play once each with the host first, even when the script skips and repeats roles', async t => {
+  const paul = actor('paul', '包警长');
+  paul.voice.mic = true;
+  const roster = [actor('jett', '乐迪'), paul, actor('dizzy', '小爱'), actor('donnie', '多多'),
+    actor('mira', '小青'), actor('golden-boy', '金小子')];
+  const tasks = [];
+  const r = room(t, () => ({ turns: [
+    { role: 'donnie', text: '我是多多！', action: 'wave' }, { role: 'donnie', text: '又是我！' },
+    { role: 'paul', text: '大家好，我是包警长！' },
+  ] }), undefined, binding, {
+    dizzy: async task => { tasks.push(task); return '我叫小爱。'; },
+  }, undefined, roster);
+  for (const message of ['那每一个成员都介绍一下吧。', '重新介绍一下吧']) {
+    const result = await r.start(message);
+    await setImmediate();
+    assert.match(r.calls.at(-1)[2], /自我介绍/);
+    assert.match(tasks.at(-1), /介绍/);
+    assert.deepEqual(result.turns.map(line => line.role), ['paul', 'jett', 'dizzy', 'donnie', 'mira', 'golden-boy']);
+    assert.deepEqual(r.played.slice(-6), result.turns);
+    assert.match(result.turns[1].text, /乐迪/);
+    assert.equal(result.turns[2].text, '我叫小爱。');
+    assert.deepEqual(result.turns[3], { role: 'donnie', text: '我是多多！', action: 'wave' });
+  }
+  assert.equal(tasks.length, 2);
+  assert.equal(r.played.length, 12);
+  assert.deepEqual(r.errors, []);
+});
+
+test('a repeat follows the named introduction order only until the next unrelated message', async t => {
+  const r = room(t, () => ({ turns: [{ role: 'lab', text: '我是警长。' }] }));
+  const members = await r.lead.roster(binding);
+  const repeat = '重新介绍一下吧';
+  assert.equal(r.lead.intent(repeat, members), undefined);
+  await r.start('小蝶，让杜兵和拉布拉多警长轮流自我介绍');
+  await setImmediate();
+  await r.start(repeat);
+  await setImmediate();
+  assert.deepEqual(r.played.map(line => line.role), ['dog', 'lab', 'dog', 'lab']);
+  assert.equal(r.lead.intent('今天天气怎么样？', members), undefined);
+  assert.equal(r.lead.intent(repeat, members), undefined);
+});
+
+test('a fresh binding cannot inherit a previous team introduction', async t => {
+  const r = room(t, () => ({ turns: [...Array(6).fill(lines[0]), lines[1]] }));
+  await r.start('每个人介绍一下');
+  await setImmediate();
+  assert.deepEqual(r.played.map(line => line.role), ['default', 'lab', 'dog']);
+  const other = voiceSession({ ...binding, sessionId: 'session-2' });
+  const members = cast.map(m => ({ ...m, voice: { ...m.voice, session: other } }));
+  assert.equal(r.lead.intent('重新介绍一下吧', members), undefined);
+});
 
 test('only the microphone receives spoken words, never the raw bubble or another prepared line', async t => {
   const gate = Promise.withResolvers();

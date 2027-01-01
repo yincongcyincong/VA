@@ -342,7 +342,7 @@ test('Windows system and SenseVoice pass name wake settings to the shared recogn
   }
 });
 
-test('Windows filters peer interjections without disabling open-mic barge-in', async t => {
+test('Windows filters peer interjections and joined lines without disabling open-mic barge-in', async t => {
   for (const engine of ['system', 'sensevoice']) {
     let mic;
     const interrupt = t.mock.fn(), sent = [];
@@ -362,6 +362,11 @@ test('Windows filters peer interjections without disabling open-mic barge-in', a
     voice.setPeerLine('哎哟哟，来啦来啦！');
     mic.stdout.write('{"type":"user-partial","text":"哎呦"}\n');
     mic.stdout.write('{"type":"user-input","text":"哎呦呦"}\n');
+    voice.setPeerLine('我是乐迪，每时每刻，准时送达！');
+    voice.setPeerLine();
+    voice.setPeerLine('我是小爱，我就是救援飞侠！');
+    mic.stdout.write('{"type":"user-partial","text":"我是乐迪每时每刻准时送拿我是乔安"}\n');
+    mic.stdout.write('{"type":"user-input","text":"我是乐迪每时每刻准时送拿我是乔安我"}\n');
     assert.equal(interrupt.mock.callCount(), 0);
     assert.deepEqual(sent, []);
     mic.stdout.write('{"type":"user-input","text":"等一下，先听我说"}\n');

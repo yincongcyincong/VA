@@ -14,13 +14,14 @@ import electron from 'electron';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createAgentVoice } from '../desktop/agent-voice.js';
+import { createVoiceRouter } from '../desktop/voice-routing.js';
 import { peerSpeaking } from '../desktop/team-speech.js';
 import { request } from '../lib/control.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/profile-app.mjs', import.meta.url));
 const cli = fileURLToPath(new URL('../bin/va.js', import.meta.url));
 
-test('one host shares a session and directs two independent Electron avatars with separate replies', {timeout: 75000}, async t => {
+test('one host shares a session and directs two independent Electron avatars with separate replies', {timeout: 150000}, async t => {
   const base = await mkdtemp(join(tmpdir(), 'va-team-'));
   const env = { ...process.env, APPDATA: base, VA_START_CWD: base, CODEX_HOME: base, CLAUDE_CONFIG_DIR: base };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -30,8 +31,8 @@ test('one host shares a session and directs two independent Electron avatars wit
     await rm(base, { recursive: true, force: true });
   });
   const roles = [];
-  async function until(check) {
-    const end = Date.now() + 15000;
+  async function until(check, timeout = 15000) {
+    const end = Date.now() + timeout;
     do {
       if (await check()) return;
       await wait(100);
@@ -65,6 +66,7 @@ test('one host shares a session and directs two independent Electron avatars wit
     roles.push({ profile, id, status, run, append: data => appendFile(path, JSON.stringify(data) + '\n') });
   }
   const [a,b,c] = roles;
+  for (const role of [a, b]) await role.run('config', 'set', 'desktop', '{"showAgentActivity":true}');
   const queue = join(base, 'VA Desktop', 'speech-queue');
   const microphones = [], heard = [];
   const listener = createAgentVoice({
@@ -80,7 +82,7 @@ test('one host shares a session and directs two independent Electron avatars wit
   t.after(() => listener.stop());
   listener.start({ sessionId: 'listener' }, { wakeName: '小蝶' });
   await Promise.all([a.run('say', '第一位角色正在朗读。'), b.run('say', '第二位角色正在朗读。')]);
-  await until(async () => !(await a.status()).speechPerformance && !(await b.status()).speechPerformance);
+  await until(async () => !(await a.status()).speechPerformance && !(await b.status()).speechPerformance, 30000);
   const events = (await readFile(join(base, 'logs', 'va.log'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
   const spoken = events.filter(e => e.event === 'speech.first_playback' ||
     (e.event === 'performance.completed' && e.source === 'manual'));
@@ -119,8 +121,16 @@ test('one host shares a session and directs two independent Electron avatars wit
   assert.equal((await b.run('chat-status')).sessionId, b.id);
   const script = join(base, 'mock.mjs');
   await writeFile(script, `
+    import { execFileSync } from 'node:child_process';
     import { readFileSync, writeFileSync } from 'node:fs';
     const { sessionId, message, prompt } = JSON.parse(readFileSync(0, 'utf8'));
+    if (message.includes('queue the cast')) {
+      const turns = ${JSON.stringify([{ role: a.profile, text: 'I am Luna.' }, { role: b.profile, text: 'I am Ray.' }])};
+      execFileSync(process.execPath, [${JSON.stringify(cli)}, '--profile', ${JSON.stringify(a.profile)}, 'config',
+        'run', 'group-play', JSON.stringify({ mode: 'group', turns, speak: false }), '--json']);
+      process.stdout.write(JSON.stringify({ reply: 'Introductions complete!', sessionId }));
+      process.exit(0);
+    }
     if (message.includes('wait to be interrupted')) {
       writeFileSync(${JSON.stringify(join(base, 'waiting'))}, 'started');
       await new Promise(resolve => setTimeout(resolve, 20000));
@@ -132,7 +142,7 @@ test('one host shares a session and directs two independent Electron avatars wit
       process.stdout.write(JSON.stringify({ reply, sessionId: sessionId ?? 'child-created' }));
       process.exit(0);
     }
-    const reply = message.includes('Hello') ? 'Voice from Ray' : prompt.includes('"turns"') ? JSON.stringify({turns:[
+    const reply = message.includes('How high') ? 'Still Ray' : message.includes('Hello') ? 'Voice from Ray' : prompt.includes('"turns"') ? JSON.stringify({turns:[
       { role: 'Ray', text: 'Meet me in the forest.', action: 'wave' },
       { role: 'Luna', text: 'I can see your lantern.', expression: 'smile' },
       ...(message.includes('剧场') ? [{ role: 'Ray', text: 'Follow me!' }] : []),
@@ -174,12 +184,34 @@ test('one host shares a session and directs two independent Electron avatars wit
   const { voice, character } = await peer(b.profile);
   assert.equal(character, 'Ray');
   assert.ok(voice.session);
-  assert.equal(voice.session, (await peer(a.profile)).voice.session);
-  const address = { id: b.profile, name: character, session: voice.session, owner: a.profile, named: true };
-  await request({ type: 'voice-turn', address, turn: randomUUID(), text: 'Hello' }, a.profile);
-  await until(async () => (await b.status()).speech === 'Voice from Ray');
-  assert.notEqual((await a.status()).speech, 'Voice from Ray');
-  await until(async () => !(await a.run('config', 'run', 'group-status')).active);
+  const host = await peer(a.profile);
+  assert.equal(voice.session, host.voice.session);
+  const router = createVoiceRouter({
+    profile: a.profile,
+    list: async () => [
+      { id: a.profile, name: host.character, running: true, voice: { ...host.voice, mic: true } },
+      { id: b.profile, name: character, running: true, voice },
+    ],
+    send: (text, target, signal, shared, named, speak, actor) => request({ type: 'voice-turn', text, turn: randomUUID(),
+      address: actor ?? { id: a.profile, name: host.character, session: voice.session, named } }, a.profile),
+  });
+  let input;
+  const conversation = createAgentVoice({
+    resolveAddress: router.resolve, send: router.forward, resumeDelay: 1, onState() {},
+    launch: () => input = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(), stdout: new PassThrough(), kill() { input = undefined; },
+    }),
+  });
+  t.after(() => conversation.stop());
+  conversation.start({ sharedSession: voice.session });
+  for (const [text, expected] of [['Ray, Hello', 'Voice from Ray'], ['How high can you fly?', 'Still Ray']]) {
+    await until(() => !!input);
+    input.stdout.write(JSON.stringify({ type: 'user-input', text }) + '\n');
+    await until(async () => (await b.status()).speech === expected);
+    assert.notEqual((await a.status()).speech, expected);
+    await until(async () => !(await a.run('config', 'run', 'group-status')).active);
+  }
+  conversation.stop();
   await a.run('chat-bind', 'switched-session');
   assert.notEqual((await peer(b.profile)).voice.session, voice.session);
   assert.equal((await peer(b.profile)).voice.session, (await peer(a.profile)).voice.session);
@@ -200,10 +232,25 @@ test('one host shares a session and directs two independent Electron avatars wit
   await until(async () => (await b.status()).speech === 'Meet me in the forest.');
   await until(async () => (await a.status()).speech === 'I can see your lantern.');
   await until(async () => !(await groupStatus()).active);
-  const playback = (await readFile(join(base, 'logs', 'va.log'), 'utf8')).trim().split('\n').slice(events.length)
+  const playbackLog = async () => (await readFile(join(base, 'logs', 'va.log'), 'utf8')).trim().split('\n').slice(events.length)
     .map(line => JSON.parse(line)).filter(e => e.event === 'speech.first_playback');
+  const playback = await playbackLog();
   assert.equal(playback.length, 2);
   assert.notEqual(playback[0].pid, playback[1].pid);
+  const queued = await a.run('chat', 'queue the cast', '--speak');
+  assert.equal(queued.reply, 'Introductions complete!');
+  assert.equal(queued.bubbleQueued, false, 'the host must not narrate a tool summary over the cast');
+  await until(async () => (await b.status()).speech === 'I am Ray.');
+  await until(async () => !(await groupStatus()).active);
+  assert.equal((await a.run('chat', 'next question')).bubbleQueued, true);
+  await until(async () => (await a.status()).speech === 'Direct reply');
+  for (const message of ['那每一个成员都介绍一下吧。', '重新介绍一下吧']) {
+    const intro = await a.run('chat', message, '--speak');
+    assert.deepEqual(intro.turns.map(turn => turn.role), [a.profile, b.profile]);
+    await until(async () => !(await groupStatus()).active, 30000);
+  }
+  const [ray, luna] = playback.map(entry => entry.pid);
+  assert.deepEqual((await playbackLog()).slice(2).map(entry => entry.pid), [luna, ray, luna, ray]);
   const scene = await a.run('chat', '剧场，演一个森林探险的故事');
   assert.equal(scene.mode, 'theater');
   assert.equal(scene.turns.length, 3);
