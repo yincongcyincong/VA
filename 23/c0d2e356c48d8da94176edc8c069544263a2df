@@ -1,0 +1,19 @@
+desktop/speech-echo.js
+  s_2809bdbbd155b3::t_adc21f5e313c85 8-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.10",
+  "base_commit_sha": "23c0d2e356c48d8da94176edc8c069544263a2df",
+  "prompts": {},
+  "sessions": {
+    "s_2809bdbbd155b3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a283bb-e9ef-73a2-82b9-62975e2227cd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yincongcyincong <24344673+yincongcyincong@users.noreply.github.com>"
+    }
+  }
+}
